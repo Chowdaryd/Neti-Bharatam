@@ -1302,7 +1302,7 @@ async function ensureStoriesQueueFromGitHubBank(env,targetCount=7) {
     const bodyTe=Array.isArray(item.body_te)?item.body_te.map(x=>String(x).trim()).filter(Boolean).join("\n"):String(item.body_te||"").trim();
     if(!titleEn||!titleTe||!bodyEn||!bodyTe) continue;
     // Do not replenish with short summaries: a complete story needs a developed narrative in both languages.
-    if(bodyEn.split(/\\r?\\n/).filter(Boolean).length<16||bodyTe.split(/\\r?\\n/).filter(Boolean).length<16){skippedQuality++;continue;}
+    if(bodyEn.split(/\r?\n/).filter(Boolean).length<16||bodyTe.split(/\r?\n/).filter(Boolean).length<16){skippedQuality++;continue;}
     const used=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
     if(used){skippedDuplicates++;continue;}
     let date=nextDate,slotFound=false;
