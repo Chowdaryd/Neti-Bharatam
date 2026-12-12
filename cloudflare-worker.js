@@ -1479,7 +1479,7 @@ async function maintainEducationCategoryQueue(env,category,targetCount=7) {
     bank:bankResult,
     generated:generatedResult,
     bank_error:bankError,
-    backfill_in_progress:Boolean(bankResult?.backfill_in_progress||generatedResult?.backfill_in_progress)
+    backfill_in_progress:Boolean(generatedResult?generatedResult.backfill_in_progress:bankResult?.backfill_in_progress)
   };
 }
 async function ensureAllCategoryQueues(env) {
