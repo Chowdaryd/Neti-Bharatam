@@ -1294,13 +1294,15 @@ async function ensureStoriesQueueFromGitHubBank(env,targetCount=7) {
   ).all();
   let count=(queued.results||[]).length;
   let nextDate=count?datePlusDays(queued.results[queued.results.length-1].publish_date,1):indiaDateKey();
-  let added=0,skippedDuplicates=0;
+  let added=0,skippedDuplicates=0,skippedQuality=0;
   for(const item of bank.stories){
     if(count>=targetCount) break;
     const titleEn=String(item.title_en||"").trim(),titleTe=String(item.title_te||"").trim();
     const bodyEn=Array.isArray(item.body_en)?item.body_en.map(x=>String(x).trim()).filter(Boolean).join("\n"):String(item.body_en||"").trim();
     const bodyTe=Array.isArray(item.body_te)?item.body_te.map(x=>String(x).trim()).filter(Boolean).join("\n"):String(item.body_te||"").trim();
     if(!titleEn||!titleTe||!bodyEn||!bodyTe) continue;
+    // Do not replenish with short summaries: a complete story needs a developed narrative in both languages.
+    if(bodyEn.split(/\r?\n/).filter(Boolean).length<16||bodyTe.split(/\r?\n/).filter(Boolean).length<16){skippedQuality++;continue;}
     const used=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
     if(used){skippedDuplicates++;continue;}
     let date=nextDate,slotFound=false;
@@ -1321,7 +1323,7 @@ async function ensureStoriesQueueFromGitHubBank(env,targetCount=7) {
     if(Number(inserted.meta?.changes||0)>0) added++;
     nextDate=datePlusDays(date,1);
   }
-  return {category:"stories",queued:count,added,skipped_duplicates:skippedDuplicates,bank_remaining:Math.max(0,bank.stories.length-added-skippedDuplicates)};
+  return {category:"stories",queued:count,added,skipped_duplicates:skippedDuplicates,skipped_quality:skippedQuality,bank_remaining:Math.max(0,bank.stories.length-added-skippedDuplicates-skippedQuality)};
 }
 
 async function generateCategoryQueueBatch(env, category, dates) {
@@ -1349,8 +1351,10 @@ async function generateCategoryQueueBatch(env, category, dates) {
       "\nScience/Maths audience: ages 10–15. Explain clearly with practical steps and an accurate example. Science must be low-risk household activity; no flames, mains electricity, toxic substances or dangerous pressure. Maths calculations must be correct.";
   }
   const lineRule=category==="stories"
-    ?"Write exactly 15 short English lines and 15 matching natural Telugu lines, suitable for Grades 3–6. Each line adds a new event, action, clue or consequence. No repeated moral or filler."
-    :"Write 10–12 short English lines and 10–12 matching natural Telugu lines. Include a clear explanation, steps and one worked example/observation. Telugu must be fluent, natural and preserve all values and steps.";
+    ?"Write 20–26 substantial English story lines and the same number of matching, natural Telugu lines for ages 10–15. This must be a complete story, not a summary: establish the setting and characters, create a specific problem or mystery, include meaningful dialogue, show at least two turning points, resolve the conflict clearly, and end with a thoughtful takeaway. Every line must move the plot forward; avoid filler, repeated morals and abrupt endings."
+    :category==="science"
+      ?"Write 14–18 clear English lines and matching natural Telugu lines. Cover: a curiosity hook, the scientific question, materials, a testable prediction, numbered-in-order safe procedure, what to observe, the scientific principle explaining the result, one real-life application and a safety note. Do not omit steps or invent results."
+      :"Write 14–18 clear English lines and matching natural Telugu lines. Teach one concept through a practical problem; show every calculation step, explain why the method works, include a shortcut only after the standard method, verify the answer, and finish with one practice question and its answer. Preserve all numbers and symbols in Telugu.";
   const prompt=[
     "Create one complete bilingual "+category+" lesson for Neti Bharatam, date "+date+".",
     topic,lineRule,
@@ -1403,7 +1407,7 @@ async function generateCategoryQueueBatch(env, category, dates) {
     return lines;
   };
   const enLines=normalizeLines(bodyEn,"en"),teLines=normalizeLines(bodyTe,"te");
-  const min=category==="stories"?15:8,max=category==="stories"?20:16;
+  const min=category==="stories"?20:14,max=category==="stories"?26:18;
   const duplicateTitle=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",enLines.join("\n")],["body",teLines.join("\n")]]);
   if(!titleEn||!titleTe||titleEn.length>200||titleTe.length>200||
      enLines.length<min||enLines.length>max||teLines.length<min||teLines.length>max||
@@ -2260,8 +2264,8 @@ export default {
           const category = String(url.searchParams.get("category") || "").trim();
           if (category && category !== "all" && !["stories","science","maths"].includes(category)) return json({error:"Invalid queue category."},400,allowedOrigin);
           const result = category && category !== "all"
-            ? await env.DB.prepare("SELECT id,publish_date,category,title_en,title_te,status,post_id,created_at,published_at FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 100").bind(category).all()
-            : await env.DB.prepare("SELECT id,publish_date,category,title_en,title_te,status,post_id,created_at,published_at FROM story_queue WHERE status='queued' ORDER BY category ASC,publish_date ASC,id ASC LIMIT 300").all();
+            ? await env.DB.prepare("SELECT id,publish_date,category,title_en,title_te,body_en,body_te,status,post_id,created_at,published_at FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 100").bind(category).all()
+            : await env.DB.prepare("SELECT id,publish_date,category,title_en,title_te,body_en,body_te,status,post_id,created_at,published_at FROM story_queue WHERE status='queued' ORDER BY category ASC,publish_date ASC,id ASC LIMIT 300").all();
           return json({ stories: result.results || [] }, 200, allowedOrigin);
         }
         if (path === "/admin/story-queue" && method === "POST") {
@@ -2300,12 +2304,12 @@ export default {
         if (path === "/admin/story-queue/maintain" && method === "POST") {
           const data=await readJson(request);
           const category=String(data?.category||"").trim();
-          if(!QUEUE_CATEGORIES.includes(category)) return json({error:"Choose Stories, Science or Maths for one-at-a-time queue generation."},400,allowedOrigin);
+          if(category!=="all"&&!QUEUE_CATEGORIES.includes(category)) return json({error:"Choose Stories, Science, Maths or All categories."},400,allowedOrigin);
           try {
-            const result=category==="stories"
-              ? await ensureStoriesQueueFromGitHubBank(env,7)
-              : await ensureCategoryQueue(env,category,7);
-            return json({success:true,queues:[result]},200,allowedOrigin);
+            const result=category==="all"
+              ? await ensureAllCategoryQueues(env)
+              : {success:true,queues:[category==="stories"?await ensureStoriesQueueFromGitHubBank(env,7):await ensureCategoryQueue(env,category,7)]};
+            return json({success:result.success!==false,queues:result.queues||[]},200,allowedOrigin);
           } catch(error) {
             console.error("Education queue replenishment failed for "+category+":",error);
             return json({success:false,queues:[{category,error:error.message||"Could not generate this queue item"}]},200,allowedOrigin);

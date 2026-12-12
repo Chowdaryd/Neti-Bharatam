@@ -159,7 +159,7 @@
 </div>
 <div id="storyQueueTab" class="admin-hidden">
 <h3>Story Publishing Automation</h3>
-<p style="color:var(--muted)">Stories maintains a rolling queue of 7 upcoming items from the bilingual GitHub content bank (stories/queue-bank.json); this does not use Workers AI or its daily neuron allowance. Stories publish automatically at 4:00 PM IST. After a story is published, it moves to Existing Posts and the queue immediately attempts to refill to 7 with a different unused bank story. Published and deleted story history is checked to prevent reuse. Science and Maths retain their separate 5:00 PM and 6:00 PM IST schedules. The separate Publish GitHub Story File button publishes a dated special story independently of the rolling queue. Sunday weekly quiz timing remains 8:00–10:00 PM IST.</p>
+<p style="color:var(--muted)">Stories, Science and Maths each maintain a rolling queue of 7 upcoming bilingual lessons. Review the complete English and Telugu content for every queued item below before publishing. One daily publishing window runs from 9:00–10:00 PM IST, Monday–Saturday: Stories at 9:05 PM, Science at 9:20 PM and Maths at 9:35 PM. All three queues are replenished together at 9:55 PM IST. Stories are selected from the curated GitHub story bank and short summary entries are rejected; Science and Maths use structured, age-appropriate lessons with safe experiments and fully worked calculations. Published and deleted history is checked across all three categories to prevent reuse. Sunday weekly quiz timing remains 8:00–10:00 PM IST.</p>
 <button class="admin-btn secondary" id="testStoryGenerationButton" type="button">Generate Story Preview (Test Only)</button>
 <div id="storyGenerationPreview" class="admin-status" role="status" hidden style="white-space:pre-wrap;max-height:420px;overflow:auto"></div>
 <div class="admin-grid">
@@ -183,7 +183,7 @@
 <button class="admin-btn" id="saveStoryQueueButton" type="button">Add to Publishing Queue</button>
 <div id="storyQueueMessage" class="admin-status" role="status" hidden></div>
 <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
-<div class="admin-top" style="align-items:center;gap:10px;flex-wrap:wrap"><h3>Queued Content</h3><div class="admin-field" style="min-width:180px;margin:0"><label for="queueFilterCategory">Show category</label><select id="queueFilterCategory"><option value="all">All categories</option><option value="stories">Stories</option><option value="science">Science</option><option value="maths">Maths</option></select></div><button class="admin-btn" id="maintainStoryQueueButton" type="button">Replenish Stories Queue (7)</button><button class="admin-btn secondary" id="refreshStoryQueueButton" type="button">Refresh Queue</button></div>
+<div class="admin-top" style="align-items:center;gap:10px;flex-wrap:wrap"><h3>Queued Content</h3><div class="admin-field" style="min-width:180px;margin:0"><label for="queueFilterCategory">Show category</label><select id="queueFilterCategory"><option value="all">All categories</option><option value="stories">Stories</option><option value="science">Science</option><option value="maths">Maths</option></select></div><button class="admin-btn" id="maintainStoryQueueButton" type="button">Replenish Selected Queue (7)</button><button class="admin-btn secondary" id="refreshStoryQueueButton" type="button">Refresh Queue</button></div>
 <div id="storyQueueList" class="admin-list" style="max-height:520px;overflow-y:auto;overscroll-behavior:contain;padding-right:8px"></div>
 </div>
 <div id="quizTab" class="admin-hidden">
@@ -326,30 +326,44 @@ async function confirmDeletePost(){if(!pendingDeletePost)return;const post=pendi
 
 async function ensureStoriesQueueOnDashboard(){
  try{
-  const data=await api("/admin/story-queue/maintain",{method:"POST",body:JSON.stringify({category:"stories"})});
-  const result=(data.queues||[])[0];
-  if(result?.error)message("storyQueueMessage","Stories queue needs attention: "+result.error);
-  else if(Number(result?.queued||0)<7)message("storyQueueMessage","Stories queue has "+Number(result?.queued||0)+" items. Add more unique stories to the GitHub story bank to restore 7.");
+  const data=await api("/admin/story-queue/maintain",{method:"POST",body:JSON.stringify({category:"all"})});
+  const queues=data.queues||[];
+  const problems=queues.filter(q=>q.error||Number(q.queued||0)<7).map(q=>(q.category||"Education").toUpperCase()+": "+(q.error||("only "+Number(q.queued||0)+" of 7 queued")));
+  if(problems.length)message("storyQueueMessage","Queue status needs attention — "+problems.join(" | "));
   await loadStoryQueue();
- }catch(e){message("storyQueueMessage","Could not check the GitHub Stories bank: "+e.message);}
+ }catch(e){message("storyQueueMessage","Could not check Education queues: "+e.message);}
 }
 async function loadStoryQueue(){
  try{
   const filter=$("queueFilterCategory")?.value||"all";
-  const data=await api("/admin/story-queue"+(filter!=="all"?"?category="+encodeURIComponent(filter):""));const root=$("storyQueueList");root.replaceChildren();
+  const data=await api("/admin/story-queue"+(filter!=="all"?"?category="+encodeURIComponent(filter):""));
+  const root=$("storyQueueList");root.replaceChildren();
   const stories=data.stories||[];
-  if(!stories.length){root.textContent="No stories in the queue yet.";return;}
+  if(!stories.length){root.textContent="No queued content in this category yet. Use Replenish Selected Queue to fill it.";return;}
   stories.forEach(story=>{
-   const item=document.createElement("div");item.className="admin-item";
-   const info=document.createElement("div");const title=document.createElement("strong");title.textContent=story.title_en+" / "+story.title_te;
-   const meta=document.createElement("small");meta.textContent=(story.category||"stories").toUpperCase()+" • "+story.publish_date+" • "+story.status+(story.post_id?" • Post #"+story.post_id:"");info.append(title,meta);item.append(info);
+   const item=document.createElement("div");item.className="admin-item";item.style.display="block";
+   const top=document.createElement("div");top.style.display="flex";top.style.justifyContent="space-between";top.style.alignItems="flex-start";top.style.gap="12px";top.style.flexWrap="wrap";
+   const info=document.createElement("div");info.style.flex="1";info.style.minWidth="220px";
+   const title=document.createElement("strong");title.textContent=story.title_en+" / "+story.title_te;
+   const meta=document.createElement("small");meta.style.display="block";meta.style.marginTop="5px";meta.textContent=(story.category||"stories").toUpperCase()+" • "+story.publish_date+" • "+story.status+(story.post_id?" • Post #"+story.post_id:"");
+   info.append(title,meta);top.append(info);
    if(story.status==="queued"){
     const actions=document.createElement("div");actions.style.display="flex";actions.style.gap="8px";actions.style.flexWrap="wrap";
     const publish=document.createElement("button");publish.className="admin-btn secondary";publish.textContent="Publish now";publish.onclick=async()=>{publish.disabled=true;try{await api("/admin/story-queue/"+story.id+"/publish",{method:"POST",body:JSON.stringify({})});message("storyQueueMessage","Published "+(story.category||"stories").toUpperCase()+" topic to the website.");await loadStoryQueue();await loadPosts();}catch(e){message("storyQueueMessage",e.message);}finally{publish.disabled=false;}};
     const remove=document.createElement("button");remove.className="admin-btn secondary";remove.textContent="Delete";remove.style.borderColor="#b45309";remove.onclick=async()=>{if(!confirm("Delete this queued item without publishing? It will be removed from the visible queue and the category will try to refill to 7 items."))return;remove.disabled=true;publish.disabled=true;try{const result=await api("/admin/story-queue/"+story.id,{method:"DELETE"});message("storyQueueMessage","Removed this "+(story.category||"stories").toUpperCase()+" queue item without publishing."+(result.replenishment_error?" Replenishment needs attention: "+result.replenishment_error:""));await loadStoryQueue();}catch(e){message("storyQueueMessage","Delete failed: "+e.message);}finally{remove.disabled=false;publish.disabled=false;}};
-    actions.append(publish,remove);item.append(actions);
+    actions.append(publish,remove);top.append(actions);
    }
-   root.append(item);
+   item.append(top);
+   const preview=document.createElement("details");preview.style.marginTop="12px";
+   const summary=document.createElement("summary");summary.textContent="Preview complete English and Telugu content";summary.style.cursor="pointer";summary.style.fontWeight="600";
+   const content=document.createElement("div");content.style.display="grid";content.style.gridTemplateColumns="repeat(auto-fit,minmax(260px,1fr))";content.style.gap="12px";content.style.marginTop="10px";
+   [["English",story.body_en],["తెలుగు",story.body_te]].forEach(([label,value])=>{
+    const panel=document.createElement("section");panel.style.border="1px solid var(--line)";panel.style.borderRadius="10px";panel.style.padding="12px";panel.style.minWidth="0";
+    const heading=document.createElement("strong");heading.textContent=label;
+    const body=document.createElement("div");body.style.whiteSpace="pre-wrap";body.style.lineHeight="1.6";body.style.marginTop="8px";body.textContent=value||"Content preview unavailable. Refresh the queue.";
+    panel.append(heading,body);content.append(panel);
+   });
+   preview.append(summary,content);item.append(preview);root.append(item);
   });
  }catch(e){message("storyQueueMessage",e.message);}
 }
@@ -622,7 +636,7 @@ $("importGithubStoriesButton").addEventListener("click",async()=>{
 });
 $("publishGithubStoryButton").addEventListener("click",async()=>{const button=$("publishGithubStoryButton");button.disabled=true;try{const category=$("queueCategory").value;const result=await api("/admin/story-queue/publish-next",{method:"POST",body:JSON.stringify({category})});message("githubStoryMessage",result.already_published?category.toUpperCase()+" already has a published item for today (Post #"+result.post_id+").":"Published one "+category.toUpperCase()+" queue item: "+(result.title_en||"")+" (Post #"+result.post_id+")."+(result.replenishment_error?" Queue replenishment needs attention: "+result.replenishment_error:""));await loadStoryQueue();await loadPosts();}catch(e){message("githubStoryMessage",e.message);}finally{button.disabled=false;}});
  $("publishTodayGithubStoryButton").addEventListener("click",async()=>{const button=$("publishTodayGithubStoryButton"),category=$("githubStoryTargetCategory").value;if(!confirm("Publish the newest dated GitHub file to "+category.toUpperCase()+"? A matching existing Education post will be updated and moved in place without creating a duplicate."))return;button.disabled=true;button.textContent="Publishing GitHub file…";try{const result=await api("/admin/stories/publish-github-now",{method:"POST",body:JSON.stringify({category})});const status=result.moved_existing?"Existing post #"+result.post_id+" moved from "+String(result.previous_category||"").toUpperCase()+" to "+category.toUpperCase()+" and updated.":"New post #"+result.post_id+" published to "+category.toUpperCase()+".";message("githubStoryMessage","“"+(result.title_te||result.title_en||"GitHub file")+"” — "+status);await loadPosts();await loadStoryQueue();}catch(e){message("githubStoryMessage","GitHub file publishing failed: "+e.message);}finally{button.disabled=false;button.textContent="Publish GitHub Story File";}});
-$("saveStoryQueueButton").addEventListener("click",saveStoryQueue);$("testAIButton").addEventListener("click",testAIConnection);$("testStoryGenerationButton").addEventListener("click",async()=>{const b=$("testStoryGenerationButton"),root=$("storyGenerationPreview");b.disabled=true;root.hidden=false;root.textContent="Generating bilingual story preview…";try{const d=await api("/admin/automation/test-story",{method:"POST",body:JSON.stringify({})});root.textContent="PREVIEW ONLY — NOT PUBLISHED\n"+d.title_en+"\n"+d.title_te+"\n\nENGLISH\n"+d.body_en+"\n\nTELUGU\n"+d.body_te;}catch(e){root.textContent="Story preview failed: "+e.message;}finally{b.disabled=false;}});$("refreshQuizButton").addEventListener("click",loadQuizAdmin);$("loadPreparedQuizButton").addEventListener("click",loadPreparedQuizDraft);$("publishPreparedQuizButton").addEventListener("click",publishPreparedQuiz);$("refreshCronButton").addEventListener("click",()=>{cronOlderPage=0;loadCronStatus();});$("cronPrevPage").addEventListener("click",()=>{cronOlderPage=Math.max(0,cronOlderPage-1);loadCronStatus();});$("cronNextPage").addEventListener("click",()=>{if(cronOlderPage===0)cronOlderPage=1;else cronOlderPage++;loadCronStatus();});$("refreshStoryQueueButton").addEventListener("click",loadStoryQueue);$("maintainStoryQueueButton").addEventListener("click",async()=>{const b=$("maintainStoryQueueButton");b.disabled=true;b.textContent="Refilling Stories…";try{const d=await api("/admin/story-queue/maintain",{method:"POST",body:JSON.stringify({category:"stories"})});const q=(d.queues||[])[0];if(q?.error)throw new Error(q.error);message("storyQueueMessage","Stories queue: "+Number(q?.queued||0)+" queued; added "+Number(q?.added||0)+" from the GitHub content bank."+(Number(q?.queued||0)<7?" Add more unique entries to stories/queue-bank.json to restore all 7.":""));await loadStoryQueue();}catch(e){message("storyQueueMessage","Stories queue refill failed: "+e.message);}finally{b.disabled=false;b.textContent="Replenish Stories Queue (7)";}});$("queueFilterCategory").addEventListener("change",loadStoryQueue);
+$("saveStoryQueueButton").addEventListener("click",saveStoryQueue);$("testAIButton").addEventListener("click",testAIConnection);$("testStoryGenerationButton").addEventListener("click",async()=>{const b=$("testStoryGenerationButton"),root=$("storyGenerationPreview");b.disabled=true;root.hidden=false;root.textContent="Generating bilingual story preview…";try{const d=await api("/admin/automation/test-story",{method:"POST",body:JSON.stringify({})});root.textContent="PREVIEW ONLY — NOT PUBLISHED\n"+d.title_en+"\n"+d.title_te+"\n\nENGLISH\n"+d.body_en+"\n\nTELUGU\n"+d.body_te;}catch(e){root.textContent="Story preview failed: "+e.message;}finally{b.disabled=false;}});$("refreshQuizButton").addEventListener("click",loadQuizAdmin);$("loadPreparedQuizButton").addEventListener("click",loadPreparedQuizDraft);$("publishPreparedQuizButton").addEventListener("click",publishPreparedQuiz);$("refreshCronButton").addEventListener("click",()=>{cronOlderPage=0;loadCronStatus();});$("cronPrevPage").addEventListener("click",()=>{cronOlderPage=Math.max(0,cronOlderPage-1);loadCronStatus();});$("cronNextPage").addEventListener("click",()=>{if(cronOlderPage===0)cronOlderPage=1;else cronOlderPage++;loadCronStatus();});$("refreshStoryQueueButton").addEventListener("click",loadStoryQueue);$("maintainStoryQueueButton").addEventListener("click",async()=>{const b=$("maintainStoryQueueButton"),category=$("queueFilterCategory")?.value||"all";b.disabled=true;b.textContent="Replenishing…";try{const d=await api("/admin/story-queue/maintain",{method:"POST",body:JSON.stringify({category})});const queues=d.queues||[];if(!queues.length)throw new Error("The server returned no queue results.");const summary=queues.map(q=>{const label=(q.category||category).toUpperCase();return label+": "+Number(q.queued||0)+" queued, added "+Number(q.added||0)+(q.error?" — "+q.error:"")+(Number(q.queued||0)<7&&!q.error?" — still needs "+(7-Number(q.queued||0))+" unique eligible item(s).":"");}).join(" | ");message("storyQueueMessage",summary);await loadStoryQueue();}catch(e){message("storyQueueMessage","Queue replenishment failed: "+e.message);}finally{b.disabled=false;b.textContent="Replenish Selected Queue (7)";}});$("queueFilterCategory").addEventListener("change",loadStoryQueue);
 $("uploadImagesButton").addEventListener("click",uploadImages);
 $("imageFiles").addEventListener("change",()=>{selectedImageFiles=[];addImageFiles($("imageFiles").files);});
 $("imagePasteArea").addEventListener("click",()=> $("imagePasteArea").focus());
