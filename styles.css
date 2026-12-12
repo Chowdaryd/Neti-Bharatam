@@ -476,3 +476,13 @@ body{background:#fffdf8;color:var(--nb-ink)}
 @media (max-width:760px){
   .section-subnav-wrap{top:202px}
 }
+
+
+/* Desktop section subpage navigation: keep links in one horizontal row,
+   aligned to the right edge instead of stacking them in a sidebar. */
+@media (min-width: 761px) {
+  .section-subnav {
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+}
