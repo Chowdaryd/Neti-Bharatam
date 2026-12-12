@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+<title id="title">Crude oil markets</title><desc id="desc">Oil barrel, pumpjack and energy-market chart illustration.</desc>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#102f35"/><stop offset="1" stop-color="#244d45"/></linearGradient><linearGradient id="barrel" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#d5a64d"/><stop offset=".5" stop-color="#f4d88d"/><stop offset="1" stop-color="#9e702b"/></linearGradient></defs>
+<rect width="640" height="360" rx="28" fill="url(#bg)"/><circle cx="500" cy="88" r="58" fill="#e4b95d" opacity=".13"/><path d="M52 290H590" stroke="#8ab6a3" stroke-width="3" opacity=".5"/>
+<g transform="translate(90 74)"><path d="M25 24Q25 7 43 7H157Q175 7 175 24L166 215Q165 231 148 231H52Q35 231 34 215Z" fill="url(#barrel)" stroke="#ffe5a3" stroke-width="4"/><path d="M30 58H170M33 175H167" stroke="#795b2b" stroke-width="8" opacity=".65"/><path d="M51 7V231M149 7V231" stroke="#fff1c2" stroke-width="5" opacity=".55"/><text x="100" y="135" text-anchor="middle" font-family="Arial,sans-serif" font-size="28" font-weight="700" fill="#183d38">OIL</text></g>
+<g transform="translate(310 72)" fill="none" stroke="#e9c16c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 215L72 82L125 215M72 82L176 52L226 85L176 114L72 82M176 52L176 18M226 85L260 85L277 111"/><path d="M72 82L72 215M20 215H125"/></g>
+<path d="M350 286L390 262L425 270L462 226L500 240L548 185L590 194" fill="none" stroke="#74d2a0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M350 286L390 262L425 270L462 226L500 240L548 185L590 194V300H350Z" fill="#74d2a0" opacity=".12"/>
+</svg>

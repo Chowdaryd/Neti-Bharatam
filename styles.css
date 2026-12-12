@@ -450,3 +450,13 @@ body{background:#fffdf8;color:var(--nb-ink)}
 .nb-language-switcher button.active,.nb-language-switcher button[aria-pressed=true]{background:#fff;color:#17613b;box-shadow:0 1px 4px #0002}
 .nb-language-switcher button:focus-visible{outline:2px solid #f0a33a;outline-offset:2px}
 @media(max-width:600px){.nb-language-switcher{margin:0 auto;justify-content:center}.trending-bar .nb-language-switcher{flex:0 0 auto}.nb-language-switcher button{min-height:34px;padding:5px 8px;font-size:11px}}
+
+/* Full-width section navigation shared by Education and Markets pages. */
+.section-subnav-wrap{width:100%;box-sizing:border-box;padding:10px clamp(12px,2.2vw,34px);background:#f5f8f6;border-bottom:1px solid var(--line)}
+.section-subnav{width:100%;display:flex;align-items:center;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:2px 0}
+.section-subnav a{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 17px;border:1px solid #d7e5dc;border-radius:999px;background:#fff;color:var(--ink);font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap;transition:background .15s ease,color .15s ease,border-color .15s ease}
+.section-subnav a:hover,.section-subnav a:focus-visible{border-color:var(--green);outline:2px solid var(--gold);outline-offset:2px}
+.section-subnav a.active{background:var(--green);border-color:var(--green);color:#fff}
+.page-content.section-wide-content{width:100%;max-width:none;box-sizing:border-box;padding:24px clamp(12px,2.2vw,34px) 42px}
+.page-content.section-wide-content>.news-section,.page-content.section-wide-content>.learning-hub{width:100%;max-width:none}
+@media(max-width:640px){.section-subnav-wrap{padding:8px 12px}.section-subnav{gap:7px}.section-subnav a{min-height:38px;padding:7px 13px;font-size:13px}.page-content.section-wide-content{padding:18px 12px 32px}}

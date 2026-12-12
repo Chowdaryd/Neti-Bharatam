@@ -128,7 +128,7 @@ async function getSession(request, env) {
 }
 async function requireAdmin(request, env) { return await getSession(request, env); }
 function validCategory(value) {
-  return ["nifty","stocks","sensex","bank-nifty","stories","science","maths","career-guidance","bitcoin","gold","news"].includes(value);
+  return ["nifty","stocks","sensex","bank-nifty","stories","science","maths","career-guidance","bitcoin","gold","crude-oil","news"].includes(value);
 }
 // ============================================================
 // 3. IMAGE CLEANUP HELPERS
@@ -1447,10 +1447,17 @@ async function ensureCategoryQueue(env, category, targetCount=7) {
   return {category,queued:Number(finalCount?.total||0),added};
 }
 async function ensureAllCategoryQueues(env) {
-  const queues=await Promise.all(QUEUE_CATEGORIES.map(async category=>{
-    try { return await ensureCategoryQueue(env,category,7); }
-    catch(error) { return {category,error:error?.message||String(error)}; }
-  }));
+  const queues=[];
+  for(const category of QUEUE_CATEGORIES) {
+    try {
+      const result=category==="stories"
+        ? await ensureStoriesQueueFromGitHubBank(env,7)
+        : await ensureCategoryQueue(env,category,7);
+      queues.push(result);
+    } catch(error) {
+      queues.push({category,error:error?.message||String(error)});
+    }
+  }
   return {success:queues.every(item=>!item.error),queues};
 }
 async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
@@ -1466,13 +1473,8 @@ async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
     queued=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
   }
   const result=await publishQueuedStory(env,queued?.id||null,category,publishDate);
-  if(result.published||result.queue_item_consumed) {
-    try {
-      result.replenishment=category==="stories"
-        ? await ensureStoriesQueueFromGitHubBank(env,7)
-        : await ensureCategoryQueue(env,category,7);
-    } catch(error) { result.replenishment_error=error?.message||String(error); }
-  }
+  // Queue replenishment is handled once in the evening maintenance window
+  // for all three Education categories, not immediately after each publish.
   return result;
 }
 
@@ -1835,9 +1837,16 @@ async function publishQueuedStory(env, queueId = null, category = "stories", pub
     }
     await env.DB.prepare("UPDATE story_queue SET status='published',post_id=?,published_at=CURRENT_TIMESTAMP WHERE id=? AND status='publishing'")
       .bind(postId,row.id).run();
-    await recordPublishedEducationPost(env,{id:postId,title,body,category:postCategory,status:"published"});
-    // Queue items already contain English and Telugu; generate the missing Hindi copy on publish.
-    await translateAndSavePost(env,{id:postId,title,body,category:postCategory});
+    try {
+      await recordPublishedEducationPost(env,{id:postId,title,body,category:postCategory,status:"published"});
+    } catch(error) {
+      console.error("Published Education post registry update failed; backfill will retry:",postId,error);
+    }
+    try {
+      await translateAndSavePost(env,{id:postId,title,body,category:postCategory});
+    } catch(error) {
+      console.error("Published Education post Hindi translation failed; translation backfill will retry:",postId,error);
+    }
     return { published:true,id:row.id,post_id:postId,publish_date:publishDate,queued_for:row.publish_date,category:postCategory,title_en:row.title_en };
   } catch(error) {
     await env.DB.prepare("UPDATE story_queue SET status='queued' WHERE id=? AND status='publishing'").bind(row.id).run();
@@ -2032,10 +2041,22 @@ export default {
 
     }
 
+    // Maintain all three seven-day Education queues together once daily,
+    // after the scheduled publications, Monday through Saturday. This includes
+    // Stories as well as Science and Maths; there is no continuous queue polling.
+    if (everyMinuteCron && clock.weekday !== "Sun" &&
+        Number(clock.hour) === 21 && minute === 55) {
+      ctx.waitUntil(runCronTask(
+        env,
+        cron,
+        "Daily seven-day Education queue maintenance",
+        () => ensureAllCategoryQueues(env)
+      ));
+    }
+
     // Publish one item from each Education category after 9 PM IST, Monday
-    // through Saturday. Queue availability is checked as part of publishing,
-    // and the consumed slot is replenished immediately by publishCategoryQueue.
-    // No separate every-minute queue scan is needed.
+    // through Saturday. The three queues are replenished together at 9:55 PM
+    // by the daily maintenance task above; no continuous queue scan is needed.
     const publishDate = indiaDateKey(new Date(scheduledAt));
     const hour = Number(clock.hour);
     const educationPublishSlots = [
@@ -2043,25 +2064,27 @@ export default {
       {minute:20,category:"science"},
       {minute:35,category:"maths"}
     ];
-    const activePublishSlot = clock.weekday === "Sun" || hour !== 21
-      ? null
-      : educationPublishSlots.find(slot =>
-          minute >= slot.minute && minute < slot.minute + 10 &&
-          (minute - slot.minute) % 2 === 0
+    const activePublishSlots = clock.weekday === "Sun" || hour !== 21
+      ? []
+      : educationPublishSlots.filter(slot =>
+          minute >= slot.minute && minute < 60 &&
+          (minute - slot.minute) % 15 === 0
         );
-    const scheduledCategory = activePublishSlot?.category;
-    if ((everyMinuteCron || legacyQuarterHourCron) && scheduledCategory) {
-      ctx.waitUntil(runCronTask(env,cron,"Daily "+scheduledCategory+" publish",async()=>{
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS category_schedule_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,started_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))").run();
-        await env.DB.prepare("INSERT OR IGNORE INTO category_schedule_guard (category,publish_date) VALUES (?,?)").bind(scheduledCategory,publishDate).run();
-        const existing=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind((scheduledCategory==="stories"?"story-":scheduledCategory+"-")+publishDate).first();
-        if(existing?.status==="published") return {published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category:scheduledCategory};
-        const state=await env.DB.prepare("SELECT attempts FROM category_schedule_guard WHERE category=? AND publish_date=?").bind(scheduledCategory,publishDate).first();
-        const attempts=Number(state?.attempts||0);
-        if(attempts>=5) return {published:false,skipped:true,reason:"Five publish attempts have already been used for "+scheduledCategory+" on "+publishDate};
-        await env.DB.prepare("UPDATE category_schedule_guard SET attempts=attempts+1,started_at=CURRENT_TIMESTAMP WHERE category=? AND publish_date=?").bind(scheduledCategory,publishDate).run();
-        return await publishCategoryQueue(env,scheduledCategory,publishDate);
-      }));
+    if ((everyMinuteCron || legacyQuarterHourCron) && activePublishSlots.length) {
+      for (const activePublishSlot of activePublishSlots) {
+        const scheduledCategory = activePublishSlot.category;
+        ctx.waitUntil(runCronTask(env,cron,"Daily "+scheduledCategory+" publish",async()=>{
+          await env.DB.prepare("CREATE TABLE IF NOT EXISTS category_schedule_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,started_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))").run();
+          await env.DB.prepare("INSERT OR IGNORE INTO category_schedule_guard (category,publish_date) VALUES (?,?)").bind(scheduledCategory,publishDate).run();
+          const existing=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind((scheduledCategory==="stories"?"story-":scheduledCategory+"-")+publishDate).first();
+          if(existing?.status==="published") return {published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category:scheduledCategory};
+          const state=await env.DB.prepare("SELECT attempts FROM category_schedule_guard WHERE category=? AND publish_date=?").bind(scheduledCategory,publishDate).first();
+          const attempts=Number(state?.attempts||0);
+          if(attempts>=4) return {published:false,skipped:true,reason:"Four publish attempts have already been used for "+scheduledCategory+" on "+publishDate};
+          await env.DB.prepare("UPDATE category_schedule_guard SET attempts=attempts+1,started_at=CURRENT_TIMESTAMP WHERE category=? AND publish_date=?").bind(scheduledCategory,publishDate).run();
+          return await publishCategoryQueue(env,scheduledCategory,publishDate);
+        }));
+      }
     }
   },
   async fetch(request, env) {
@@ -2445,7 +2468,7 @@ export default {
           const body = String(data?.body || "").trim();
           const slug = slugify(data?.slug || title);
           const category = String(data?.category || "nifty");
-          const status=data?.status==="draft"?"draft":"published";const allowedTradeStatuses=["","active","target_hit_closed","stop_loss","trade_closed","completed","educational_chart","market_view"];let tradeStatus=allowedTradeStatuses.includes(String(data?.trade_status||""))?(String(data?.trade_status||"")||null):null;if(!["nifty","stocks","sensex","bank-nifty","bitcoin","gold"].includes(category))tradeStatus=null;
+          const status=data?.status==="draft"?"draft":"published";const allowedTradeStatuses=["","active","target_hit_closed","stop_loss","trade_closed","completed","educational_chart","market_view"];let tradeStatus=allowedTradeStatuses.includes(String(data?.trade_status||""))?(String(data?.trade_status||"")||null):null;if(!["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"].includes(category))tradeStatus=null;
           const parentId = data?.parent_post_id ? getId(data.parent_post_id) : null;
           if (!title || !body || !slug || !validCategory(category)) return json({ error: "Title, body, slug and valid category are required" }, 400, allowedOrigin);
           if (title.length > 200 || body.length > 50000) return json({ error: "Title or body is too long" }, 400, allowedOrigin);
@@ -2464,7 +2487,7 @@ export default {
             const body = String(data?.body || "").trim();
             const slug = slugify(data?.slug || title);
             const category = String(data?.category || "nifty");
-            const status=data?.status==="draft"?"draft":"published";const allowedTradeStatuses=["","active","target_hit_closed","stop_loss","trade_closed","completed","educational_chart","market_view"];const rawTradeStatus=allowedTradeStatuses.includes(String(data?.trade_status||""))?(String(data?.trade_status||"")||null):null;const tradeStatus=["nifty","stocks","sensex","bank-nifty","bitcoin","gold"].includes(category)?rawTradeStatus:null;
+            const status=data?.status==="draft"?"draft":"published";const allowedTradeStatuses=["","active","target_hit_closed","stop_loss","trade_closed","completed","educational_chart","market_view"];const rawTradeStatus=allowedTradeStatuses.includes(String(data?.trade_status||""))?(String(data?.trade_status||"")||null):null;const tradeStatus=["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"].includes(category)?rawTradeStatus:null;
             const parentId = data?.parent_post_id ? getId(data.parent_post_id) : null;
             if (!title || !body || !slug || !validCategory(category)) return json({ error: "Title, body, slug and valid category are required" }, 400, allowedOrigin);
             if (parentId === id) return json({ error: "A post cannot be its own follow-up" }, 400, allowedOrigin);
@@ -2554,7 +2577,7 @@ export default {
           await ensureAdminCommentAuthorSchema(env);
           await ensureCommentThreadSchema(env);
           const status = url.searchParams.get("status") || "pending";          const category = String(url.searchParams.get("category") || "").trim();
-          const validCategories = ["nifty","sensex","bank-nifty","stocks","bitcoin","gold","stories","career-guidance","news"];
+          const validCategories = ["nifty","sensex","bank-nifty","stocks","bitcoin","gold","crude-oil","stories","career-guidance","news"];
           if (!["pending","approved","rejected"].includes(status)) return json({ error: "Invalid comment status" }, 400, allowedOrigin);
           if (category && !validCategories.includes(category)) return json({ error: "Invalid comment page" }, 400, allowedOrigin);
           const pendingCount = await env.DB.prepare(
