@@ -460,3 +460,19 @@ body{background:#fffdf8;color:var(--nb-ink)}
 .page-content.section-wide-content{width:100%;max-width:none;box-sizing:border-box;padding:24px clamp(12px,2.2vw,34px) 42px}
 .page-content.section-wide-content>.news-section,.page-content.section-wide-content>.learning-hub{width:100%;max-width:none}
 @media(max-width:640px){.section-subnav-wrap{padding:8px 12px}.section-subnav{gap:7px}.section-subnav a{min-height:38px;padding:7px 13px;font-size:13px}.page-content.section-wide-content{padding:18px 12px 32px}}
+
+/* Keep the selected section's subpage links visible while scrolling. The
+   offsets stack below the sticky trending strip and primary site header. */
+.section-subnav-wrap{
+  position:sticky;
+  top:124px;
+  z-index:1050;
+  isolation:isolate;
+  box-shadow:0 3px 10px rgba(20,50,35,.06);
+}
+@media (min-width:761px) and (max-width:1050px){
+  .section-subnav-wrap{top:142px}
+}
+@media (max-width:760px){
+  .section-subnav-wrap{top:202px}
+}
