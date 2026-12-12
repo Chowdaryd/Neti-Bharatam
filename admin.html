@@ -159,7 +159,7 @@
 </div>
 <div id="storyQueueTab" class="admin-hidden">
 <h3>Story Publishing Automation</h3>
-<p style="color:var(--muted)">Stories, Science and Maths each maintain a rolling queue of 7 upcoming bilingual lessons. Review the complete English and Telugu content for every queued item below before publishing. Monday–Saturday publishing remains Stories at 9:05 PM, Science at 9:20 PM and Maths at 9:35 PM IST; all three queues are replenished at 9:55 PM IST. Stories are selected from the curated GitHub story bank and short summary entries are rejected; Science and Maths use structured, age-appropriate lessons with safe experiments and fully worked calculations. Published and deleted history is checked across all three categories to prevent reuse. Sunday weekly quiz timing remains 8:00–10:00 PM IST.</p>
+<p style="color:var(--muted)">Stories, Science and Maths each maintain a rolling queue of 7 upcoming bilingual lessons. Review the complete English and Telugu content for every queued item below before publishing. One daily publishing window runs from 9:00–10:00 PM IST, Monday–Saturday: Stories at 9:05 PM, Science at 9:20 PM and Maths at 9:35 PM. All three queues are replenished together at 9:55 PM IST. Stories are selected from the curated GitHub story bank and short summary entries are rejected; Science and Maths use structured, age-appropriate lessons with safe experiments and fully worked calculations. Published and deleted history is checked across all three categories to prevent reuse. Sunday weekly quiz timing remains 8:00–10:00 PM IST.</p>
 <button class="admin-btn secondary" id="testStoryGenerationButton" type="button">Generate Story Preview (Test Only)</button>
 <div id="storyGenerationPreview" class="admin-status" role="status" hidden style="white-space:pre-wrap;max-height:420px;overflow:auto"></div>
 <div class="admin-grid">
@@ -326,12 +326,12 @@ async function confirmDeletePost(){if(!pendingDeletePost)return;const post=pendi
 
 async function ensureStoriesQueueOnDashboard(){
  try{
-  const data=await api("/admin/story-queue/maintain",{method:"POST",body:JSON.stringify({category:"stories"})});
-  const result=(data.queues||[])[0];
-  if(result?.error)message("storyQueueMessage","Stories queue needs attention: "+result.error);
-  else if(Number(result?.queued||0)<7)message("storyQueueMessage","Stories queue has "+Number(result?.queued||0)+" items. Add more unique stories to the GitHub story bank to restore 7.");
+  const data=await api("/admin/story-queue/maintain",{method:"POST",body:JSON.stringify({category:"all"})});
+  const queues=data.queues||[];
+  const problems=queues.filter(q=>q.error||Number(q.queued||0)<7).map(q=>(q.category||"Education").toUpperCase()+": "+(q.error||("only "+Number(q.queued||0)+" of 7 queued")));
+  if(problems.length)message("storyQueueMessage","Queue status needs attention — "+problems.join(" | "));
   await loadStoryQueue();
- }catch(e){message("storyQueueMessage","Could not check the GitHub Stories bank: "+e.message);}
+ }catch(e){message("storyQueueMessage","Could not check Education queues: "+e.message);}
 }
 async function loadStoryQueue(){
  try{
