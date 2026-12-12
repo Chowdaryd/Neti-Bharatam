@@ -1475,7 +1475,7 @@ function encodeUtf8Base64(value) {
   for(let i=0;i<bytes.length;i+=0x8000) binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
   return btoa(binary);
 }
-async function appendGeneratedEducationBankItem(env,category) {
+async function appendGeneratedEducationBankItem(env,category,sequence=0) {
   if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid bank category: "+category);
   if(!env.GITHUB_TOKEN) throw new Error("GITHUB_TOKEN is missing; cannot save generated content to GitHub.");
   const path=category==="stories"?"stories/queue-bank.json":category+"/queue-bank.json";
@@ -1494,7 +1494,7 @@ async function appendGeneratedEducationBankItem(env,category) {
   const bank=JSON.parse(new TextDecoder().decode(decoded));
   const key=category==="stories"?"stories":"lessons";
   if(!Array.isArray(bank[key])) throw new Error(path+" has no "+key+" array.");
-  const generationDate=datePlusDays(indiaDateKey(),1);
+  const generationDate=datePlusDays(indiaDateKey(),Math.max(1,Number(sequence||0)+1));
   const bankHistory=bank[key].flatMap(item=>[item?.title_en,item?.title_te,...(Array.isArray(item?.body_en)?item.body_en.slice(0,3):[])]).filter(Boolean).slice(-90);
   const generated=await generateCategoryQueueBatch(env,category,[generationDate],bankHistory);
   const candidate=generated?.[0];
@@ -1550,16 +1550,19 @@ async function ensureAllCategoryQueues(env) {
   for(const category of QUEUE_CATEGORIES) {
     try {
       let result=await maintainEducationCategoryQueue(env,category,7);
-      let bankMaintenance=null,bankMaintenanceError=null;
-      // At most one new bilingual item per category per nightly run. Existing bank
-      // entries are always consumed first; AI is used only when the bank cannot fill
-      // the seven-item queue. A depleted free allocation never triggers a paid API.
-      if(Number(result.queued||0)<7&&!result.backfill_in_progress) {
+      const bankMaintenance=[];
+      let bankMaintenanceError=null;
+      // Existing unused bank entries are always consumed first. If a user has
+      // deleted multiple items and the bank is exhausted, generate only the number
+      // needed to restore seven, stopping immediately if free AI capacity is spent.
+      for(let generated=0;Number(result.queued||0)<7&&!result.backfill_in_progress&&generated<7;generated++) {
         try {
-          bankMaintenance=await appendGeneratedEducationBankItem(env,category);
+          const saved=await appendGeneratedEducationBankItem(env,category,generated);
+          bankMaintenance.push(saved);
           result=await maintainEducationCategoryQueue(env,category,7);
         } catch(error) {
           bankMaintenanceError=error?.message||String(error);
+          break;
         }
       }
       queues.push({...result,bank_maintenance:bankMaintenance,bank_maintenance_error:bankMaintenanceError});
