@@ -1342,7 +1342,7 @@ async function ensureEducationQueueFromGitHubBank(env,category,targetCount=7) {
   return {category,queued:count,added,skipped_duplicates:skippedDuplicates,skipped_quality:skippedQuality,skipped_slots:skippedSlots,bank_remaining:Math.max(0,entries.length-added-skippedDuplicates-skippedQuality)};
 }
 
-async function generateCategoryQueueBatch(env, category, dates) {
+async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
   const date=dates[0];
   if(!date) return [];
   const registry=await ensureEducationDuplicateRegistry(env);
@@ -1353,7 +1353,7 @@ async function generateCategoryQueueBatch(env, category, dates) {
   const avoid=[
     ...(recentRows.results||[]).slice(0,20).flatMap(x=>[stripMarkers(x.title),stripMarkers(x.body).slice(0,220)]),
     ...(queuedRows.results||[]).slice(0,20).flatMap(x=>[x.title_en,x.title_te,String(x.body_en||"").slice(0,180),String(x.body_te||"").slice(0,180)])
-  ].filter(Boolean);
+  ].concat((Array.isArray(extraAvoid)?extraAvoid:[]).map(x=>String(x||"").slice(0,240))).filter(Boolean);
   const p=indiaClockParts(new Date(date+"T12:00:00Z"));
   let topic="";
   if(category==="stories") {
@@ -1495,7 +1495,8 @@ async function appendGeneratedEducationBankItem(env,category) {
   const key=category==="stories"?"stories":"lessons";
   if(!Array.isArray(bank[key])) throw new Error(path+" has no "+key+" array.");
   const generationDate=datePlusDays(indiaDateKey(),1);
-  const generated=await generateCategoryQueueBatch(env,category,[generationDate]);
+  const bankHistory=bank[key].flatMap(item=>[item?.title_en,item?.title_te,...(Array.isArray(item?.body_en)?item.body_en.slice(0,3):[])]).filter(Boolean).slice(-90);
+  const generated=await generateCategoryQueueBatch(env,category,[generationDate],bankHistory);
   const candidate=generated?.[0];
   if(!candidate?.title_en||!candidate?.title_te||!candidate?.body_en||!candidate?.body_te) throw new Error(category+" generator returned an incomplete bilingual lesson.");
   const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
