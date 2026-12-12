@@ -476,3 +476,48 @@ body{background:#fffdf8;color:var(--nb-ink)}
 @media (max-width:760px){
   .section-subnav-wrap{top:202px}
 }
+
+/* Desktop: place section subpage navigation in a sticky right-hand sidebar.
+   Tablet and mobile retain the compact horizontal navigation above content. */
+@media (min-width:761px) {
+  body:has(> .section-subnav-wrap) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(210px,250px);
+    column-gap:22px;
+    align-items:start;
+  }
+  body:has(> .section-subnav-wrap) > .trending-bar,
+  body:has(> .section-subnav-wrap) > .site-header,
+  body:has(> .section-subnav-wrap) > .site-footer {
+    grid-column:1 / -1;
+  }
+  body:has(> .section-subnav-wrap) > .section-subnav-wrap {
+    grid-column:2;
+    grid-row:3;
+    align-self:start;
+    width:100%;
+    height:max-content;
+    padding:18px 14px;
+    border-bottom:0;
+    border-left:1px solid var(--line);
+    background:transparent;
+  }
+  body:has(> .section-subnav-wrap) > .page-content.section-wide-content {
+    grid-column:1;
+    grid-row:3;
+    min-width:0;
+  }
+  .section-subnav {
+    flex-direction:column;
+    align-items:stretch;
+    gap:9px;
+    overflow:visible;
+  }
+  .section-subnav a {
+    width:100%;
+    justify-content:flex-start;
+    min-height:44px;
+    padding:10px 14px;
+    border-radius:7px;
+  }
+}
