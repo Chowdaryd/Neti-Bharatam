@@ -2041,9 +2041,8 @@ export default {
     }
 
     // Publish one item from each Education category after 9 PM IST, Monday
-    // through Saturday. Queue availability is checked as part of publishing,
-    // and the consumed slot is replenished immediately by publishCategoryQueue.
-    // No separate every-minute queue scan is needed.
+    // through Saturday. The three queues are replenished together at 9:45 PM
+    // by the daily maintenance task above; no continuous queue scan is needed.
     const publishDate = indiaDateKey(new Date(scheduledAt));
     const hour = Number(clock.hour);
     const educationPublishSlots = [
