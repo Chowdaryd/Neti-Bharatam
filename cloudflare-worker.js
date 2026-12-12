@@ -1291,50 +1291,55 @@ async function advanceEducationDuplicateRegistry(env,maxBatches=5) {
 
 // Replenishes the Stories queue from a pre-written GitHub content bank.
 // This path deliberately does not call Workers AI, so daily neuron limits cannot block publishing.
-async function ensureStoriesQueueFromGitHubBank(env,targetCount=7) {
+// Replenishes any Education queue from a curated GitHub bank. This path never calls Workers AI.
+async function ensureEducationQueueFromGitHubBank(env,category,targetCount=7) {
+  if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid queue category: "+category);
   await ensureStoryQueueSchema(env);
-  const bankUrl="https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/stories/queue-bank.json";
+  const bankPath=category==="stories"?"stories/queue-bank.json":category+"/queue-bank.json";
+  const bankUrl="https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/"+bankPath;
   const response=await fetch(bankUrl,{headers:{"Accept":"application/json"},cache:"no-store"});
-  if(!response.ok) throw new Error("GitHub story bank fetch failed: "+response.status);
+  if(!response.ok) throw new Error("GitHub "+category+" bank fetch failed: "+response.status);
   const bank=await response.json();
-  if(!Array.isArray(bank?.stories)) throw new Error("GitHub story bank has no stories array.");
+  const entries=category==="stories"?bank?.stories:bank?.lessons;
+  if(!Array.isArray(entries)) throw new Error("GitHub "+category+" bank has no "+(category==="stories"?"stories":"lessons")+" array.");
   const registry=await advanceEducationDuplicateRegistry(env,5);
-  if(!registry.ready) return {category:"stories",queued:0,added:0,backfill_in_progress:true};
+  if(!registry.ready) return {category,queued:0,added:0,backfill_in_progress:true};
   const queued=await env.DB.prepare(
-    "SELECT publish_date FROM story_queue WHERE category='stories' AND status='queued' ORDER BY publish_date ASC,id ASC"
-  ).all();
+    "SELECT publish_date FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC"
+  ).bind(category).all();
   let count=(queued.results||[]).length;
   let nextDate=count?datePlusDays(queued.results[queued.results.length-1].publish_date,1):indiaDateKey();
-  let added=0,skippedDuplicates=0,skippedQuality=0;
-  for(const item of bank.stories){
+  let added=0,skippedDuplicates=0,skippedQuality=0,skippedSlots=0;
+  const minimumLines=category==="stories"?16:14;
+  for(const item of entries){
     if(count>=targetCount) break;
     const titleEn=String(item.title_en||"").trim(),titleTe=String(item.title_te||"").trim();
     const bodyEn=Array.isArray(item.body_en)?item.body_en.map(x=>String(x).trim()).filter(Boolean).join("\n"):String(item.body_en||"").trim();
     const bodyTe=Array.isArray(item.body_te)?item.body_te.map(x=>String(x).trim()).filter(Boolean).join("\n"):String(item.body_te||"").trim();
-    if(!titleEn||!titleTe||!bodyEn||!bodyTe) continue;
-    // Do not replenish with short summaries: a complete story needs a developed narrative in both languages.
-    if(bodyEn.split(/\r?\n/).filter(Boolean).length<16||bodyTe.split(/\r?\n/).filter(Boolean).length<16){skippedQuality++;continue;}
+    if(!titleEn||!titleTe||!bodyEn||!bodyTe) {skippedQuality++;continue;}
+    if(bodyEn.split(/\r?\n/).filter(Boolean).length<minimumLines||bodyTe.split(/\r?\n/).filter(Boolean).length<minimumLines){skippedQuality++;continue;}
     const used=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
     if(used){skippedDuplicates++;continue;}
     let date=nextDate,slotFound=false;
     for(let guard=0;guard<90;guard++){
-      const slot=await env.DB.prepare("SELECT id FROM story_queue WHERE category='stories' AND publish_date=?").bind(date).first();
-      const post=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind("story-"+date).first();
+      const slot=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND publish_date=?").bind(category,date).first();
+      const slug=(category==="stories"?"story":category)+"-"+date;
+      const post=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind(slug).first();
       if(!slot&&post?.status!=="published"){slotFound=true;break;}
       date=datePlusDays(date,1);
     }
-    if(!slotFound) break;
-    const reserved=await reserveEducationContent(env,"stories","queue",0,[["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
+    if(!slotFound){skippedSlots++;break;}
+    const reserved=await reserveEducationContent(env,category,"queue",0,[["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
     if(!reserved){skippedDuplicates++;continue;}
     const inserted=await env.DB.prepare(
-      "INSERT OR IGNORE INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,status) VALUES (?,'stories',?,?,?,?,'queued')"
-    ).bind(date,titleEn,titleTe,bodyEn,bodyTe).run();
-    const actual=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category='stories' AND status='queued'").first();
+      "INSERT OR IGNORE INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,status) VALUES (?,?,?,?,?,?,'queued')"
+    ).bind(date,category,titleEn,titleTe,bodyEn,bodyTe).run();
+    const actual=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category=? AND status='queued'").bind(category).first();
     count=Number(actual?.total||0);
     if(Number(inserted.meta?.changes||0)>0) added++;
     nextDate=datePlusDays(date,1);
   }
-  return {category:"stories",queued:count,added,skipped_duplicates:skippedDuplicates,skipped_quality:skippedQuality,bank_remaining:Math.max(0,bank.stories.length-added-skippedDuplicates-skippedQuality)};
+  return {category,queued:count,added,skipped_duplicates:skippedDuplicates,skipped_quality:skippedQuality,skipped_slots:skippedSlots,bank_remaining:Math.max(0,entries.length-added-skippedDuplicates-skippedQuality)};
 }
 
 async function generateCategoryQueueBatch(env, category, dates) {
@@ -1464,22 +1469,18 @@ async function ensureCategoryQueue(env, category, targetCount=7) {
 async function maintainEducationCategoryQueue(env,category,targetCount=7) {
   if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid queue category: "+category);
   let bankResult=null,bankError=null;
-  if(category==="stories") {
-    try { bankResult=await ensureStoriesQueueFromGitHubBank(env,targetCount); }
-    catch(error) { bankError=error?.message||String(error); }
-  }
-  const countRow=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category=? AND status='queued'").bind(category).first();
-  let generatedResult=null;
-  if(Number(countRow?.total||0)<targetCount) generatedResult=await ensureCategoryQueue(env,category,targetCount);
+  try { bankResult=await ensureEducationQueueFromGitHubBank(env,category,targetCount); }
+  catch(error) { bankError=error?.message||String(error); }
   const finalRow=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category=? AND status='queued'").bind(category).first();
+  const queued=Number(finalRow?.total||0);
   return {
     category,
-    queued:Number(finalRow?.total||0),
-    added:Number(bankResult?.added||0)+Number(generatedResult?.added||0),
+    queued,
+    added:Number(bankResult?.added||0),
     bank:bankResult,
-    generated:generatedResult,
     bank_error:bankError,
-    backfill_in_progress:Boolean(generatedResult?generatedResult.backfill_in_progress:bankResult?.backfill_in_progress)
+    bank_exhausted:queued<targetCount&&!bankError&&!bankResult?.backfill_in_progress,
+    backfill_in_progress:Boolean(bankResult?.backfill_in_progress)
   };
 }
 async function ensureAllCategoryQueues(env) {
