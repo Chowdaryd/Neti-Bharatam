@@ -18,35 +18,6 @@
   oldButton.replaceWith(controls);
  }
 
- // Keep section shortcuts visible on every Education/Markets overview and detail page.
- const sectionSets={
-  education:[["stories.html","Stories","కథలు"],["career-guidance.html","Career Guidance","కెరీర్ మార్గదర్శకం"],["science.html","Science","విజ్ఞాన శాస్త్రం"],["maths.html","Maths","గణితం"]],
-  indian:[["nifty.html","Nifty","నిఫ్టీ"],["stocks.html","Stocks","స్టాక్స్"],["sensex.html","Sensex","సెన్సెక్స్"],["bank-nifty.html","Bank Nifty","బ్యాంక్ నిఫ్టీ"]],
-  global:[["bitcoin.html","Bitcoin","బిట్‌కాయిన్"],["gold.html","Gold","బంగారం"],["crude-oil.html","Crude Oil","ముడి చమురు"]]
- };
- const sectionByPage={
-  "education.html":["education",null],"stories.html":["education","stories.html"],"career-guidance.html":["education","career-guidance.html"],"science.html":["education","science.html"],"maths.html":["education","maths.html"],
-  "indian-markets.html":["indian",null],"nifty.html":["indian","nifty.html"],"stocks.html":["indian","stocks.html"],"sensex.html":["indian","sensex.html"],"bank-nifty.html":["indian","bank-nifty.html"],
-  "global-markets.html":["global",null],"bitcoin.html":["global","bitcoin.html"],"gold.html":["global","gold.html"],"crude-oil.html":["global","crude-oil.html"]
- };
- const currentPage=window.location.pathname.split("/").pop()||"index.html";
- const sectionInfo=sectionByPage[currentPage];
- if(sectionInfo){
-  const [section,current]=sectionInfo;
-  const nav=document.createElement("nav");
-  nav.className="section-subnav-wrap";
-  nav.setAttribute("aria-label",section==="education"?"Education pages":section==="indian"?"Indian Markets pages":"Global Markets pages");
-  const inner=document.createElement("div");inner.className="section-subnav";
-  sectionSets[section].forEach(([href,en,te])=>{
-   const link=document.createElement("a");link.href=href;link.dataset.en=en;link.dataset.te=te;link.textContent=en;
-   if(href===current){link.classList.add("active");link.setAttribute("aria-current","page");}
-   inner.append(link);
-  });
-  nav.append(inner);
-  document.querySelector("header.site-header")?.insertAdjacentElement("afterend",nav);
-  document.querySelector("main.page-content")?.classList.add("section-wide-content");
- }
-
  function translate(root){
   const nodes=[];
   if(root&&root.nodeType===1&&root.matches("[data-en]"))nodes.push(root);
