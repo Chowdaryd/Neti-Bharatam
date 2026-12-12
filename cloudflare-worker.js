@@ -1466,13 +1466,8 @@ async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
     queued=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
   }
   const result=await publishQueuedStory(env,queued?.id||null,category,publishDate);
-  if(result.published||result.queue_item_consumed) {
-    try {
-      result.replenishment=category==="stories"
-        ? await ensureStoriesQueueFromGitHubBank(env,7)
-        : await ensureCategoryQueue(env,category,7);
-    } catch(error) { result.replenishment_error=error?.message||String(error); }
-  }
+  // Queue replenishment is handled once in the evening maintenance window
+  // for all three Education categories, not immediately after each publish.
   return result;
 }
 
@@ -2030,6 +2025,19 @@ export default {
         ctx.waitUntil(runCronTask(env, cron, "Weekly quiz draft generation", () => generateWeeklyQuiz(env)));
       }
 
+    }
+
+    // Maintain all three seven-day Education queues together once daily,
+    // after the scheduled publications, Monday through Saturday. This includes
+    // Stories as well as Science and Maths; there is no continuous queue polling.
+    if (quarterHourTick && clock.weekday !== "Sun" &&
+        Number(clock.hour) === 21 && minute === 45) {
+      ctx.waitUntil(runCronTask(
+        env,
+        cron,
+        "Daily seven-day Education queue maintenance",
+        () => ensureAllCategoryQueues(env)
+      ));
     }
 
     // Publish one item from each Education category after 9 PM IST, Monday
