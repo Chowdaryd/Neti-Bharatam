@@ -223,6 +223,43 @@
         "బాష్పోత్సర్జనం మొక్కలో నీటి కదలికకు, చల్లదనానికి సహాయపడుతుంది.",
         "గమనించిన తర్వాత సంచిని తీసేయండి; మొక్కను ఎక్కువసేపు కప్పి ఉంచకండి."
       ]
+    },
+    {
+      "id": "science-07",
+      "title_en": "Build a Safe Density Tower",
+      "title_te": "సురక్షిత సాంద్రత గోపురం తయారీ",
+      "body_en": [
+        "Different liquids can form layers because they do not all have the same density.",
+        "Density describes how much mass is packed into a certain volume.",
+        "You need a clear tall glass, honey, dish soap, coloured water and vegetable oil.",
+        "Ask an adult to supervise and protect the table with a tray.",
+        "Pour a small amount of honey into the bottom of the glass.",
+        "Slowly add dish soap by letting it run down the inside wall.",
+        "Add water coloured with a little food colouring, pouring gently.",
+        "Finally add vegetable oil in the same careful way.",
+        "Pause and observe whether the liquids form separate layers.",
+        "The denser liquids generally settle below the less dense liquids.",
+        "Pouring slowly helps reduce mixing while the layers settle.",
+        "The exact order can vary with the products and their ingredients.",
+        "This is a model of density, not a test of whether a liquid is safe to drink.",
+        "Do not taste any liquid; clean spills promptly and wash your hands."
+      ],
+      "body_te": [
+        "వేర్వేరు ద్రవాల సాంద్రత ఒకేలా ఉండకపోవడంతో అవి పొరలుగా నిలవవచ్చు.",
+        "సాంద్రత అంటే ఒక నిర్దిష్ట పరిమాణంలో ఎంత ద్రవ్యరాశి ఉందో తెలిపే కొలత.",
+        "దీనికి పొడవైన పారదర్శక గ్లాస్, తేనె, పాత్రలు కడిగే ద్రవం, రంగు కలిపిన నీరు, వంట నూనె అవసరం.",
+        "పెద్దవారి పర్యవేక్షణలో ట్రే మీద ఈ ప్రయోగం చేయండి.",
+        "ముందుగా గ్లాస్ అడుగున కొద్దిగా తేనె పోయండి.",
+        "గ్లాస్ లోపలి గోడ వెంట నెమ్మదిగా పాత్రలు కడిగే ద్రవాన్ని పోయండి.",
+        "కొద్దిగా ఆహార రంగు కలిపిన నీటిని మెల్లగా జోడించండి.",
+        "చివరగా వంట నూనెను కూడా జాగ్రత్తగా పోయండి.",
+        "కొద్దిసేపు ఆగి ద్రవాలు వేర్వేరు పొరలుగా ఏర్పడ్డాయో గమనించండి.",
+        "సాధారణంగా ఎక్కువ సాంద్రత ఉన్న ద్రవాలు కింద, తక్కువ సాంద్రత ఉన్నవి పైన ఉంటాయి.",
+        "నెమ్మదిగా పోయడం వల్ల ద్రవాలు కలవకుండా పొరలు ఏర్పడటానికి సహాయపడుతుంది.",
+        "వాడే పదార్థాలను బట్టి ఖచ్చితమైన క్రమం మారవచ్చు.",
+        "ఇది సాంద్రతను చూపించే నమూనా మాత్రమే; ద్రవం తాగడానికి సురక్షితమో కాదో పరీక్ష కాదు.",
+        "ఏ ద్రవాన్నీ రుచి చూడకండి; చిందిన వాటిని వెంటనే శుభ్రం చేసి చేతులు కడుక్కోండి."
+      ]
     }
   ]
 }
