@@ -32,6 +32,7 @@ async function writePublicCache(request, response, ttlSeconds = 300) {
   } catch { return response; }
 }
 let commentIndexesPromise = null;
+let autoApprovalTrackingSchemaPromise = null;
 async function ensureCommentIndexes(env) {
   if (!commentIndexesPromise) {
     commentIndexesPromise = (async () => {
@@ -1975,13 +1976,18 @@ function commentNeedsModeration(name, comment) {
 
 // Additive comment tracking only; existing comments and posts are preserved.
 async function ensureAutoApprovalTrackingSchema(env) {
-  const columns = await env.DB.prepare("PRAGMA table_info(comments)").all();
-  if (!(columns.results || []).some(column => column.name === "auto_approved_at")) {
-    await env.DB.prepare("ALTER TABLE comments ADD COLUMN auto_approved_at TEXT").run();
+  if (!autoApprovalTrackingSchemaPromise) {
+    autoApprovalTrackingSchemaPromise = (async () => {
+      const columns = await env.DB.prepare("PRAGMA table_info(comments)").all();
+      if (!(columns.results || []).some(column => column.name === "auto_approved_at")) {
+        await env.DB.prepare("ALTER TABLE comments ADD COLUMN auto_approved_at TEXT").run();
+      }
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_comments_auto_approved_at ON comments(auto_approved_at, id)").run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS comment_admin_review_state (id INTEGER PRIMARY KEY CHECK(id=1), last_reviewed_comment_id INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.DB.prepare("INSERT OR IGNORE INTO comment_admin_review_state (id, last_reviewed_comment_id) VALUES (1, 0)").run();
+    })().catch(error => { autoApprovalTrackingSchemaPromise = null; throw error; });
   }
-  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_comments_auto_approved_at ON comments(auto_approved_at, id)").run();
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS comment_admin_review_state (id INTEGER PRIMARY KEY CHECK(id=1), last_reviewed_comment_id INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-  await env.DB.prepare("INSERT OR IGNORE INTO comment_admin_review_state (id, last_reviewed_comment_id) VALUES (1, 0)").run();
+  await autoApprovalTrackingSchemaPromise;
 }
 
 // Track which comments were created directly by the site administrator.
