@@ -32,6 +32,7 @@ async function writePublicCache(request, response, ttlSeconds = 300) {
   } catch { return response; }
 }
 let commentIndexesPromise = null;
+let autoApprovalTrackingSchemaPromise = null;
 async function ensureCommentIndexes(env) {
   if (!commentIndexesPromise) {
     commentIndexesPromise = (async () => {
@@ -1962,6 +1963,33 @@ async function publishQueuedStory(env, queueId = null, category = "stories", pub
   }
 }
 
+// Automatically approve ordinary visitor comments while routing links, spam and abusive text to review.
+function commentNeedsModeration(name, comment) {
+  const text = String(name || "") + "\n" + String(comment || "");
+  if (/<\s*\/?\s*(script|iframe|object|embed|svg|style|form)\b|\bon\w+\s*=|javascript\s*:/i.test(text)) return true;
+  // External links are held for a human check so malicious destinations are never published automatically.
+  if (/(?:https?:\/\/|www\.)/i.test(text)) return true;
+  if (/\b(?:casino|porn|xxx|viagra|crypto\s+giveaway|guaranteed\s+returns|seo\s+services|buy\s+followers|backlinks|work\s+from\s+home\s+earn|loan\s+without\s+documents)\b/i.test(text)) return true;
+  if (/\b(?:fuck|fucking|motherfucker|shit|bullshit|bitch|asshole|bastard|cunt|dickhead)\b/i.test(text)) return true;
+  return false;
+}
+
+// Additive comment tracking only; existing comments and posts are preserved.
+async function ensureAutoApprovalTrackingSchema(env) {
+  if (!autoApprovalTrackingSchemaPromise) {
+    autoApprovalTrackingSchemaPromise = (async () => {
+      const columns = await env.DB.prepare("PRAGMA table_info(comments)").all();
+      if (!(columns.results || []).some(column => column.name === "auto_approved_at")) {
+        await env.DB.prepare("ALTER TABLE comments ADD COLUMN auto_approved_at TEXT").run();
+      }
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_comments_auto_approved_at ON comments(auto_approved_at, id)").run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS comment_admin_review_state (id INTEGER PRIMARY KEY CHECK(id=1), last_reviewed_comment_id INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.DB.prepare("INSERT OR IGNORE INTO comment_admin_review_state (id, last_reviewed_comment_id) VALUES (1, 0)").run();
+    })().catch(error => { autoApprovalTrackingSchemaPromise = null; throw error; });
+  }
+  await autoApprovalTrackingSchemaPromise;
+}
+
 // Track which comments were created directly by the site administrator.
 async function ensureAdminCommentAuthorSchema(env) {
   const columns = await env.DB.prepare("PRAGMA table_info(comments)").all();
@@ -2679,23 +2707,36 @@ export default {
         if (path === "/admin/comments" && method === "GET") {
           await ensureAdminCommentAuthorSchema(env);
           await ensureCommentThreadSchema(env);
-          const status = url.searchParams.get("status") || "pending";          const category = String(url.searchParams.get("category") || "").trim();
-          const validCategories = ["nifty","sensex","bank-nifty","stocks","bitcoin","gold","crude-oil","stories","career-guidance","news"];
-          if (!["pending","approved","rejected"].includes(status)) return json({ error: "Invalid comment status" }, 400, allowedOrigin);
+          await ensureAutoApprovalTrackingSchema(env);
+          const status = url.searchParams.get("status") || "pending";
+          const category = String(url.searchParams.get("category") || "").trim();
+          const validCategories = ["nifty","sensex","bank-nifty","stocks","bitcoin","gold","crude-oil","stories","science","maths","career-guidance","news"];
+          if (!["pending","approved","rejected","auto-approved"].includes(status)) return json({ error: "Invalid comment status" }, 400, allowedOrigin);
           if (category && !validCategories.includes(category)) return json({ error: "Invalid comment page" }, 400, allowedOrigin);
-          const pendingCount = await env.DB.prepare(
-            "SELECT COUNT(*) AS total FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = 'pending' AND p.status = 'published'"
-          ).first();          const query = category
-            ? "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.admin_authored, c.parent_comment_id, parent.comment_text AS parent_comment_text, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug, p.category AS post_category FROM comments c JOIN posts p ON p.id = c.post_id LEFT JOIN comments parent ON parent.id = c.parent_comment_id WHERE c.status = ? AND p.category = ? ORDER BY c.created_at ASC"
-            : "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.admin_authored, c.parent_comment_id, parent.comment_text AS parent_comment_text, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug, p.category AS post_category FROM comments c JOIN posts p ON p.id = c.post_id LEFT JOIN comments parent ON parent.id = c.parent_comment_id WHERE c.status = ? ORDER BY c.created_at ASC";
-          const result = category
-            ? await env.DB.prepare(query).bind(status, category).all()
-            : await env.DB.prepare(query).bind(status).all();
-          return json({ comments: result.results || [], pending_count: Number(pendingCount?.total || 0) }, 200, allowedOrigin);
+          const pendingCount = await env.DB.prepare("SELECT COUNT(*) AS total FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = 'pending' AND p.status = 'published'").first();
+          const reviewState = await env.DB.prepare("SELECT last_reviewed_comment_id FROM comment_admin_review_state WHERE id=1").first();
+          const lastReviewedId = Number(reviewState?.last_reviewed_comment_id || 0);
+          const tracking = await env.DB.prepare("SELECT SUM(CASE WHEN date(c.auto_approved_at, '+4 hours') = date('now', '+4 hours') THEN 1 ELSE 0 END) AS today, SUM(CASE WHEN datetime(c.auto_approved_at) >= datetime('now', '-7 days') THEN 1 ELSE 0 END) AS last_7_days, SUM(CASE WHEN datetime(c.auto_approved_at) >= datetime('now', '-30 days') THEN 1 ELSE 0 END) AS last_30_days, SUM(CASE WHEN c.id > ? THEN 1 ELSE 0 END) AS unreviewed, MAX(c.id) AS latest_id FROM comments c JOIN posts p ON p.id=c.post_id WHERE c.auto_approved_at IS NOT NULL AND p.status='published'").bind(lastReviewedId).first();
+          const statusCondition = status === "auto-approved" ? "c.auto_approved_at IS NOT NULL" : "c.status = ?";
+          const baseQuery = "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.admin_authored, c.parent_comment_id, parent.comment_text AS parent_comment_text, c.status, c.created_at, c.auto_approved_at, p.title AS post_title, p.slug AS post_slug, p.category AS post_category FROM comments c JOIN posts p ON p.id = c.post_id LEFT JOIN comments parent ON parent.id = c.parent_comment_id WHERE " + statusCondition;
+          const query = baseQuery + (category ? " AND p.category = ?" : "") + " ORDER BY COALESCE(c.auto_approved_at, c.created_at) DESC";
+          const bindings = [];
+          if (status !== "auto-approved") bindings.push(status);
+          if (category) bindings.push(category);
+          const result = await env.DB.prepare(query).bind(...bindings).all();
+          return json({ comments: result.results || [], pending_count: Number(pendingCount?.total || 0), auto_approved_counts: { today: Number(tracking?.today || 0), last_7_days: Number(tracking?.last_7_days || 0), last_30_days: Number(tracking?.last_30_days || 0), unreviewed: Number(tracking?.unreviewed || 0), latest_id: Number(tracking?.latest_id || 0), last_reviewed_comment_id: lastReviewedId } }, 200, allowedOrigin);
+        }
+        if (path === "/admin/comments/reviewed" && method === "POST") {
+          await ensureAutoApprovalTrackingSchema(env);
+          const latest = await env.DB.prepare("SELECT MAX(id) AS latest_id FROM comments WHERE auto_approved_at IS NOT NULL").first();
+          const reviewedThrough = Number(latest?.latest_id || 0);
+          await env.DB.prepare("UPDATE comment_admin_review_state SET last_reviewed_comment_id = MAX(last_reviewed_comment_id, ?), updated_at = CURRENT_TIMESTAMP WHERE id=1").bind(reviewedThrough).run();
+          return json({ success: true, reviewed_through_id: reviewedThrough }, 200, allowedOrigin);
         }
         const commentMatch = path.match(/^\/admin\/comments\/(\d+)$/);
         if (commentMatch && method === "PATCH") {
           await ensureAdminCommentAuthorSchema(env);
+          await ensureAutoApprovalTrackingSchema(env);
           const data = await readJson(request);
           const id = Number(commentMatch[1]);
           if (typeof data?.comment_text === "string") {
@@ -3133,8 +3174,14 @@ async function ensurePostIndexes(env) {
           "SELECT id FROM comments WHERE post_id = ? AND visitor_name = ? AND comment_text = ? AND created_at >= datetime('now', '-2 minutes') LIMIT 1"
         ).bind(post.id, name, comment).first();
         if (duplicate) return json({ error: "This comment was already submitted. Please wait for review." }, 429, allowedOrigin);
-        const result = await env.DB.prepare("INSERT INTO comments (post_id, visitor_name, comment_text, status, parent_comment_id) VALUES (?, ?, ?, 'pending', ?)").bind(post.id, name, comment, parentId).run();
-        return json({ success: true, message: "Comment submitted for review", id: result.meta.last_row_id }, 201, allowedOrigin);
+        await ensureAutoApprovalTrackingSchema(env);
+        const status = commentNeedsModeration(name, comment) ? "pending" : "approved";
+        const result = await env.DB.prepare("INSERT INTO comments (post_id, visitor_name, comment_text, status, parent_comment_id, auto_approved_at) VALUES (?, ?, ?, ?, ?, CASE WHEN ? = 'approved' THEN CURRENT_TIMESTAMP ELSE NULL END)").bind(post.id, name, comment, status, parentId, status).run();
+        try {
+          const cacheKey = new Request(new URL("/comments?post=" + encodeURIComponent(slug), request.url).toString(), { method: "GET" });
+          await caches.default.delete(cacheKey);
+        } catch {}
+        return json({ success: true, status, message: status === "approved" ? "Comment published" : "Comment submitted for moderation", id: result.meta.last_row_id }, 201, allowedOrigin);
       }
       return json({ error: "Route not found" }, 404, allowedOrigin);
     } catch (error) {
