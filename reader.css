@@ -10,3 +10,8 @@
    post renderer), then turn photos, videos and drawings back to normal. */
 html[data-theme="dark"]{background:#fff;filter:invert(1) hue-rotate(180deg)}
 html[data-theme="dark"] :is(img,video,iframe,picture,canvas){filter:invert(1) hue-rotate(180deg)}
+
+/* Buttons under each post */
+.nb-reader-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.nb-reader-chip{display:inline-flex;align-items:center;gap:4px;padding:8px 12px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;font-size:.92rem;text-decoration:none;cursor:pointer}
+.nb-reader-whatsapp{color:#0f7a3d;border-color:#9fd9b5}
