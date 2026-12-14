@@ -20,6 +20,9 @@ const now = new Date().toISOString().replace("T", " ").slice(0, 19);
 const posts = Array.from({ length: 8 }, (_, i) => ({ id: 100 - i, slug: "pib-test-" + i, title: "Test headline " + i, body: "First line.\n**Bold** line.", category: "news", created_at: now, updated_at: now }));
 async function mockApi(route) {
   const url = new URL(route.request().url());
+  if (url.hostname === "biquote.io" && url.pathname === "/api/USOIL") {
+    return route.fulfill({ json: { symbol: "USOIL", mid: 76.93, dayDiffPercent: 0.75, timestamp: now + "Z", stale: false, quoteAgeSeconds: 0, marketState: "open" } });
+  }
   if (!url.hostname.endsWith("workers.dev")) return route.fulfill({ status: 200, body: "" });
   if (url.pathname === "/posts") return route.fulfill({ json: { posts: posts.map(p => ({ ...p, category: url.searchParams.get("category") || "news" })) } });
   if (url.pathname.startsWith("/posts/")) return route.fulfill({ json: { post: posts[0], followups: [] } });
@@ -42,6 +45,10 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 375, height: 812 
     await page.goto(base + pageName, { waitUntil: "networkidle" });
     const footerHidden = await page.evaluate(() => document.querySelector(".site-footer")?.hidden === true);
     if (footerHidden) errors.push("footer is hidden");
+    if (pageName === "index.html") {
+      const wtiPrice = await page.locator("#liveWtiPrice").textContent();
+      if (!wtiPrice || !wtiPrice.includes("76.93")) errors.push("WTI quote did not render");
+    }
     if (errors.length) { failed++; console.error(`✗ ${pageName} @${viewport.width}px:`, errors.join(" | ")); }
     else console.log(`✓ ${pageName} @${viewport.width}px`);
     await page.close();
