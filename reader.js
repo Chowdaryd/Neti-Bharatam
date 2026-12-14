@@ -17,6 +17,35 @@
   };
   themeButton.addEventListener("click", () => setTheme(root.dataset.theme !== "dark"));
 
+  // ---- Buttons under each post ------------------------------------------------
+  const actionBars = new Set();
+  const paintBar = bar => {
+    const { url, title } = bar.nbInfo();
+    bar.whatsApp.textContent = "WhatsApp";
+    bar.whatsApp.setAttribute("aria-label", t("Share on WhatsApp", "వాట్సాప్‌లో షేర్ చేయండి", "WhatsApp पर साझा करें"));
+    bar.whatsApp.href = "https://wa.me/?text=" + encodeURIComponent(title + "\n" + url);
+  };
+  const addActions = (host, info) => {
+    if (host.querySelector(":scope > .nb-reader-actions")) return;
+    const whatsApp = el("a", { className: "nb-reader-chip nb-reader-whatsapp", target: "_blank", rel: "noopener" });
+    const bar = el("div", { className: "nb-reader-actions" }, whatsApp);
+    Object.assign(bar, { nbInfo: info, whatsApp });
+    host.append(bar);
+    actionBars.add(bar);
+    paintBar(bar);
+  };
+  const postInfo = article => () => ({
+    url: location.origin + location.pathname + "#" + encodeURIComponent(article.id),
+    title: (article.querySelector("h3,h4,h2")?.textContent || document.title).trim()
+  });
+  const enhancePosts = () => {
+    document.querySelectorAll("#categoryPosts article[id], #niftyPosts article[id]").forEach(article => addActions(article, postInfo(article)));
+    const articleTitle = document.getElementById("articleTitle"), articleBody = document.getElementById("articleBody");
+    if (articleTitle && articleBody?.childElementCount) {
+      addActions(articleBody.parentElement, () => ({ url: location.href.split("#")[0], title: articleTitle.textContent.trim() }));
+    }
+  };
+
   // ---- Labels, placement and start-up ------------------------------------------
   function paintTools() {
     const dark = root.dataset.theme === "dark";
@@ -27,6 +56,7 @@
   }
   function refresh() {
     paintTools();
+    actionBars.forEach(bar => (bar.isConnected ? paintBar(bar) : actionBars.delete(bar)));
   }
 
   // Desktop: small floating buttons, so the header layout is untouched.
@@ -41,6 +71,10 @@
     place();
     phone.addEventListener?.("change", place);
     paintTools();
+    enhancePosts();
+    let queued = false;
+    new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; enhancePosts(); }); })
+      .observe(document.body, { childList: true, subtree: true });
     new MutationObserver(refresh).observe(root, { attributes: true, attributeFilter: ["lang"] });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
