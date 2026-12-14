@@ -15,3 +15,15 @@ html[data-theme="dark"] :is(img,video,iframe,picture,canvas){filter:invert(1) hu
 .nb-reader-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .nb-reader-chip{display:inline-flex;align-items:center;gap:4px;padding:8px 12px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;font-size:.92rem;text-decoration:none;cursor:pointer}
 .nb-reader-whatsapp{color:#0f7a3d;border-color:#9fd9b5}
+
+/* Saved posts */
+.nb-reader-chip[aria-pressed="true"]{background:#eaf4ed;border-color:#176b45;font-weight:700}
+.nb-saved-panel{position:fixed;left:14px;bottom:124px;z-index:10000;width:min(360px,calc(100vw - 28px));max-height:70vh;overflow:auto;background:#fff;border:1px solid #dce7e0;border-radius:14px;padding:14px 16px;box-shadow:0 8px 30px #0003;color:#20352f;font:14px/1.4 Arial,sans-serif}
+.nb-saved-panel.nb-inline{bottom:16px}
+.nb-saved-panel[hidden]{display:none}
+.nb-saved-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:15px}
+.nb-saved-close,.nb-saved-panel li button{border:0;background:none;font-size:20px;line-height:1;color:#52635a;cursor:pointer;padding:4px 8px}
+.nb-saved-panel ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.nb-saved-panel li{display:flex;align-items:center;gap:6px;justify-content:space-between;background:#f5f9f6;border-radius:8px;padding:6px 4px 6px 10px}
+.nb-saved-panel li a{color:#17613b;text-decoration:none;font-weight:600}
+.nb-saved-empty{margin:4px 0;color:#52635a}
