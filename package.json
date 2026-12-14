@@ -7,7 +7,10 @@
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
     "check": "node tests/check-syntax.mjs",
-    "test:smoke": "node tests/smoke.mjs"
+    "test:smoke": "node tests/smoke.mjs",
+    "db:migrate": "wrangler d1 migrations apply netibharatam-db --remote",
+    "db:migrate:local": "wrangler d1 migrations apply netibharatam-db --local",
+    "test:routes": "node --no-warnings tests/check-routes.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

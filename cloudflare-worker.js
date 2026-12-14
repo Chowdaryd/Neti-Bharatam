@@ -2367,6 +2367,79 @@ ensureCommentThreadSchema = onceSchema("ensureCommentThreadSchema", ensureCommen
 ensurePostTranslationsSchema = onceSchema("ensurePostTranslationsSchema", ensurePostTranslationsSchema);
 ensureTradeStatusSchema = onceSchema("ensureTradeStatusSchema", ensureTradeStatusSchema);
 
+// ============================================================
+// ROUTE TABLE: every public and admin endpoint this Worker serves.
+// Unknown paths get 404 and wrong methods get 405 here, BEFORE any cache or
+// D1 work, so bots probing random URLs cost no database reads.
+// tests/check-routes.mjs fails CI if a handler is added without a row here.
+// ============================================================
+const ROUTES = [
+  ["GET", "/announcement"],
+  ["GET", "/live-feed"],
+  ["GET", "/news"],
+  ["POST", "/news/sync"],
+  ["POST", "/admin/login"],
+  ["GET", "/admin/audit-log"],
+  ["POST", "/admin/logout"],
+  ["GET", "/admin/session"],
+  ["GET", "/admin/announcement"],
+  ["POST", "/admin/announcement"],
+  ["DELETE", "/admin/announcement"],
+  ["GET", "/admin/live-feed-settings"],
+  ["POST", "/admin/live-feed-settings"],
+  ["POST", "/admin/stories/publish-github-batch"],
+  ["POST", "/admin/stories/publish-github-now"],
+  ["GET", "/admin/story-queue"],
+  ["POST", "/admin/story-queue"],
+  ["POST", "/admin/story-queue/maintain"],
+  ["POST", "/admin/story-queue/publish-next"],
+  ["POST", "/admin/automation/test-ai"],
+  ["POST", "/admin/automation/test-story"],
+  ["GET", "/admin/cron-status"],
+  ["GET", "/admin/quiz/draft"],
+  ["POST", "/admin/quiz/draft/generate"],
+  ["GET", "/admin/quiz"],
+  ["POST", "/admin/quiz"],
+  ["POST", "/admin/translations/backfill"],
+  ["GET", "/admin/posts"],
+  ["POST", "/admin/posts"],
+  ["POST", "/admin/images"],
+  ["POST", "/admin/comments"],
+  ["GET", "/admin/comments"],
+  ["POST", "/admin/comments/reviewed"],
+  ["GET", "/quiz/winners"],
+  ["GET", "/quiz/current"],
+  ["POST", "/quiz/start"],
+  ["POST", "/quiz/submit"],
+  ["GET", "/posts"],
+  ["POST", "/follow"],
+  ["GET", "/follow"],
+  ["DELETE", "/follow"],
+  ["GET", "/notifications"],
+  ["POST", "/translate"],
+  ["POST", "/comments/translate"],
+  ["GET", "/comments"],
+  ["POST", "/comments"],
+  ["GET", /^\/posts\/.+$/],
+  ["DELETE", /^\/admin\/story-queue\/\d+$/],
+  ["POST", /^\/admin\/story-queue\/\d+\/publish$/],
+  ["PUT", /^\/admin\/posts\/\d+$/],
+  ["DELETE", /^\/admin\/posts\/\d+$/],
+  ["PATCH", /^\/admin\/comments\/\d+$/],
+];
+function matchRoute(method, path) {
+  let pathKnown = false;
+  const allowed = [];
+  for (const [routeMethod, pattern] of ROUTES) {
+    const hit = typeof pattern === "string" ? pattern === path : pattern.test(path);
+    if (!hit) continue;
+    pathKnown = true;
+    allowed.push(routeMethod);
+    if (routeMethod === method) return { ok: true };
+  }
+  return { ok: false, pathKnown, allowed: [...new Set(allowed)] };
+}
+
 export default {
   async scheduled(controller, env, ctx) {
     const cron = String(controller.cron || "unknown");
@@ -2499,6 +2572,13 @@ export default {
     if (method === "OPTIONS") {
       if (!origin) return new Response(null, { status: 403 });
       return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": origin, ...corsHeaders } });
+    }
+    const route = matchRoute(method, path);
+    if (!route.ok) {
+      if (!route.pathKnown) return json({ error: "Route not found" }, 404, allowedOrigin);
+      const response = json({ error: "Method not allowed" }, 405, allowedOrigin);
+      response.headers.set("Allow", route.allowed.join(", "));
+      return response;
     }
     // PUBLIC ANNOUNCEMENT: the homepage reads the single active announcement.
     if (path === "/announcement" && method === "GET") {
