@@ -463,8 +463,10 @@ html.nb-lang-pending body{visibility:hidden}
 /* Hero title on pages whose real <h1> is further down (one h1 per page). */
 .inner-hero .inner-hero-title{margin:0;color:#176344;font:700 clamp(26px,3.4vw,42px) Georgia,serif;line-height:1.15}
 
-/* Pause the ticker on mouse hover, keyboard focus, or a tap on touch screens. */
-.trending-text:hover .trending-track,.trending-text:focus-within .trending-track,.trending-text.is-paused .trending-track{animation-play-state:paused}
+/* Mouse hover slows the ticker (see config.js) instead of stopping it.
+   Keyboard focus or a tap on touch screens pauses it. */
+.trending-bar .trending-text:hover .trending-track{animation-play-state:running !important}
+.trending-text:focus-within .trending-track,.trending-text.is-paused .trending-track{animation-play-state:paused !important}
 /* Reduced motion: no scrolling; the headlines can be swiped/scrolled by hand. */
 @media(prefers-reduced-motion:reduce){
   .trending-bar .trending-track{animation:none !important}
