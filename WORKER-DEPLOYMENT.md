@@ -50,3 +50,11 @@ The static site (Cloudflare Pages) serves every file in the repository root. Nev
 Do not deploy this branch to the production Worker until the owner has reviewed the Cloudflare Workers Builds settings and approved the production connection. GitHub Pages changes and Worker deployments remain separate.
 
 A documentation-only commit is being used to verify that pushes to `main` trigger the production Worker build. This test does not change Worker source code, bindings, secrets, or Cron schedules.
+
+## Routes
+
+Every endpoint is listed in the `ROUTES` table near the bottom of `cloudflare-worker.js`. Requests for any other path get `404`, and a known path with the wrong method gets `405`, before any cache or D1 work. When you add an endpoint, add a row to `ROUTES`; `npm run test:routes` (also run in CI) fails if a handler is missing from the table.
+
+## Database migrations
+
+Schema lives in `migrations/` (`migrations_dir` in `wrangler.toml`). `0001_baseline.sql` only contains `CREATE ... IF NOT EXISTS` statements, so applying it to the live database is a no-op for existing tables. Apply with `npm run db:migrate` from a machine logged in to Cloudflare. Add future schema changes as `0002_*.sql`, `0003_*.sql`, and so on. The deploy command does not apply migrations automatically.
