@@ -305,6 +305,51 @@
         "x = 6.",
         "కాబట్టి, 4 కప్పుల చక్కెరకు 6 కప్పుల పిండి అవసరం."
       ]
+    },
+    {
+      "id": "maths-c7364ea5-ec41-4f34-b78b-51d171ca5186",
+      "title_en": "Ratio and Proportion in Recipes",
+      "title_te": "వంటకాల్లో నిష్పత్తి, అనుపాతం",
+      "body_en": [
+        "To understand ratio and proportion, let's consider a recipe.",
+        "A ratio compares two quantities using the same units.",
+        "For example, a lemonade recipe uses 2 cups of water for every 1 cup of juice.",
+        "The water-to-juice ratio is 2:1.",
+        "If you use 3 cups of juice, you need 6 cups of water.",
+        "This is because 3 times 2 equals 6.",
+        "So, the ratio of water to juice remains the same.",
+        "To find the amount of water needed for 3 cups of juice, multiply 2 by 3.",
+        "This gives us 6 cups of water.",
+        "We can also use proportions to solve this problem.",
+        "Set up a proportion with the ratio of water to juice.",
+        "Then, use cross-multiplication to find the amount of water needed.",
+        "For example, 2/1 = 6/3.",
+        "Cross-multiplying gives us 2 times 3 equals 1 times 6.",
+        "Simplifying this equation gives us 6 equals 6.",
+        "This verifies our answer.",
+        "Practice question: If a recipe uses 3 cups of flour for every 2 cups of sugar, how much flour is needed for 4 cups of sugar?",
+        "Answer: 6 cups of flour."
+      ],
+      "body_te": [
+        "నిష్పత్తి, అనుపాతాన్ని అర్థం చేసుకోవడానికి ఒక వంటకాన్ని పరిశీలిద్దాం.",
+        "నిష్పత్తి అంటే ఒకే ప్రమాణాల్లో ఉన్న రెండు పరిమాణాలను పోల్చడం.",
+        "ఉదాహరణకు నిమ్మరసం తయారీలో ప్రతి 1 కప్పు రసానికి 2 కప్పుల నీరు వాడుతున్నామని అనుకుందాం.",
+        "నీరు : రసం నిష్పత్తి 2:1.",
+        "3 కప్పుల రసం వాడితే, 6 కప్పుల నీరు అవసరం.",
+        "ఎందుకంటే 3 రెట్లు 2 సమానం 6.",
+        "కాబట్టి, నీటికి రసానికి ఉన్న నిష్పత్తి ఒకే విధంగా ఉంటుంది.",
+        "3 కప్పుల రసానికి ఎంత నీరు అవసరమో కనుగొనడానికి, 2ని 3తో గుణించండి.",
+        "ఇది మనకు 6 కప్పుల నీటిని ఇస్తుంది.",
+        "మేము ఈ సమస్యను పరిష్కరించడానికి అనుపాతాలను కూడా ఉపయోగించవచ్చు.",
+        "నీటికి రసానికి ఉన్న నిష్పత్తితో ఒక అనుపాతాన్ని సెటప్ చేయండి.",
+        "ఆపై, అవసరమైన నీటి పరిమాణాన్ని కనుగొనడానికి క్రాస్-మల్టిప్లికేషన్‌ని ఉపయోగించండి.",
+        "ఉదాహరణకు, 2/1 = 6/3.",
+        "క్రాస్-మల్టిప్లికేషన్ 2 సార్లు 3 సమానం 1 సార్లు 6 ఇస్తుంది.",
+        "ఈ సమీకరణాన్ని సరళీకృతం చేయడం వలన మనకు 6 సమానం 6 వస్తుంది.",
+        "ఇది మన సమాధానాన్ని ధృవీకరిస్తుంది.",
+        "అభ్యాస ప్రశ్న: ఒక వంటకం 2 కప్పుల చక్కెరకు 3 కప్పుల పిండిని ఉపయోగిస్తే, 4 కప్పుల చక్కెరకు ఎంత పిండి అవసరం?",
+        "సమాధానం: 6 కప్పుల పిండి."
+      ]
     }
   ]
 }
