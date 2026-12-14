@@ -23,7 +23,7 @@ async function mockApi(route) {
   if (!url.hostname.endsWith("workers.dev")) return route.fulfill({ status: 200, body: "" });
   if (url.pathname === "/posts") return route.fulfill({ json: { posts: posts.map(p => ({ ...p, category: url.searchParams.get("category") || "news" })) } });
   if (url.pathname.startsWith("/posts/")) return route.fulfill({ json: { post: posts[0], followups: [] } });
-  if (url.pathname === "/live-feed") return route.fulfill({ json: { enabled: true, prices: { uae_24k_aed_g: 500, uae_22k_aed_g: 458, bitcoin_usd: 90000, gold_usd_oz: 4000 }, data_state: { status: "fresh" } } });
+  if (url.pathname === "/live-feed") return route.fulfill({ json: { enabled: true, prices: { uae_24k_aed_g: 500, uae_22k_aed_g: 458, bitcoin_usd: 90000, gold_usd_oz: 4000, crude_brent_usd_bbl: 74.25 }, crude_brent_as_of: "2026-12-11", data_state: { status: "fresh" } } });
   if (url.pathname === "/comments") return route.fulfill({ json: { comments: [] } });
   if (url.pathname === "/translate") return route.fulfill({ json: { translations: [] } });
   return route.fulfill({ json: {} });
