@@ -13,6 +13,8 @@ jobs:
           node-version: 22
       - name: Syntax check every script
         run: node tests/check-syntax.mjs
+      - name: Route table covers every Worker route
+        run: node --no-warnings tests/check-routes.mjs
       - name: Install Playwright
         run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - name: Smoke test every page
