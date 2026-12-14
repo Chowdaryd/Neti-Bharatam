@@ -67,7 +67,7 @@ async function ensureLiveFeedSchema(env) {
 async function fetchBrentDailySpotPrice() {
   // EIA Europe Brent spot observations are daily, not intraday. DataHub republishes
   // the EIA public-domain series as a simple CSV; cache this source for one hour.
-  const response = await fetch("https://datahub.io/core/oil-prices/_r/-/data/brent-daily.csv", {
+  const response = await fetch("https://raw.githubusercontent.com/datasets/oil-prices/main/data/brent-daily.csv", {
     headers: { "Accept": "text/csv", "User-Agent": "NetiBharatam-Live-Market-Feed/1.0" },
     cf: { cacheTtl: 3600, cacheEverything: true }
   });
@@ -115,7 +115,7 @@ async function fetchLiveMarketPrices() {
       crude_brent_usd_bbl: brentSpot?.price ?? null
     },
     crude_brent_as_of: brentSpot?.date ?? null,
-    crude_brent_source: "U.S. Energy Information Administration (EIA) Europe Brent Spot Price FOB, via DataHub",
+    crude_brent_source: "U.S. Energy Information Administration (EIA) Europe Brent Spot Price FOB, from the datasets/oil-prices EIA data compilation",
     data_state: data.data_state || { status: data.stale ? "stale" : "fresh", as_of: data.price_as_of || null },
     price_as_of: data.price_as_of || data.data_state?.as_of || null,
     updated_at: data.updated_at || null,
