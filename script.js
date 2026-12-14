@@ -48,6 +48,30 @@
   function formatMarketPrice(value, currency, locale) {
     return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value));
   }
+
+  // Mount TradingView only after the Live Feed panel is visible. The panel starts
+  // hidden while the Worker feed loads; initializing the widget while hidden can
+  // make TradingView measure a zero-width container and leave the quote blank.
+  function mountWtiTradingViewWidget() {
+    const container = document.getElementById('wtiTradingViewWidget');
+    if (!container || container.dataset.initialized === 'true') return;
+    const target = container.querySelector('.tradingview-widget-container__widget');
+    if (!target) return;
+    container.dataset.initialized = 'true';
+    const widgetScript = document.createElement('script');
+    widgetScript.type = 'text/javascript';
+    widgetScript.src = 'https://s3.tradingview.com/external-embedding/embed-widget-symbol-info.js';
+    widgetScript.async = true;
+    widgetScript.textContent = JSON.stringify({
+      symbol: 'FX:USOIL',
+      width: '100%',
+      locale: 'en',
+      colorTheme: 'dark',
+      isTransparent: true
+    });
+    container.appendChild(widgetScript);
+  }
+
   async function loadLiveMarketFeed() {
     if (!liveMarketPanel) return;
     try {
@@ -69,6 +93,7 @@
         : (currentLanguage === 'te' ? 'ధర సమయం అందుబాటులో లేదు' : currentLanguage === 'hi' ? 'कीमत का समय उपलब्ध नहीं है' : 'Price time unavailable');
       liveMarketPanel.dataset.loaded = 'true';
       liveMarketPanel.hidden = false;
+      mountWtiTradingViewWidget();
     } catch (error) {
       // Keep the panel hidden until a valid, enabled feed is received.
       if (!liveMarketPanel.dataset.loaded) liveMarketPanel.hidden = true;
