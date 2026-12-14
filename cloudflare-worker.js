@@ -7,10 +7,10 @@ const SITE_ORIGIN = "https://neti-bharatam.pages.dev";
 // Shared per-isolate promise prevents repeating index checks on every request.
 let postIndexesPromise = null;
 const SESSION_HOURS = 8;
-// News stays in the public feed for NEWS_FEED_DAYS, but article links keep
-// working until NEWS_ARCHIVE_DAYS so shared and bookmarked links do not break.
+// News stays in the public feed for NEWS_FEED_DAYS and is deleted after
+// NEWS_ARCHIVE_DAYS. Both are 3 to keep D1 row reads low (free-plan limit).
 const NEWS_FEED_DAYS = 3;
-const NEWS_ARCHIVE_DAYS = 30;
+const NEWS_ARCHIVE_DAYS = 3; // Keep equal to NEWS_FEED_DAYS: a longer archive means more D1 rows read by full-table queries.
 const corsHeaders = {
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
@@ -2077,8 +2077,10 @@ async function translateAndSavePost(env, post) {
 }
 async function backfillPostTranslations(env, limit = 3) {
   await ensurePostTranslationsSchema(env);
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS translation_backfill_state (id INTEGER PRIMARY KEY CHECK(id=1), last_post_id INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
-  await env.DB.prepare("INSERT OR IGNORE INTO translation_backfill_state (id,last_post_id) VALUES (1,0)").run();
+  await once("translation_backfill_state", async () => {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS translation_backfill_state (id INTEGER PRIMARY KEY CHECK(id=1), last_post_id INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+    await env.DB.prepare("INSERT OR IGNORE INTO translation_backfill_state (id,last_post_id) VALUES (1,0)").run();
+  });
   const state=await env.DB.prepare("SELECT last_post_id FROM translation_backfill_state WHERE id=1").first();
   let afterId=Number(state?.last_post_id||0);
   let rows=await env.DB.prepare("SELECT p.id,p.title,p.body,p.category FROM posts p WHERE p.status='published' AND p.id>? ORDER BY p.id ASC LIMIT ?").bind(afterId,Math.min(5,Math.max(1,Number(limit)||3))).all();
@@ -2800,8 +2802,31 @@ export default {
       }
 // PUBLIC POSTS: category-filtered published posts only.
       if (path === "/posts" && method === "GET") {
-        const cached = await readPublicCache(request);
-        if (cached) return cached;
+        // Every view of a feed (?view=headlines, ?limit=N) shares ONE cache entry,
+        // so these options never add D1 reads: they are applied to the cached JSON.
+        const feedUrl = new URL(url.toString());
+        feedUrl.searchParams.delete("view");
+        feedUrl.searchParams.delete("limit");
+        const feedCacheKey = new Request(feedUrl.toString(), { method: "GET" });
+        const wantsShape = url.searchParams.has("view") || url.searchParams.has("limit");
+        const shapeFeed = (list) => {
+          let shaped = Array.isArray(list) ? list : [];
+          if (url.searchParams.get("view") === "headlines") shaped = shaped.map(({ body, body_te, body_hi, ...rest }) => rest);
+          const limit = Number(url.searchParams.get("limit"));
+          if (Number.isInteger(limit) && limit > 0) shaped = shaped.slice(0, Math.min(limit, 200));
+          return shaped;
+        };
+        const shapedResponse = (list, ttl) => {
+          const response = json({ posts: shapeFeed(list) }, 200, allowedOrigin);
+          response.headers.set("Cache-Control", "public, max-age=" + ttl + ", s-maxage=" + ttl);
+          return response;
+        };
+        const cached = await readPublicCache(feedCacheKey);
+        if (cached) {
+          if (!wantsShape) return cached;
+          const cachedData = await cached.json();
+          return shapedResponse(cachedData.posts, url.searchParams.get("category") === "news" ? 300 : 60);
+        }
         await ensurePostIndexes(env);
         await ensureTradeStatusSchema(env);
         const category = url.searchParams.get("category");
@@ -2836,15 +2861,9 @@ export default {
           posts = translatedPosts;
         }
         posts = await attachPostTranslations(env, posts);
-        // ?view=headlines drops article bodies for tickers and headline lists;
-        // ?limit=N (1-200) caps the number of items returned.
-        if (url.searchParams.get("view") === "headlines") {
-          posts = posts.map(({ body, body_te, body_hi, ...rest }) => rest);
-        }
-        const limit = Number(url.searchParams.get("limit"));
-        if (Number.isInteger(limit) && limit > 0) posts = posts.slice(0, Math.min(limit, 200));
         const feedCacheTtl = category === "news" ? 300 : 60;
-        return await writePublicCache(request, json({ posts }, 200, allowedOrigin), feedCacheTtl);
+        const fullFeed = await writePublicCache(feedCacheKey, json({ posts }, 200, allowedOrigin), feedCacheTtl);
+        return wantsShape ? shapedResponse(posts, feedCacheTtl) : fullFeed;
       }
       // PUBLIC ARTICLE: one post plus its published continuation posts.
       if (path.startsWith("/posts/") && method === "GET") {
@@ -2860,16 +2879,19 @@ export default {
         if (post.category === "news") post = await ensureNewsTranslation(env, post, true);
         const requestedLanguage=String(url.searchParams.get("lang")||"").toLowerCase();
         // Visitor-triggered AI translation is rate limited per IP; the cron backfill covers the rest.
-        const mayTranslate=["te","hi"].includes(requestedLanguage)&&!(await rateLimited(env,request,"post-translate",20,3600));
-        if(mayTranslate){
+        // The rate-limit row is only touched when a translation is actually missing,
+        // so normal Telugu/Hindi article views cost no extra D1 reads or writes.
+        let limiterChecked=false,mayTranslate=false;
+        const allowTranslation=async()=>{if(!limiterChecked){limiterChecked=true;mayTranslate=!(await rateLimited(env,request,"post-translate",20,3600));}return mayTranslate;};
+        if(["te","hi"].includes(requestedLanguage)){
           const current=await attachPostTranslations(env,post);
-          if(!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])await translateAndSavePost(env,post);
+          if((!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])&&await allowTranslation())await translateAndSavePost(env,post);
         }
         const followups = await env.DB.prepare("SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY COALESCE(updated_at, created_at) DESC, created_at DESC, id DESC").bind(post.id).all();
-        if(mayTranslate){
+        if(["te","hi"].includes(requestedLanguage)){
           for(const item of followups.results||[]){
             const current=await attachPostTranslations(env,item);
-            if(!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])await translateAndSavePost(env,item);
+            if((!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])&&await allowTranslation())await translateAndSavePost(env,item);
           }
         }
         post = await attachPostTranslations(env, post);

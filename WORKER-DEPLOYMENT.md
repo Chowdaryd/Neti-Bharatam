@@ -31,7 +31,14 @@ Do not add an empty `crons = []` array: that would remove the trigger.
 
 ## Retention
 
-- News: shown in the feed for 3 days (`NEWS_FEED_DAYS`), article links work for 30 days (`NEWS_ARCHIVE_DAYS`), then deleted.
+- News: shown in the feed and deleted after 3 days (`NEWS_FEED_DAYS`, `NEWS_ARCHIVE_DAYS`). Kept short on purpose: D1 free-plan row-read limit. Older article links show a friendly "no longer available" page.
+
+## D1 read budget
+
+The site must stay under the D1 free-plan daily row-read limit. Rules for changes:
+- Public reads go through the Worker Cache API; every variant of a feed (`?view=`, `?limit=`) shares one cache entry.
+- Schema checks run once per isolate (`once()`), never per request.
+- Do not add queries that scan whole tables on public or every-minute paths.
 - Cron log: 7 days. Admin change log: 180 days.
 
 ## Public site deployment
