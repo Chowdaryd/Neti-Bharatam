@@ -98,6 +98,19 @@
     }
   };
 
+  // ---- Install as an app ------------------------------------------------------
+  const installButton = el("button", { type: "button", className: "nb-reader-tool", hidden: true });
+  tools.append(installButton);
+  let installPrompt = null;
+  window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); installPrompt = event; installButton.hidden = false; });
+  window.addEventListener("appinstalled", () => { installPrompt = null; installButton.hidden = true; });
+  installButton.addEventListener("click", async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    try { await installPrompt.userChoice; } catch { /* dismissed */ }
+    installPrompt = null; installButton.hidden = true;
+  });
+
   // ---- Labels, placement and start-up ------------------------------------------
   function paintTools() {
     const dark = root.dataset.theme === "dark";
@@ -109,6 +122,7 @@
     savedButton.textContent = "🔖" + (count ? " " + count : "");
     savedButton.title = t("Saved posts", "సేవ్ చేసిన పోస్టులు", "सहेजी गई पोस्ट");
     savedButton.setAttribute("aria-label", savedButton.title + (count ? " (" + count + ")" : ""));
+    installButton.textContent = "📲 " + t("Install app", "యాప్ ఇన్‌స్టాల్", "ऐप इंस्टॉल करें");
   }
   function refresh() {
     paintTools();
@@ -138,4 +152,10 @@
     window.addEventListener("storage", event => { if (event.key === SAVED_KEY) refresh(); });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+
+  // Offline support. The service worker never touches API calls (see sw.js),
+  // so Worker requests and D1 reads stay exactly the same.
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+  }
 })();
