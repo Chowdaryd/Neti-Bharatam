@@ -1,45 +1,17 @@
 (() => {
-  const viewLinks = document.querySelectorAll('[data-view]');
-  const views = document.querySelectorAll('.view-panel');
-  const footer = document.querySelector('.site-footer');
-  const marketLinks = document.querySelectorAll('[data-market]');
-  const detailPanels = document.querySelectorAll('.detail-panel');
   let currentLanguage = ['en','te','hi'].includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
   document.addEventListener('nb:languagechange', (event) => {
     currentLanguage = event.detail?.language || document.documentElement.lang || 'en';
-    if (newsList) loadHomepageNews();
-    else if (window.__nbRefreshHomepageNewsLanguage) window.__nbRefreshHomepageNewsLanguage();
+    // Re-render from the data already loaded; no extra network request is needed.
+    if (window.__nbHomepageNewsItems) window.__nbRefreshHomepageNewsLanguage();
+    else loadHomepageNews();
     loadLiveMarketFeed();
   });
 
-  function showView(viewId) {
-    views.forEach((view) => { view.hidden = view.id !== viewId; });
-    detailPanels.forEach((panel) => { panel.hidden = true; });
-    footer.hidden = false;
-    if (viewId) history.replaceState(null, '', '#' + viewId);
-  }
-
-  viewLinks.forEach((link) => {
-    link.addEventListener('click', (event) => {
-      event.preventDefault();
-      showView(link.dataset.view);
-    });
-  });
-
-  marketLinks.forEach((link) => {
-    link.addEventListener('click', (event) => {
-      event.preventDefault();
-      detailPanels.forEach((panel) => { panel.hidden = panel.id !== link.dataset.market; });
-      history.replaceState(null, '', '#' + link.dataset.market);
-    });
-  });
-
-  document.getElementById('homeLink').addEventListener('click', (event) => {
+  // Logo click: smooth-scroll to the top instead of reloading the page.
+  document.getElementById('homeLink')?.addEventListener('click', (event) => {
     event.preventDefault();
-    views.forEach((view) => { view.hidden = true; });
-    detailPanels.forEach((panel) => { panel.hidden = true; });
-    footer.hidden = true;
-    history.replaceState(null, '', location.pathname);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   document.getElementById('currentYear').textContent = new Date().getFullYear();
@@ -289,14 +261,4 @@
   }
 
 
-  const initialHash = location.hash.slice(1);
-  if (['education', 'indian-markets', 'global-markets'].includes(initialHash)) {
-    showView(initialHash);
-  } else if (['nifty', 'stocks', 'sensex', 'bank-nifty'].includes(initialHash)) {
-    showView('indian-markets');
-    detailPanels.forEach((panel) => { panel.hidden = panel.id !== initialHash; });
-  } else {
-    views.forEach((view) => { view.hidden = true; });
-    footer.hidden = true;
-  }
 })();

@@ -7,6 +7,10 @@ const SITE_ORIGIN = "https://neti-bharatam.pages.dev";
 // Shared per-isolate promise prevents repeating index checks on every request.
 let postIndexesPromise = null;
 const SESSION_HOURS = 8;
+// News stays in the public feed for NEWS_FEED_DAYS, but article links keep
+// working until NEWS_ARCHIVE_DAYS so shared and bookmarked links do not break.
+const NEWS_FEED_DAYS = 3;
+const NEWS_ARCHIVE_DAYS = 30;
 const corsHeaders = {
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
@@ -87,6 +91,35 @@ async function fetchLiveMarketPrices() {
     source: "XAUS spot market data",
     disclaimer: "Indicative spot-based rates. 22K is calculated as 22/24 of 24K spot; local dealer premiums, taxes and making charges are not included."
   };
+}
+// Per-IP fixed-window rate limiter stored in D1. The IP is hashed with the
+// admin secret so raw visitor IPs are never stored.
+let rateLimitSchemaPromise = null;
+async function rateLimited(env, request, bucket, limit, windowSeconds) {
+  try {
+    if (!rateLimitSchemaPromise) {
+      rateLimitSchemaPromise = env.DB.prepare("CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0)").run()
+        .catch(error => { rateLimitSchemaPromise = null; throw error; });
+    }
+    await rateLimitSchemaPromise;
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const key = bucket + ":" + await sha256(ip + String(env.ADMIN_TOKEN || ""));
+    const windowStart = Math.floor(Date.now() / 1000 / windowSeconds) * windowSeconds;
+    const row = await env.DB.prepare(
+      "INSERT INTO rate_limits (key, window_start, count) VALUES (?, ?, 1) ON CONFLICT(key) DO UPDATE SET count = CASE WHEN window_start = excluded.window_start THEN count + 1 ELSE 1 END, window_start = excluded.window_start RETURNING count"
+    ).bind(key, windowStart).first();
+    return Number(row?.count || 0) > limit;
+  } catch (error) {
+    // Fail open: a limiter problem must never take the public site down.
+    console.error("Rate limiter failed:", error);
+    return false;
+  }
+}
+async function cleanupRateLimits(env) {
+  const cutoff = Math.floor(Date.now() / 1000) - 86400;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0)").run();
+  const result = await env.DB.prepare("DELETE FROM rate_limits WHERE window_start < ?").bind(cutoff).run();
+  return { deleted: result.meta?.changes || 0 };
 }
 function getOrigin(request) {
   const origin = request.headers.get("Origin");
@@ -1813,12 +1846,12 @@ async function cleanupOldNews(env) {
   await ensurePibNewsSchema(env);
   await ensureGlobalNewsSchema(env);
   await ensureUSJobsSchema(env);
-  const cutoff = "datetime('now','-3 days')";
+  const cutoff = "datetime('now','-" + NEWS_ARCHIVE_DAYS + " days')";
   const oldRows = await env.DB.prepare(
     "SELECT COUNT(*) AS total FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff
   ).first();
   const count = Number(oldRows?.total || 0);
-  if (!count) return { deleted: 0, cutoff_days: 3 };
+  if (!count) return { deleted: 0, cutoff_days: NEWS_ARCHIVE_DAYS };
 
   // Remove dependent rows first, then registry entries, then only the old news posts.
   await env.DB.prepare(
@@ -1836,7 +1869,7 @@ async function cleanupOldNews(env) {
   await env.DB.prepare(
     "DELETE FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff
   ).run();
-  return { deleted: count, cutoff_days: 3 };
+  return { deleted: count, cutoff_days: NEWS_ARCHIVE_DAYS };
 }
 
 // Retain only the latest 60 days of Education learning posts in these three categories.
@@ -1923,10 +1956,11 @@ export default {
       ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
     }
     if (quarterHourTick) {
-      ctx.waitUntil(runCronTask(env, cron, "Three-day news retention cleanup", () => cleanupOldNews(env)));
+      ctx.waitUntil(runCronTask(env, cron, "News archive retention cleanup", () => cleanupOldNews(env)));
       // Run Education retention once daily at 00:15 India time.
       if (Number(clock.hour) === 0 && minute === 15) {
         ctx.waitUntil(runCronTask(env, cron, "60-day Education retention cleanup", () => cleanupOldEducationPosts(env)));
+        ctx.waitUntil(runCronTask(env, cron, "Rate limit table cleanup", () => cleanupRateLimits(env)));
       }
       ctx.waitUntil(runCronTask(env, cron, "US Jobs Data sync", () => syncUSJobsData(env)));
       ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)));
@@ -2527,6 +2561,7 @@ export default {
       }
       if (path === "/quiz/start" && method === "POST") {
         await ensureQuizSchema(env);
+        if(await rateLimited(env,request,"quiz-start",3,3600))return json({error:"Too many quiz attempts from your connection. Please try again later."},429,allowedOrigin);
         if(!quizWindowOpen())return json({error:"The weekly quiz is open only on Sunday from 8:00 PM to 10:00 PM IST."},403,allowedOrigin);
         const week_start=quizWeekStart(), quiz=await env.DB.prepare("SELECT id,questions_json FROM weekly_quizzes WHERE week_start=? AND status='published'").bind(week_start).first();
         if(!quiz)return json({error:"This week's quiz is not published yet."},404,allowedOrigin);
@@ -2547,6 +2582,8 @@ export default {
         if(!attempt)return json({error:"Quiz attempt not found."},404,allowedOrigin);
         if(attempt.submitted_at)return json({success:true,score:attempt.score,total:25,already_submitted:true},200,allowedOrigin);
         const questions=JSON.parse(attempt.questions_json), answers=Array.isArray(data?.answers)?data.answers.slice(0,25):[];
+        // A two-minute grace covers slow networks; later submissions are not scored.
+        if(Date.now()>Number(attempt.expires_at)+120000)return json({error:"The 25-minute time limit has passed, so this attempt cannot be scored."},403,allowedOrigin);
         if(Date.now()<Number(attempt.expires_at)&&answers.length!==25)return json({error:"Please answer all 25 questions before submitting."},400,allowedOrigin);
         const score=questions.reduce((n,q,i)=>n+(Number(answers[i])===q.answer?1:0),0);
         await env.DB.prepare("UPDATE quiz_attempts SET submitted_at=?,score=?,answers_json=? WHERE id=? AND submitted_at IS NULL").bind(Date.now(),score,JSON.stringify(answers),id).run();
@@ -2716,7 +2753,7 @@ async function ensurePostIndexes(env) {
         }
         if (category === "news") { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); await ensureUSJobsSchema(env); }
         const query = category === "news"
-          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.trade_status, p.trade_started_on, p.trade_closed_on, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te,u.title_te) AS title_te, COALESCE(r.body_te,g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND p.created_at >= datetime('now','-3 days') ORDER BY p.created_at DESC"
+          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.trade_status, p.trade_started_on, p.trade_closed_on, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te,u.title_te) AS title_te, COALESCE(r.body_te,g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND p.created_at >= datetime('now','-" + NEWS_FEED_DAYS + " days') ORDER BY p.created_at DESC"
           : category
             ? "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY CASE LOWER(COALESCE(trade_status,'')) WHEN 'active' THEN 0 WHEN 'target_hit_closed' THEN 1 WHEN 'stop_loss' THEN 2 WHEN 'trade_closed' THEN 4 WHEN 'completed' THEN 4 ELSE 3 END, created_at DESC"
             : "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY CASE LOWER(COALESCE(trade_status,'')) WHEN 'active' THEN 0 WHEN 'target_hit_closed' THEN 1 WHEN 'stop_loss' THEN 2 WHEN 'trade_closed' THEN 4 WHEN 'completed' THEN 4 ELSE 3 END, created_at DESC";
@@ -2750,17 +2787,19 @@ async function ensurePostIndexes(env) {
         const slug = decodeURIComponent(path.slice(7));
         if (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-")) { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); await ensureUSJobsSchema(env); }
         let post = (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-"))
-          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te,u.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-3 days')").bind(slug).first()
+          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te,u.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-" + NEWS_ARCHIVE_DAYS + " days')").bind(slug).first()
           : await env.DB.prepare("SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
         if (post.category === "news") post = await ensureNewsTranslation(env, post, true);
         const requestedLanguage=String(url.searchParams.get("lang")||"").toLowerCase();
-        if(["te","hi"].includes(requestedLanguage)){
+        // Visitor-triggered AI translation is rate limited per IP; the cron backfill covers the rest.
+        const mayTranslate=["te","hi"].includes(requestedLanguage)&&!(await rateLimited(env,request,"post-translate",20,3600));
+        if(mayTranslate){
           const current=await attachPostTranslations(env,post);
           if(!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])await translateAndSavePost(env,post);
         }
         const followups = await env.DB.prepare("SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY COALESCE(updated_at, created_at) DESC, created_at DESC, id DESC").bind(post.id).all();
-        if(["te","hi"].includes(requestedLanguage)){
+        if(mayTranslate){
           for(const item of followups.results||[]){
             const current=await attachPostTranslations(env,item);
             if(!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])await translateAndSavePost(env,item);
@@ -2830,12 +2869,14 @@ async function ensurePostIndexes(env) {
         if (!texts.length || texts.length>30 || texts.some(value=>value.length>5000) || texts.reduce((sum,value)=>sum+value.length,0)>30000) return json({ error: "Provide up to 30 text items, with no item over 5,000 characters." }, 400, allowedOrigin);
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS site_translation_cache (source_hash TEXT NOT NULL, target_lang TEXT NOT NULL CHECK(target_lang IN ('en','te','hi')), translated_text TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(source_hash,target_lang))").run();
         const translations = new Array(texts.length);
-        let cursor=0;
+        let cursor=0, aiAllowed=null;
         const workers=Array.from({length:Math.min(3,texts.length)},async()=>{
           while(cursor<texts.length){
             const index=cursor++,sourceText=texts[index],sourceHash=await sha256(sourceText);
             const cached=await env.DB.prepare("SELECT translated_text FROM site_translation_cache WHERE source_hash=? AND target_lang=?").bind(sourceHash,targetLang).first();
             if(cached?.translated_text){translations[index]=cached.translated_text;continue;}
+            if(aiAllowed===null)aiAllowed=!(await rateLimited(env,request,"site-translate",60,3600));
+            if(!aiAllowed){translations[index]="";continue;}
             const translatedText=await translateTextToLanguage(sourceText,targetLang,"en");
             if(!translatedText){translations[index]="";continue;}
             await env.DB.prepare("INSERT INTO site_translation_cache (source_hash,target_lang,translated_text,updated_at) VALUES (?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(source_hash,target_lang) DO UPDATE SET translated_text=excluded.translated_text,updated_at=CURRENT_TIMESTAMP").bind(sourceHash,targetLang,translatedText).run();
@@ -2857,6 +2898,7 @@ async function ensurePostIndexes(env) {
         const sourceHash = await sha256(sourceText);
         const cached = await env.DB.prepare("SELECT translated_text FROM comment_translation_cache WHERE source_hash=? AND target_lang=?").bind(sourceHash,targetLang).first();
         if (cached?.translated_text) return json({ translated_text: cached.translated_text, cached: true }, 200, allowedOrigin);
+        if (await rateLimited(env, request, "comment-translate", 30, 3600)) return json({ error: "Too many translation requests. Please try again later." }, 429, allowedOrigin);
         const translatedText = await translateTextToLanguage(sourceText,targetLang,"auto");
         if (!translatedText) return json({ error: "Translation is temporarily unavailable. Please try again." }, 503, allowedOrigin);
         await env.DB.prepare("INSERT INTO comment_translation_cache (source_hash,target_lang,translated_text,updated_at) VALUES (?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(source_hash,target_lang) DO UPDATE SET translated_text=excluded.translated_text,updated_at=CURRENT_TIMESTAMP").bind(sourceHash,targetLang,translatedText).run();
@@ -2896,6 +2938,7 @@ async function ensurePostIndexes(env) {
             return json({ error: "You can reply only beneath an approved Neti Bharatam response on this post" }, 400, allowedOrigin);
           }
         }
+        if (await rateLimited(env, request, "comment-post", 10, 600)) return json({ error: "Too many comments from your connection. Please wait a few minutes and try again." }, 429, allowedOrigin);
         const recent = await env.DB.prepare(
           "SELECT COUNT(*) AS total FROM comments WHERE post_id = ? AND visitor_name = ? AND created_at >= datetime('now', '-10 minutes')"
         ).bind(post.id, name).first();
