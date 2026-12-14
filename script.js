@@ -196,6 +196,7 @@
         track.append(link);
       }));
       ticker.append(track);
+      if (window.NBTickerFit) window.NBTickerFit(track);
     }
   }
   async function loadHomepageNews(event) {

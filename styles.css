@@ -293,7 +293,7 @@ body{background:#fffdf8;color:var(--nb-ink)}
    !important prevents earlier duplicate CSS rules from speeding it up again. */
 .trending-bar .trending-track{
   animation-name:nbTicker !important;
-  animation-duration:600s !important;
+  animation-duration:var(--nb-ticker-duration,600s) !important; /* set from the strip width in config.js */
   animation-timing-function:linear !important;
   animation-iteration-count:infinite !important;
 }
@@ -462,3 +462,11 @@ html.nb-lang-pending body{visibility:hidden}
 
 /* Hero title on pages whose real <h1> is further down (one h1 per page). */
 .inner-hero .inner-hero-title{margin:0;color:#176344;font:700 clamp(26px,3.4vw,42px) Georgia,serif;line-height:1.15}
+
+/* Pause the ticker on mouse hover, keyboard focus, or a tap on touch screens. */
+.trending-text:hover .trending-track,.trending-text:focus-within .trending-track,.trending-text.is-paused .trending-track{animation-play-state:paused}
+/* Reduced motion: no scrolling; the headlines can be swiped/scrolled by hand. */
+@media(prefers-reduced-motion:reduce){
+  .trending-bar .trending-track{animation:none !important}
+  .trending-bar .trending-text{overflow-x:auto}
+}

@@ -23,6 +23,7 @@
       }
     }
     host.replaceChildren(track);
+    if (window.NBTickerFit) window.NBTickerFit(track);
   }
   async function load() {
     try {
