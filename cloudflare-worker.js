@@ -73,12 +73,12 @@ async function fetchBrentDailySpotPrice() {
   });
   if (!response.ok) throw new Error("EIA Brent spot dataset returned HTTP " + response.status);
   const csv = await response.text();
-  const lines = csv.trim().split(/\\r?\\n/);
+  const lines = csv.trim().split(/\r?\n/);
   for (let i = lines.length - 1; i >= 1; i--) {
     const columns = lines[i].split(",");
     const date = String(columns[0] || "").trim();
     const price = Number(String(columns[1] || "").trim());
-    if (/^\\d{4}-\\d{2}-\\d{2}$/.test(date) && Number.isFinite(price) && price > 0) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(price) && price > 0) {
       return { price, date };
     }
   }
