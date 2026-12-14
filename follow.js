@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const API = "https://netibharatam-api.vmadhu430.workers.dev";
+  const API = window.NB_API;
   const categories = [
     ["nifty","Nifty"],["stocks","Stocks"],["sensex","Sensex"],["bank-nifty","Bank Nifty"],
     ["stories","Stories"],["career-guidance","Career Guidance"],["bitcoin","Bitcoin"],["gold","Gold"]

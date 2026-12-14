@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+  <script src="config.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <title>Neti Bharatam – Admin</title>
@@ -236,7 +237,7 @@
  </div>
 </div>
 <script>
-const API="https://netibharatam-api.vmadhu430.workers.dev";
+const API=NB_API;
 const $=id=>document.getElementById(id);
 let sessionToken=sessionStorage.getItem("nb_admin_session")||"";
 let editingId=null;
@@ -675,5 +676,5 @@ $("previewButton").addEventListener("click",()=>{$("postPreview").textContent=$(
 document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));["postsTab","announcementTab","commentsTab","storyQueueTab","quizTab","cronTab","liveFeedTab"].forEach(id=>$(id).classList.toggle("admin-hidden",button.dataset.tab!==id));if(button.dataset.tab==="announcementTab")loadAnnouncementAdmin();if(button.dataset.tab==="storyQueueTab")loadStoryQueue();if(button.dataset.tab==="quizTab")loadQuizAdmin();if(button.dataset.tab==="cronTab")loadCronStatus();if(button.dataset.tab==="liveFeedTab")loadLiveFeedAdmin();}));
 if(sessionToken){api("/admin/session").then(showDashboard).catch(()=>{sessionStorage.removeItem("nb_admin_session");sessionToken="";showLogin();});}
 </script>
-</body>
+<script>document.documentElement.classList.remove("nb-lang-pending")</script></body>
 </html>

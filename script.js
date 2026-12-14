@@ -18,13 +18,13 @@
 
   // Homepage news is loaded from Neti Bharatam's own published News Desk articles.
   // Article reading stays on this website; sources are credited within each article.
-  const NEWS_API = 'https://netibharatam-api.vmadhu430.workers.dev/posts?category=news';
+  const NEWS_API = window.NB_API + '/posts?category=news&view=headlines';
   async function loadHomepageAnnouncement() {
     const box = document.getElementById('homeAnnouncement');
     const text = document.getElementById('homeAnnouncementText');
     if (!box || !text) return;
     try {
-      const response = await fetch('https://netibharatam-api.vmadhu430.workers.dev/announcement', { cache: 'no-store' });
+      const response = await fetch(window.NB_API + '/announcement');
       if (!response.ok) throw new Error('Announcement unavailable');
       const data = await response.json();
       const content = String(data.announcement?.content || '').trim();
@@ -42,7 +42,7 @@
   const newsUpdated = document.getElementById('newsUpdated');
 
   // Homepage Live Feed: the Worker caches the upstream spot feed and its visibility setting.
-  const LIVE_FEED_API = 'https://netibharatam-api.vmadhu430.workers.dev/live-feed';
+  const LIVE_FEED_API = window.NB_API+'/live-feed';
   const liveMarketPanel = document.getElementById('liveMarketFeed');
   const liveMarketBadge = document.getElementById('liveMarketBadge');
   function formatMarketPrice(value, currency, locale) {
@@ -51,7 +51,7 @@
   async function loadLiveMarketFeed() {
     if (!liveMarketPanel) return;
     try {
-      const response = await fetch(LIVE_FEED_API, { cache: 'no-store' });
+      const response = await fetch(LIVE_FEED_API);
       if (!response.ok) throw new Error('Live market feed unavailable');
       const data = await response.json();
       if (!data.enabled || !data.prices) { liveMarketPanel.hidden = true; return; }
@@ -99,7 +99,12 @@
     return currentLanguage === 'hi' && item.title_hi ? item.title_hi : currentLanguage === 'te' && item.title_te ? item.title_te : item.title;
   }
 
-  let homepageNewsPage = 1;
+  // The current page lives in the URL (?page=N) so refresh and Back keep it.
+  let homepageNewsPage = Math.max(1, Number(new URLSearchParams(location.search).get('page')) || 1);
+  window.addEventListener('popstate', () => {
+    homepageNewsPage = Math.max(1, Number(new URLSearchParams(location.search).get('page')) || 1);
+    if (window.__nbHomepageNewsItems) renderHomepageNews(window.__nbHomepageNewsItems);
+  });
   const HOMEPAGE_NEWS_PAGE_SIZE = 50;
 
   function renderHomepageNews(items, updatedAt) {
@@ -130,9 +135,11 @@
       breakingMeta.textContent = '';
     }
 
-    const totalPages = Math.max(1, Math.ceil(latest.length / HOMEPAGE_NEWS_PAGE_SIZE));
+    // The newest headline is already in the Breaking/Latest banner, so the list starts from the second one.
+    const listed = latest.slice(1);
+    const totalPages = Math.max(1, Math.ceil(listed.length / HOMEPAGE_NEWS_PAGE_SIZE));
     homepageNewsPage = Math.min(Math.max(1, homepageNewsPage), totalPages);
-    const pageItems = latest.slice((homepageNewsPage - 1) * HOMEPAGE_NEWS_PAGE_SIZE, homepageNewsPage * HOMEPAGE_NEWS_PAGE_SIZE);
+    const pageItems = listed.slice((homepageNewsPage - 1) * HOMEPAGE_NEWS_PAGE_SIZE, homepageNewsPage * HOMEPAGE_NEWS_PAGE_SIZE);
     pageItems.forEach((item, index) => {
       const article = document.createElement('article');
       article.className = 'latest-news-item';
@@ -162,6 +169,9 @@
           if (active) button.setAttribute('aria-current', 'page');
           button.addEventListener('click', () => {
             homepageNewsPage = page;
+            const next = new URL(location.href);
+            if (page > 1) next.searchParams.set('page', String(page)); else next.searchParams.delete('page');
+            history.pushState(null, '', next);
             renderHomepageNews(latest);
             document.getElementById('homeNewsTitle')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           });
@@ -188,45 +198,17 @@
       ticker.append(track);
     }
   }
-  let homepageTranslationRun = "";
-  async function ensureHomepageNewsTranslations(items) {
-    const language = currentLanguage;
-    if (language !== "te" && language !== "hi") return;
-    const key = language + ":" + items.length + ":" + String(items[0]?.id || "") + ":" + String(items[items.length-1]?.id || "");
-    if (homepageTranslationRun === key) return;
-    homepageTranslationRun = key;
-    const pending = items.filter(item => item.slug && (!item["title_" + language] || !item["body_" + language]));
-    if (!pending.length) return;
-    const notice = document.createElement("p");
-    notice.className = "nb-translation-notice";
-    notice.textContent = language === "hi" ? "कुछ पुराने समाचारों का अनुवाद तैयार हो रहा है; तब तक अंग्रेज़ी शीर्षक दिखाई दे सकते हैं।" : "కొన్ని పాత వార్తల అనువాదం సిద్ధమవుతోంది; అప్పటివరకు ఆంగ్ల శీర్షికలు కనిపించవచ్చు.";
-    notice.style.cssText = "margin:8px 0;padding:9px 12px;border:1px solid #e5d8b7;border-radius:7px;background:#fffaf0;color:#70551c;font-size:.88rem";
-    newsList.prepend(notice);
-    let cursor = 0;
-    const workers = Array.from({ length: Math.min(2, pending.length) }, async () => {
-      while (cursor < pending.length) {
-        const item = pending[cursor++];
-        try { await fetch("https://netibharatam-api.vmadhu430.workers.dev/posts/" + encodeURIComponent(item.slug) + "?lang=" + encodeURIComponent(language), { cache: "no-store" }); } catch (error) {}
-      }
-    });
-    await Promise.all(workers);
-    if (currentLanguage === language) {
-      loadHomepageNews();
-    } else notice.remove();
-  }
-
-  async function loadHomepageNews() {
+  async function loadHomepageNews(event) {
+    const fresh = Boolean(event && event.type === 'click');
     if (!newsList) return;
     const refreshButton = document.getElementById('refreshNews');
     if (refreshButton) refreshButton.disabled = true;
     try {
-      const response = await fetch(NEWS_API, { cache: 'no-store' });
+      const response = await fetch(NEWS_API, { cache: fresh ? 'no-cache' : 'default' });
       if (!response.ok) throw new Error('News service unavailable');
       const data = await response.json();
       if (!Array.isArray(data.posts)) throw new Error('Invalid news response');
-      homepageNewsPage = 1;
       renderHomepageNews(data.posts);
-      ensureHomepageNewsTranslations(data.posts);
       const newest = data.posts[0] || {};
       const stamp = newest.updated_at || newest.created_at || '';
       if (newsUpdated) { newsUpdated.dataset.timestamp = stamp; newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : currentLanguage === 'hi' ? 'अंतिम अपडेट: ' : 'Last updated: ') + formatNewsDate(stamp); }

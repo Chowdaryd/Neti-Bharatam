@@ -2776,6 +2776,13 @@ async function ensurePostIndexes(env) {
           posts = translatedPosts;
         }
         posts = await attachPostTranslations(env, posts);
+        // ?view=headlines drops article bodies for tickers and headline lists;
+        // ?limit=N (1-200) caps the number of items returned.
+        if (url.searchParams.get("view") === "headlines") {
+          posts = posts.map(({ body, body_te, body_hi, ...rest }) => rest);
+        }
+        const limit = Number(url.searchParams.get("limit"));
+        if (Number.isInteger(limit) && limit > 0) posts = posts.slice(0, Math.min(limit, 200));
         const feedCacheTtl = category === "news" ? 300 : 60;
         return await writePublicCache(request, json({ posts }, 200, allowedOrigin), feedCacheTtl);
       }

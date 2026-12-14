@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+  <script src="config.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Read Neti Bharatam's original news reports in one place.">
 <meta property="og:site_name" content="Neti Bharatam">
@@ -61,7 +62,7 @@
 </footer>
 <script>
 (() => {
- const API="https://netibharatam-api.vmadhu430.workers.dev";
+ const API=NB_API;
  const params=new URLSearchParams(location.search);
  const slug=params.get("slug");
  const title=document.getElementById("articleTitle");
@@ -136,7 +137,7 @@
  async function load(){
   if(!slug){title.textContent="Article not found";body.textContent="No article was selected.";return;}
   try{
-   const response=await fetch(API+"/posts/"+encodeURIComponent(slug)+"?lang="+encodeURIComponent(document.documentElement.lang||"en"),{cache:"no-store"});
+   const response=await fetch(API+"/posts/"+encodeURIComponent(slug)+"?lang="+encodeURIComponent(document.documentElement.lang||"en"));
    if(response.status===404){const L=document.documentElement.lang;title.textContent=L==="te"?"ఈ వార్త ఇప్పుడు అందుబాటులో లేదు":L==="hi"?"यह समाचार अब उपलब्ध नहीं है":"This article is no longer available";body.replaceChildren(L==="te"?"పాత వార్తలు కొంతకాలం తర్వాత ఆర్కైవ్ నుండి తీసివేయబడతాయి. ":L==="hi"?"पुराने समाचार कुछ समय बाद संग्रह से हटा दिए जाते हैं। ":"Older news is removed from our archive after a while. ",Object.assign(document.createElement("a"),{href:"news.html",textContent:L==="te"?"తాజా వార్తలు చూడండి →":L==="hi"?"ताज़ा समाचार देखें →":"See the latest news →"}));return;}
    const data=await response.json();if(!response.ok||!data.post)throw new Error();
    activePost=data.post;activeFollowups=data.followups||[];renderActiveArticle();
@@ -151,5 +152,5 @@
 })();
 </script>
 <script src="follow.js" defer></script>
-<script>(()=>{const host=document.getElementById('trendingTicker');if(!host)return;const api='https://netibharatam-api.vmadhu430.workers.dev/posts?category=news';let posts=[];const lang=()=>{try{const saved=localStorage.getItem('netibharatam-language');return ['en','te','hi'].includes(saved)?saved:'en'}catch(e){return ['en','te','hi'].includes(document.documentElement.lang)?document.documentElement.lang:'en'}};function render(){if(!posts.length)return;host.replaceChildren();const track=document.createElement('div');track.className='trending-track';const items=posts.slice(0,12);[0,1].forEach(()=>items.forEach(item=>{const a=document.createElement('a');a.href='news-article.html?slug='+encodeURIComponent(item.slug||'');a.textContent=(lang()==='hi'&&item.title_hi)?item.title_hi:(lang()==='te'&&item.title_te)?item.title_te:(item.title||item.headline||'');track.append(a)}));host.append(track)}async function load(){try{const r=await fetch(api,{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();posts=Array.isArray(d.posts)?d.posts:[];render()}catch(e){host.textContent=lang()==='te'?'తాజా వార్తలు త్వరలో అందుబాటులో ఉంటాయి':lang()==='hi'?'ताज़ा समाचार जल्द ही यहाँ दिखाई देंगे':'Latest news will appear here shortly'}}load();new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});setInterval(load,120000)})();</script></body>
+<script src="ticker.js" defer></script></body>
 </html>
