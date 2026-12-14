@@ -69,9 +69,9 @@
     <div class="news-pagination" id="newsPagination" aria-label="News pages"></div>
     <p style="margin:14px 0 0"><a href="news.html" style="color:var(--green);font-weight:700;text-decoration:none" data-en="View all news →" data-te="అన్ని వార్తలు చూడండి →">View all news →</a></p>
     </div>
-    <aside class="live-market-feed" id="liveMarketFeed" hidden aria-label="Live gold, Bitcoin and Brent crude market rates" aria-live="polite">
+    <aside class="live-market-feed" id="liveMarketFeed" hidden aria-label="Live gold, Bitcoin and WTI crude oil market rates" aria-live="polite">
       <div class="live-market-heading">
-        <div><h2 data-en="Live Gold, Bitcoin &amp; Crude Oil" data-te="బంగారం, బిట్‌కాయిన్ &amp; ముడి చమురు లైవ్ ధరలు" data-hi="लाइव सोना, बिटकॉइन और कच्चा तेल">Live Gold, Bitcoin &amp; Crude Oil</h2><p data-en="Market reference prices" data-te="మార్కెట్ సూచిక ధరలు">Market reference prices</p></div>
+        <div><h2 data-en="Live Gold, Bitcoin &amp; WTI Crude Oil" data-te="బంగారం, బిట్‌కాయిన్ &amp; WTI ముడి చమురు లైవ్ ధరలు" data-hi="लाइव सोना, बिटकॉइन और WTI कच्चा तेल">Live Gold, Bitcoin &amp; WTI Crude Oil</h2><p data-en="Market reference prices" data-te="మార్కెట్ సూచిక ధరలు">Market reference prices</p></div>
         <span class="live-market-badge" id="liveMarketBadge">LIVE</span>
       </div>
       <section class="live-market-group">
@@ -91,10 +91,27 @@
       <section class="live-market-group live-market-global">
         <div class="live-market-global-row"><div><small data-en="BITCOIN" data-te="బిట్‌కాయిన్">BITCOIN</small><strong id="liveBitcoin">—</strong></div><span>BTC / USD</span></div>
         <div class="live-market-global-row"><div><small data-en="GOLD SPOT" data-te="అంతర్జాతీయ బంగారం">GOLD SPOT</small><strong id="liveGoldSpot">—</strong></div><span data-en="USD / TROY OZ" data-te="USD / ట్రాయ్ ఔన్స్">USD / TROY OZ</span></div>
-        <div class="live-market-global-row"><div><small data-en="BRENT CRUDE SPOT" data-te="బ్రెంట్ ముడి చమురు స్పాట్" data-hi="ब्रेंट कच्चा तेल स्पॉट">BRENT CRUDE SPOT</small><strong id="liveCrudeBrent">—</strong><small id="liveCrudeBrentAsOf">EIA daily spot · waiting for price date</small></div><span data-en="USD / BARREL" data-te="USD / బ్యారెల్" data-hi="USD / बैरल">USD / BARREL</span></div>
+        <div class="live-market-global-row live-market-wti-row">
+          <div style="width:100%;min-width:0">
+            <small data-en="CFDs ON CRUDE OIL (WTI) · FXCM" data-te="WTI ముడి చమురు CFD · FXCM" data-hi="WTI कच्चा तेल CFD · FXCM">CFDs ON CRUDE OIL (WTI) · FXCM</small>
+            <div class="tradingview-widget-container" style="width:100%;min-height:92px">
+              <div class="tradingview-widget-container__widget"></div>
+              <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-symbol-info.js" async>
+              {
+                "symbol": "FX:USOIL",
+                "width": "100%",
+                "locale": "en",
+                "colorTheme": "dark",
+                "isTransparent": true
+              }
+              </script>
+            </div>
+          </div>
+          <span data-en="USD / BARREL" data-te="USD / బ్యారెల్" data-hi="USD / बैरल">USD / BARREL</span>
+        </div>
       </section>
-      <div class="live-market-footer"><span id="liveMarketUpdated">Waiting for price update…</span><span data-en="Auto refresh · 20 min" data-te="ఆటో రిఫ్రెష్ · 20 నిమిషాలు" data-hi="ऑटो रिफ्रेश · 20 मिनट">Auto refresh · 20 min</span></div>
-      <p class="live-market-note" data-en="Indicative gold and Bitcoin spot references. Brent is the EIA daily Europe Brent spot price in USD per barrel and updates when a new daily observation is published. Local taxes and dealer premiums may differ." data-te="బంగారం, బిట్‌కాయిన్ సూచిక స్పాట్ ధరలు. బ్రెంట్ ధర EIA ప్రచురించే రోజువారీ యూరప్ బ్రెంట్ స్పాట్ ధర (USD / బ్యారెల్); కొత్త రోజువారీ ధర ప్రచురించినప్పుడు అప్‌డేట్ అవుతుంది." data-hi="सोना और बिटकॉइन सांकेतिक स्पॉट दरें हैं। ब्रेंट कीमत EIA की दैनिक यूरोप ब्रेंट स्पॉट कीमत है (USD प्रति बैरल); नया दैनिक आंकड़ा प्रकाशित होने पर अपडेट होगी।">Indicative gold and Bitcoin spot references. Brent is the EIA daily Europe Brent spot price in USD per barrel and updates when a new daily observation is published.</p>
+      <div class="live-market-footer"><span id="liveMarketUpdated">Waiting for price update…</span><span data-en="Gold &amp; Bitcoin refresh · 20 min" data-te="బంగారం &amp; బిట్‌కాయిన్ రిఫ్రెష్ · 20 నిమిషాలు" data-hi="सोना और बिटकॉइन रीफ्रेश · 20 मिनट">Gold &amp; Bitcoin refresh · 20 min</span></div>
+      <p class="live-market-note" data-en="Gold and Bitcoin reference prices refresh every 20 minutes. WTI is the FXCM USOIL CFD quote based on CME WTI crude oil futures; its price and daily change are supplied by TradingView. CFD prices can differ from exchange futures prices." data-te="బంగారం, బిట్‌కాయిన్ సూచిక ధరలు ప్రతి 20 నిమిషాలకు రిఫ్రెష్ అవుతాయి. WTI అనేది CME WTI ఫ్యూచర్స్ ఆధారంగా FXCM USOIL CFD ధర; ధర మరియు రోజువారీ మార్పు TradingView ద్వారా అందించబడతాయి. CFD ధరలు ఎక్స్చేంజ్ ఫ్యూచర్స్ ధరలతో కొద్దిగా భిన్నంగా ఉండవచ్చు." data-hi="सोने और बिटकॉइन के संदर्भ मूल्य हर 20 मिनट में रीफ्रेश होते हैं। WTI, CME WTI क्रूड ऑयल फ्यूचर्स पर आधारित FXCM USOIL CFD कोट है; कीमत और दैनिक बदलाव TradingView से आते हैं। CFD की कीमत एक्सचेंज फ्यूचर्स से अलग हो सकती है।">Gold and Bitcoin reference prices refresh every 20 minutes. WTI is the FXCM USOIL CFD quote based on CME WTI crude oil futures; its price and daily change are supplied by TradingView. CFD prices can differ from exchange futures prices.</p>
     </aside>
   </div>
 

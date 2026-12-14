@@ -60,14 +60,6 @@
       document.getElementById('liveUae22').textContent = formatMarketPrice(p.uae_22k_aed_g, 'AED', 'en-AE');
       document.getElementById('liveBitcoin').textContent = formatMarketPrice(p.bitcoin_usd, 'USD', 'en-US');
       document.getElementById('liveGoldSpot').textContent = formatMarketPrice(p.gold_usd_oz, 'USD', 'en-US');
-      const crudeBrent = Number(p.crude_brent_usd_bbl);
-      document.getElementById('liveCrudeBrent').textContent = Number.isFinite(crudeBrent) && crudeBrent > 0
-        ? formatMarketPrice(crudeBrent, 'USD', 'en-US')
-        : 'Unavailable';
-      const crudeAsOf = String(data.crude_brent_as_of || '').trim();
-      document.getElementById('liveCrudeBrentAsOf').textContent = crudeAsOf
-        ? (currentLanguage === 'te' ? 'EIA రోజువారీ స్పాట్ · తేదీ: ' : currentLanguage === 'hi' ? 'EIA दैनिक स्पॉट · दिनांक: ' : 'EIA daily spot · As of ') + new Date(crudeAsOf + 'T00:00:00Z').toLocaleDateString(currentLanguage === 'te' ? 'te-IN' : currentLanguage === 'hi' ? 'hi-IN' : 'en-AE', { day: 'numeric', month: 'short', year: 'numeric' })
-        : (currentLanguage === 'te' ? 'EIA రోజువారీ స్పాట్ ధర అందుబాటులో లేదు' : currentLanguage === 'hi' ? 'EIA दैनिक स्पॉट तारीख उपलब्ध नहीं है' : 'EIA daily spot date unavailable');
       const freshness = String(data.data_state?.status || 'unknown').toLowerCase();
       liveMarketBadge.textContent = freshness === 'fresh' ? (currentLanguage === 'hi' ? 'लाइव' : currentLanguage === 'te' ? 'లైవ్' : 'LIVE') : freshness === 'stale' ? (currentLanguage === 'hi' ? 'विलंबित' : currentLanguage === 'te' ? 'ఆలస్యం' : 'DELAYED') : (currentLanguage === 'hi' ? 'जाँचें' : currentLanguage === 'te' ? 'పరిశీలించండి' : 'CHECK');
       liveMarketBadge.classList.toggle('stale', freshness !== 'fresh');

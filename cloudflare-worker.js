@@ -64,26 +64,6 @@ async function ensureLiveFeedSchema(env) {
   }
   await liveFeedSchemaPromise;
 }
-async function fetchBrentDailySpotPrice() {
-  // EIA Europe Brent spot observations are daily, not intraday. DataHub republishes
-  // the EIA public-domain series as a simple CSV; cache this source for one hour.
-  const response = await fetch("https://raw.githubusercontent.com/datasets/oil-prices/main/data/brent-daily.csv", {
-    headers: { "Accept": "text/csv", "User-Agent": "NetiBharatam-Live-Market-Feed/1.0" },
-    cf: { cacheTtl: 3600, cacheEverything: true }
-  });
-  if (!response.ok) throw new Error("EIA Brent spot dataset returned HTTP " + response.status);
-  const csv = await response.text();
-  const lines = csv.trim().split(/\r?\n/);
-  for (let i = lines.length - 1; i >= 1; i--) {
-    const columns = lines[i].split(",");
-    const date = String(columns[0] || "").trim();
-    const price = Number(String(columns[1] || "").trim());
-    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(price) && price > 0) {
-      return { price, date };
-    }
-  }
-  throw new Error("EIA Brent spot dataset contains no valid daily observation");
-}
 async function fetchLiveMarketPrices() {
   const response = await fetch("https://xaus.com/api/v1/spot?currency=AED&unit=gram", {
     headers: { "Accept": "application/json", "User-Agent": "NetiBharatam-Live-Market-Feed/1.0" },
@@ -94,13 +74,6 @@ async function fetchLiveMarketPrices() {
   const gold24Aed = Number(data?.xau?.price);
   const goldUsdOz = Number(data?.spot_usd_oz);
   const bitcoinUsd = Number(data?.btc_usd);
-  let brentSpot = null;
-  try {
-    brentSpot = await fetchBrentDailySpotPrice();
-  } catch (error) {
-    // A temporary Brent source outage must not hide the existing gold/Bitcoin feed.
-    console.error("Brent daily spot price unavailable:", error);
-  }
   if (![gold24Aed, goldUsdOz, bitcoinUsd].every(Number.isFinite) ||
       gold24Aed <= 0 || goldUsdOz <= 0 || bitcoinUsd <= 0) {
     throw new Error("Market price provider returned incomplete price data");
@@ -111,11 +84,8 @@ async function fetchLiveMarketPrices() {
       uae_24k_aed_g: gold24Aed,
       uae_22k_aed_g: gold24Aed * 22 / 24,
       bitcoin_usd: bitcoinUsd,
-      gold_usd_oz: goldUsdOz,
-      crude_brent_usd_bbl: brentSpot?.price ?? null
+      gold_usd_oz: goldUsdOz
     },
-    crude_brent_as_of: brentSpot?.date ?? null,
-    crude_brent_source: "U.S. Energy Information Administration (EIA) Europe Brent Spot Price FOB, from the datasets/oil-prices EIA data compilation",
     data_state: data.data_state || { status: data.stale ? "stale" : "fresh", as_of: data.price_as_of || null },
     price_as_of: data.price_as_of || data.data_state?.as_of || null,
     updated_at: data.updated_at || null,
@@ -2544,7 +2514,7 @@ export default {
         return json({ error: "Announcement is temporarily unavailable" }, 500, allowedOrigin);
       }
     }
-    // PUBLIC LIVE FEED: one cached spot request supplies gold, FX and Bitcoin rates.
+    // PUBLIC LIVE FEED: one cached spot request supplies gold and Bitcoin rates.
     if (path === "/live-feed" && method === "GET") {
       try {
         const cacheKey = new Request(new URL("/live-feed", url.origin).toString());
