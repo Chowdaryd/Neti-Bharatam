@@ -459,3 +459,6 @@ html.nb-lang-pending body{visibility:hidden}
 @media(max-width:700px){
   .site-header{position:relative;top:auto}
 }
+
+/* Hero title on pages whose real <h1> is further down (one h1 per page). */
+.inner-hero .inner-hero-title{margin:0;color:#176344;font:700 clamp(26px,3.4vw,42px) Georgia,serif;line-height:1.15}
