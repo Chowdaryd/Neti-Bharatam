@@ -16,6 +16,7 @@ keep_vars = true
 binding = "DB"
 database_name = "netibharatam-db"
 database_id = "300767a4-5e8e-4717-949d-d0c0263efeeb"
+migrations_dir = "migrations"
 
 [ai]
 binding = "AI"
