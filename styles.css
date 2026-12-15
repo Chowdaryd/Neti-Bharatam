@@ -513,3 +513,11 @@ html.nb-lang-pending body{visibility:hidden}
    On long pages it simply follows the content (it is never fixed over it). */
 body:has(> .site-footer){min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 body:has(> .site-footer)>.site-footer{margin-top:auto}
+
+
+/* Additional homepage market indicators below Gold Spot. */
+.live-market-added-row{padding-top:12px;padding-bottom:12px;border-top:1px solid #edf1ed}
+.live-market-added-row>div{min-width:0}
+.live-market-added-row strong a{color:#1c392d;text-decoration:none}
+.live-market-added-row strong a:hover{text-decoration:underline}
+.live-market-asof{display:block;margin-top:4px;color:var(--muted);font-size:10px;line-height:1.35}
