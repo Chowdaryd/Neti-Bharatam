@@ -61,13 +61,9 @@
       document.getElementById('liveBitcoin').textContent = formatMarketPrice(p.bitcoin_usd, 'USD', 'en-US');
       document.getElementById('liveGoldSpot').textContent = formatMarketPrice(p.gold_usd_oz, 'USD', 'en-US');
       const us10y = document.getElementById('liveUs10Y');
-      const us10yAsOf = document.getElementById('liveUs10YAsOf');
       const crudeOil = document.getElementById('liveCrudeOil');
-      const crudeOilAsOf = document.getElementById('liveCrudeOilAsOf');
       if (us10y) us10y.textContent = p.us_10y_yield_pct != null && Number.isFinite(Number(p.us_10y_yield_pct)) ? Number(p.us_10y_yield_pct).toFixed(2) + '%' : '—';
-      if (us10yAsOf) us10yAsOf.textContent = p.us_10y_yield_as_of ? 'FRED · ' + p.us_10y_yield_as_of : 'Daily · FRED DGS10';
       if (crudeOil) crudeOil.textContent = p.crude_oil_usd_bbl != null && Number.isFinite(Number(p.crude_oil_usd_bbl)) ? formatMarketPrice(p.crude_oil_usd_bbl, 'USD', 'en-US') : '—';
-      if (crudeOilAsOf) crudeOilAsOf.textContent = p.crude_oil_as_on ? p.crude_oil_as_on + ' · USD / BARREL' : 'USD / BARREL · WTI MARKET DATA';
       const freshness = String(data.data_state?.status || 'unknown').toLowerCase();
       liveMarketBadge.textContent = freshness === 'fresh' ? (currentLanguage === 'hi' ? 'लाइव' : currentLanguage === 'te' ? 'లైవ్' : 'LIVE') : freshness === 'stale' ? (currentLanguage === 'hi' ? 'विलंबित' : currentLanguage === 'te' ? 'ఆలస్యం' : 'DELAYED') : (currentLanguage === 'hi' ? 'जाँचें' : currentLanguage === 'te' ? 'పరిశీలించండి' : 'CHECK');
       liveMarketBadge.classList.toggle('stale', freshness !== 'fresh');
