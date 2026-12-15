@@ -64,6 +64,48 @@ async function ensureLiveFeedSchema(env) {
   }
   await liveFeedSchemaPromise;
 }
+async function fetchUs10YearYield() {
+  try {
+    const response = await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10", {
+      headers: { "Accept": "text/csv", "User-Agent": "NetiBharatam-Live-Market-Feed/1.0" },
+      cf: { cacheTtl: 3600, cacheEverything: true }
+    });
+    if (!response.ok) throw new Error("FRED returned HTTP " + response.status);
+    const csv = await response.text();
+    const rows = csv.trim().split(/\r?\n/).slice(1).reverse();
+    for (const row of rows) {
+      const match = row.match(/^(\d{4}-\d{2}-\d{2}),\s*([0-9]+(?:\.[0-9]+)?)$/);
+      if (match) return { value: Number(match[2]), as_of: match[1], source: "Federal Reserve Bank of St. Louis (FRED), DGS10" };
+    }
+    throw new Error("FRED returned no valid DGS10 observation");
+  } catch (error) {
+    console.error("US 10-year Treasury yield unavailable:", error);
+    return null;
+  }
+}
+async function fetchMoneycontrolCrudeOil() {
+  try {
+    const response = await fetch("https://www.moneycontrol.com/commodity/international-crude-oil-price?symbol=CL1:COM", {
+      headers: { "Accept": "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (compatible; NetiBharatamMarketFeed/1.0)" },
+      cf: { cacheTtl: 60, cacheEverything: true }
+    });
+    if (!response.ok) throw new Error("Moneycontrol returned HTTP " + response.status);
+    const html = await response.text();
+    const text = html.replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ");
+    const marker = text.indexOf("DERIVED:CFD");
+    const quoteArea = marker >= 0 ? text.slice(marker, marker + 2200) : text.slice(0, 12000);
+    const priceMatch = quoteArea.match(/\$\s*((?:\d\s*)+\.\s*(?:\d\s*)+)/);
+    const price = priceMatch ? Number(priceMatch[1].replace(/\s/g, "")) : NaN;
+    if (!Number.isFinite(price) || price <= 0) throw new Error("Could not safely identify Moneycontrol's CL1:COM price");
+    const asOnMatch = quoteArea.match(/As on\s+([^|]{1,100}?)(?:\s+Day Range|\s+Open\s*\|)/i);
+    return { value: price, as_on: asOnMatch ? asOnMatch[1].trim() : null, source: "Moneycontrol CL1:COM · Derived CFD" };
+  } catch (error) {
+    console.error("Moneycontrol crude-oil quote unavailable:", error);
+    return null;
+  }
+}
 async function fetchLiveMarketPrices() {
   const response = await fetch("https://xaus.com/api/v1/spot?currency=AED&unit=gram", {
     headers: { "Accept": "application/json", "User-Agent": "NetiBharatam-Live-Market-Feed/1.0" },
@@ -74,23 +116,31 @@ async function fetchLiveMarketPrices() {
   const gold24Aed = Number(data?.xau?.price);
   const goldUsdOz = Number(data?.spot_usd_oz);
   const bitcoinUsd = Number(data?.btc_usd);
-  if (![gold24Aed, goldUsdOz, bitcoinUsd].every(Number.isFinite) ||
-      gold24Aed <= 0 || goldUsdOz <= 0 || bitcoinUsd <= 0) {
+  if (![gold24Aed, goldUsdOz, bitcoinUsd].every(Number.isFinite) || gold24Aed <= 0 || goldUsdOz <= 0 || bitcoinUsd <= 0) {
     throw new Error("Market price provider returned incomplete price data");
   }
+  const [us10y, crudeOil] = await Promise.all([fetchUs10YearYield(), fetchMoneycontrolCrudeOil()]);
   return {
     enabled: true,
     prices: {
       uae_24k_aed_g: gold24Aed,
       uae_22k_aed_g: gold24Aed * 22 / 24,
       bitcoin_usd: bitcoinUsd,
-      gold_usd_oz: goldUsdOz
+      gold_usd_oz: goldUsdOz,
+      us_10y_yield_pct: us10y?.value ?? null,
+      us_10y_yield_as_of: us10y?.as_of ?? null,
+      crude_oil_usd_bbl: crudeOil?.value ?? null,
+      crude_oil_as_on: crudeOil?.as_on ?? null
     },
     data_state: data.data_state || { status: data.stale ? "stale" : "fresh", as_of: data.price_as_of || null },
     price_as_of: data.price_as_of || data.data_state?.as_of || null,
     updated_at: data.updated_at || null,
     source: "XAUS spot market data",
-    disclaimer: "Indicative spot-based rates. 22K is calculated as 22/24 of 24K spot; local dealer premiums, taxes and making charges are not included."
+    additional_sources: {
+      us_10y_yield: us10y?.source || "FRED DGS10 (daily official observation)",
+      crude_oil: crudeOil?.source || "Moneycontrol CL1:COM"
+    },
+    disclaimer: "Indicative spot-based rates. Moneycontrol crude is a derived CFD quote, not an exchange settlement price. US 10-year Treasury yield is an official daily observation."
   };
 }
 // Per-IP fixed-window rate limiter stored in D1. The IP is hashed with the
