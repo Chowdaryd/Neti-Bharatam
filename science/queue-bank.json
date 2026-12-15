@@ -260,6 +260,43 @@
         "ఇది సాంద్రతను చూపించే నమూనా మాత్రమే; ద్రవం తాగడానికి సురక్షితమో కాదో పరీక్ష కాదు.",
         "ఏ ద్రవాన్నీ రుచి చూడకండి; చిందిన వాటిని వెంటనే శుభ్రం చేసి చేతులు కడుక్కోండి."
       ]
+    },
+    {
+      "id": "science-bd8a4305-e3ed-4220-a23b-216828daa3a7",
+      "title_en": "Build a Density Tower",
+      "title_te": "సాంద్రత గోపురం తయారీ",
+      "body_en": [
+        "Have you ever wondered why some liquids float on top of others?",
+        "The density tower experiment is a fun way to explore this.",
+        "You will need a clear tall glass, honey, dish soap, coloured water and vegetable oil.",
+        "Ask an adult to help you with this experiment.",
+        "Predict what will happen when you pour the liquids into the glass.",
+        "Fill the glass 1/4 with honey.",
+        "Slowly pour in the dish soap.",
+        "Add coloured water.",
+        "Finally, add vegetable oil.",
+        "Observe the layers that form.",
+        "The scientific principle behind this is density.",
+        "Density describes how much mass is packed into a certain volume.",
+        "A real-life application of density is in the design of ships and submarines.",
+        "Remember to clean up any spills immediately and wash your hands."
+      ],
+      "body_te": [
+        "కొన్ని ద్రవాలు ఇతర ద్రవాలపై ఎందుకు తేలుతుందో మీరు ఎప్పుడైనా ఆలోచించారా?",
+        "సాంద్రత గోపురం ప్రయోగం దీనిని అన్వేషించడానికి ఒక వినోదభరితమైన మార్గం.",
+        "మీకు పారదర్శక పొడవైన గ్లాస్, తేనె, వంటింటి సోప్, రంగు నీరు మరియు వెజిటెబుల్ ఆయిల్ అవసరం.",
+        "ఈ ప్రయోగంలో మీకు ఒక పెద్దలు సహాయం చేయమని అడగండి.",
+        "మీరు ద్రవాలను గ్లాస్‌లోకి పోసినప్పుడు ఏమి జరుగుతుందో అనుకుందాం.",
+        "గ్లాస్‌ను 1/4 తేనెతో నింపండి.",
+        "నెమ్మదిగా వంటింటి సోప్‌ను పోయండి.",
+        "రంగు నీటిని జోడించండి.",
+        "చివరగా, వెజిటెబుల్ ఆయిల్‌ను జోడించండి.",
+        "ఏర్పడిన పొరలను గమనించండి.",
+        "దీని వెనుక ఉన్న శాస్త్రీయ సూత్రం సాంద్రత.",
+        "సాంద్రత అంటే ఒక నిర్దిష్ట పరిమాణంలో ఎంత ద్రవ్యరాశి ఉందో తెలిపే కొలత.",
+        "సాంద్రత యొక్క ఒక వాస్తవ-జీవిత అనువర్తనం నౌకలు మరియు జలాంతర్గాముల రూపకల్పనలో ఉంది.",
+        "ఏవైనా చిందటాన్ని వెంటనే శుభ్రం చేసుకోండి మరియు మీ చేతుల్ని కడుక్కోండి."
+      ]
     }
   ]
 }
