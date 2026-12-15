@@ -213,10 +213,14 @@ async function fetchLiveMarketPrices() {
     updated_at: data.updated_at || null,
     source: "XAUS spot market data",
     additional_sources: {
-      us_10y_yield: us10y?.source || "US Treasury / FRED",
-      crude_oil: crudeOil?.source || "Yahoo Finance / Stooq / EIA"
+      us_10y_yield: us10y?.source || "Unavailable",
+      crude_oil: crudeOil?.source || "Unavailable"
     },
-    disclaimer: "Gold and Bitcoin are indicative spot references. US 10-year Treasury yield is a daily official observation. WTI crude is a market futures quote when available, with official daily EIA spot as fallback; it is not an MCX quote."
+    market_data_status: {
+      us_10y_yield: us10y?.diagnostics || { status: "unavailable", errors: ["No provider result"] },
+      crude_oil: crudeOil?.diagnostics || { status: "unavailable", errors: ["No provider result"] }
+    },
+    disclaimer: "Gold and Bitcoin are indicative spot references. US 10-year Treasury yield is an official daily par-yield observation. WTI crude is a front-month futures quote when available, with official daily EIA WTI spot as fallback; it is not an MCX quote or a guaranteed Moneycontrol CFD quote."
   };
 }
 // Per-IP fixed-window rate limiter stored in D1. The IP is hashed with the
