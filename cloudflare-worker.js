@@ -65,9 +65,9 @@ async function ensureLiveFeedSchema(env) {
   await liveFeedSchemaPromise;
 }
 function latestFredObservation(csv) {
-  const rows = String(csv || "").replace(/^\\uFEFF/, "").trim().split(/\\r?\\n/).slice(1).reverse();
+  const rows = String(csv || "").replace(/^\uFEFF/, "").trim().split(/\r?\n/).slice(1).reverse();
   for (const row of rows) {
-    const match = row.match(/^(\\d{4}-\\d{2}-\\d{2}),\\s*"?([0-9]+(?:\\.[0-9]+)?)"?\\s*$/);
+    const match = row.match(/^(\d{4}-\d{2}-\d{2}),\s*"?([0-9]+(?:\.[0-9]+)?)"?\s*$/);
     if (match) {
       const value = Number(match[2]);
       if (Number.isFinite(value) && value > 0) return { value, date: match[1] };
@@ -86,11 +86,11 @@ async function fetchUs10YearYield() {
     });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const xml = await response.text();
-    const entries = [...xml.matchAll(/<(?:\\w+:)?entry\\b[^>]*>([\\s\\S]*?)<\\/(?:\\w+:)?entry>/gi)];
+    const entries = [...xml.matchAll(/<(?:\w+:)?entry\b[^>]*>([\s\S]*?)<\/(?:\w+:)?entry>/gi)];
     for (const entry of entries.reverse()) {
       const block = entry[1];
-      const date = block.match(/<(?:\\w+:)?NEW_DATE\\b[^>]*>([^<]+)</i)?.[1]?.trim();
-      const raw = block.match(/<(?:\\w+:)?BC_10YEAR\\b[^>]*>([^<]+)</i)?.[1]?.trim();
+      const date = block.match(/<(?:\w+:)?NEW_DATE\b[^>]*>([^<]+)</i)?.[1]?.trim();
+      const raw = block.match(/<(?:\w+:)?BC_10YEAR\b[^>]*>([^<]+)</i)?.[1]?.trim();
       const value = Number(raw);
       if (date && raw && Number.isFinite(value) && value > 0) {
         const parsedDate = new Date(date);
@@ -150,7 +150,7 @@ async function fetchCrudeOilQuote() {
       cf: { cacheTtl: 300, cacheEverything: true }
     });
     if (!response.ok) throw new Error("HTTP " + response.status);
-    const rows = (await response.text()).trim().split(/\\r?\\n/);
+    const rows = (await response.text()).trim().split(/\r?\n/);
     if (rows.length > 1) {
       const headers = rows[0].split(",").map(value => value.trim().toLowerCase());
       const cols = rows[1].split(",");
