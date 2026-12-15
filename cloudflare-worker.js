@@ -65,44 +65,106 @@ async function ensureLiveFeedSchema(env) {
   await liveFeedSchemaPromise;
 }
 async function fetchUs10YearYield() {
+  // Primary: US Treasury's own daily par-yield XML feed (no API key).
+  const year = new Date().getUTCFullYear();
+  const treasuryUrl = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value=" + year;
+  try {
+    const response = await fetch(treasuryUrl, {
+      headers: { "Accept": "application/xml,text/xml,*/*", "User-Agent": "NetiBharatam-MarketFeed/2.0" },
+      cf: { cacheTtl: 900, cacheEverything: true }
+    });
+    if (!response.ok) throw new Error("US Treasury returned HTTP " + response.status);
+    const xml = await response.text();
+    const entries = [...xml.matchAll(/<[^>]*entry\\b[^>]*>([\\s\\S]*?)<\\/[^>]*entry>/gi)];
+    for (const entry of entries.reverse()) {
+      const block = entry[1];
+      const date = block.match(/<(?:\\w+:)?NEW_DATE[^>]*>([^<]+)</i)?.[1]?.trim();
+      const yieldValue = block.match(/<(?:\\w+:)?BC_10YEAR[^>]*>([^<]+)</i)?.[1]?.trim();
+      const value = Number(yieldValue);
+      if (date && Number.isFinite(value) && value > 0) {
+        const parsedDate = new Date(date);
+        return { value, as_of: Number.isNaN(parsedDate.getTime()) ? date : parsedDate.toISOString().slice(0,10), source: "US Department of the Treasury · Daily Par Yield Curve" };
+      }
+    }
+    throw new Error("US Treasury XML contained no valid 10-year observation");
+  } catch (treasuryError) {
+    console.error("US Treasury yield source unavailable; trying FRED:", treasuryError);
+  }
+  // Secondary: FRED republishes the Federal Reserve's DGS10 daily series.
   try {
     const response = await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10", {
-      headers: { "Accept": "text/csv", "User-Agent": "NetiBharatam-Live-Market-Feed/1.0" },
-      cf: { cacheTtl: 3600, cacheEverything: true }
+      headers: { "Accept": "text/csv,*/*", "User-Agent": "NetiBharatam-MarketFeed/2.0" },
+      cf: { cacheTtl: 900, cacheEverything: true }
     });
     if (!response.ok) throw new Error("FRED returned HTTP " + response.status);
     const csv = await response.text();
-    const rows = csv.trim().split(/\r?\n/).slice(1).reverse();
+    const rows = csv.replace(/^\\uFEFF/, "").trim().split(/\\r?\\n/).slice(1).reverse();
     for (const row of rows) {
-      const match = row.match(/^(\d{4}-\d{2}-\d{2}),\s*([0-9]+(?:\.[0-9]+)?)$/);
-      if (match) return { value: Number(match[2]), as_of: match[1], source: "Federal Reserve Bank of St. Louis (FRED), DGS10" };
+      const match = row.match(/^(\\d{4}-\\d{2}-\\d{2}),\\s*"?([0-9]+(?:\\.[0-9]+)?)"?\\s*$/);
+      if (match) return { value: Number(match[2]), as_of: match[1], source: "FRED · DGS10 (daily)" };
     }
     throw new Error("FRED returned no valid DGS10 observation");
   } catch (error) {
-    console.error("US 10-year Treasury yield unavailable:", error);
+    console.error("US 10-year Treasury yield unavailable from both providers:", error);
     return null;
   }
 }
-async function fetchMoneycontrolCrudeOil() {
+async function fetchCrudeOilQuote() {
+  // Primary: Yahoo Finance's public chart feed for the front-month WTI futures
+  // reference (CL=F). This is a market quote, not an official EIA spot price.
   try {
-    const response = await fetch("https://www.moneycontrol.com/commodity/international-crude-oil-price?symbol=CL1:COM", {
-      headers: { "Accept": "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (compatible; NetiBharatamMarketFeed/1.0)" },
-      cf: { cacheTtl: 60, cacheEverything: true }
+    const response = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/CL%3DF?range=5d&interval=1d", {
+      headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; NetiBharatamMarketFeed/2.0)" },
+      cf: { cacheTtl: 300, cacheEverything: true }
     });
-    if (!response.ok) throw new Error("Moneycontrol returned HTTP " + response.status);
-    const html = await response.text();
-    const text = html.replace(/<script[\s\S]*?<\/script>/gi, " ")
-      .replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ")
-      .replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ");
-    const marker = text.indexOf("DERIVED:CFD");
-    const quoteArea = marker >= 0 ? text.slice(marker, marker + 2200) : text.slice(0, 12000);
-    const priceMatch = quoteArea.match(/\$\s*((?:\d\s*)+\.\s*(?:\d\s*)+)/);
-    const price = priceMatch ? Number(priceMatch[1].replace(/\s/g, "")) : NaN;
-    if (!Number.isFinite(price) || price <= 0) throw new Error("Could not safely identify Moneycontrol's CL1:COM price");
-    const asOnMatch = quoteArea.match(/As on\s+([^|]{1,100}?)(?:\s+Day Range|\s+Open\s*\|)/i);
-    return { value: price, as_on: asOnMatch ? asOnMatch[1].trim() : null, source: "Moneycontrol CL1:COM · Derived CFD" };
+    if (!response.ok) throw new Error("Yahoo Finance returned HTTP " + response.status);
+    const data = await response.json();
+    const result = data?.chart?.result?.[0];
+    const value = Number(result?.meta?.regularMarketPrice);
+    const timestamp = Number(result?.meta?.regularMarketTime);
+    if (Number.isFinite(value) && value > 0) {
+      return { value, as_on: timestamp > 0 ? new Date(timestamp * 1000).toISOString() : null, source: "Yahoo Finance · WTI front-month futures (CL=F)" };
+    }
+    throw new Error("Yahoo Finance returned no valid CL=F market price");
+  } catch (yahooError) {
+    console.error("Yahoo Finance crude quote unavailable; trying Stooq:", yahooError);
+  }
+  // Secondary market-data source: Stooq continuous WTI futures CSV.
+  try {
+    const response = await fetch("https://stooq.com/q/l/?s=cl.f&f=sd2t2ohlcv&h&e=csv", {
+      headers: { "Accept": "text/csv,*/*", "User-Agent": "Mozilla/5.0 (compatible; NetiBharatamMarketFeed/2.0)" },
+      cf: { cacheTtl: 300, cacheEverything: true }
+    });
+    if (!response.ok) throw new Error("Stooq returned HTTP " + response.status);
+    const csv = await response.text();
+    const rows = csv.trim().split(/\\r?\\n/);
+    if (rows.length > 1) {
+      const cols = rows[1].split(",");
+      const value = Number(cols[6]);
+      if (Number.isFinite(value) && value > 0 && cols[1] && cols[2]) {
+        return { value, as_on: cols[1] + " " + cols[2], source: "Stooq · WTI continuous futures" };
+      }
+    }
+    throw new Error("Stooq returned no valid WTI quote");
+  } catch (stooqError) {
+    console.error("Stooq crude quote unavailable; trying FRED/EIA spot:", stooqError);
+  }
+  // Final fallback: official EIA daily WTI spot series republished by FRED.
+  try {
+    const response = await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILWTICO", {
+      headers: { "Accept": "text/csv,*/*", "User-Agent": "NetiBharatam-MarketFeed/2.0" },
+      cf: { cacheTtl: 3600, cacheEverything: true }
+    });
+    if (!response.ok) throw new Error("FRED/EIA returned HTTP " + response.status);
+    const csv = await response.text();
+    const rows = csv.replace(/^\\uFEFF/, "").trim().split(/\\r?\\n/).slice(1).reverse();
+    for (const row of rows) {
+      const match = row.match(/^(\\d{4}-\\d{2}-\\d{2}),\\s*"?([0-9]+(?:\\.[0-9]+)?)"?\\s*$/);
+      if (match) return { value: Number(match[2]), as_on: match[1], source: "US EIA WTI spot · via FRED (daily)" };
+    }
+    throw new Error("FRED/EIA returned no valid WTI spot observation");
   } catch (error) {
-    console.error("Moneycontrol crude-oil quote unavailable:", error);
+    console.error("Crude-oil quote unavailable from all providers:", error);
     return null;
   }
 }
@@ -119,7 +181,7 @@ async function fetchLiveMarketPrices() {
   if (![gold24Aed, goldUsdOz, bitcoinUsd].every(Number.isFinite) || gold24Aed <= 0 || goldUsdOz <= 0 || bitcoinUsd <= 0) {
     throw new Error("Market price provider returned incomplete price data");
   }
-  const [us10y, crudeOil] = await Promise.all([fetchUs10YearYield(), fetchMoneycontrolCrudeOil()]);
+  const [us10y, crudeOil] = await Promise.all([fetchUs10YearYield(), fetchCrudeOilQuote()]);
   return {
     enabled: true,
     prices: {
@@ -137,10 +199,10 @@ async function fetchLiveMarketPrices() {
     updated_at: data.updated_at || null,
     source: "XAUS spot market data",
     additional_sources: {
-      us_10y_yield: us10y?.source || "FRED DGS10 (daily official observation)",
-      crude_oil: crudeOil?.source || "Moneycontrol CL1:COM"
+      us_10y_yield: us10y?.source || "US Treasury / FRED",
+      crude_oil: crudeOil?.source || "Yahoo Finance / Stooq / EIA"
     },
-    disclaimer: "Indicative spot-based rates. Moneycontrol crude is a derived CFD quote, not an exchange settlement price. US 10-year Treasury yield is an official daily observation."
+    disclaimer: "Gold and Bitcoin are indicative spot references. US 10-year Treasury yield is a daily official observation. WTI crude is a market futures quote when available, with official daily EIA spot as fallback; it is not an MCX quote."
   };
 }
 // Per-IP fixed-window rate limiter stored in D1. The IP is hashed with the
