@@ -75,11 +75,11 @@ async function fetchUs10YearYield() {
     });
     if (!response.ok) throw new Error("US Treasury returned HTTP " + response.status);
     const xml = await response.text();
-    const entries = [...xml.matchAll(/<[^>]*entry\\b[^>]*>([\\s\\S]*?)<\\/[^>]*entry>/gi)];
+    const entries = [...xml.matchAll(/<[^>]*entry\b[^>]*>([\s\S]*?)<\/[^>]*entry>/gi)];
     for (const entry of entries.reverse()) {
       const block = entry[1];
-      const date = block.match(/<(?:\\w+:)?NEW_DATE[^>]*>([^<]+)</i)?.[1]?.trim();
-      const yieldValue = block.match(/<(?:\\w+:)?BC_10YEAR[^>]*>([^<]+)</i)?.[1]?.trim();
+      const date = block.match(/<(?:\w+:)?NEW_DATE[^>]*>([^<]+)</i)?.[1]?.trim();
+      const yieldValue = block.match(/<(?:\w+:)?BC_10YEAR[^>]*>([^<]+)</i)?.[1]?.trim();
       const value = Number(yieldValue);
       if (date && Number.isFinite(value) && value > 0) {
         const parsedDate = new Date(date);
@@ -98,9 +98,9 @@ async function fetchUs10YearYield() {
     });
     if (!response.ok) throw new Error("FRED returned HTTP " + response.status);
     const csv = await response.text();
-    const rows = csv.replace(/^\\uFEFF/, "").trim().split(/\\r?\\n/).slice(1).reverse();
+    const rows = csv.replace(/^\uFEFF/, "").trim().split(/\r?\n/).slice(1).reverse();
     for (const row of rows) {
-      const match = row.match(/^(\\d{4}-\\d{2}-\\d{2}),\\s*"?([0-9]+(?:\\.[0-9]+)?)"?\\s*$/);
+      const match = row.match(/^(\d{4}-\d{2}-\d{2}),\s*"?([0-9]+(?:\.[0-9]+)?)"?\s*$/);
       if (match) return { value: Number(match[2]), as_of: match[1], source: "FRED · DGS10 (daily)" };
     }
     throw new Error("FRED returned no valid DGS10 observation");
@@ -137,7 +137,7 @@ async function fetchCrudeOilQuote() {
     });
     if (!response.ok) throw new Error("Stooq returned HTTP " + response.status);
     const csv = await response.text();
-    const rows = csv.trim().split(/\\r?\\n/);
+    const rows = csv.trim().split(/\r?\n/);
     if (rows.length > 1) {
       const cols = rows[1].split(",");
       const value = Number(cols[6]);
@@ -157,9 +157,9 @@ async function fetchCrudeOilQuote() {
     });
     if (!response.ok) throw new Error("FRED/EIA returned HTTP " + response.status);
     const csv = await response.text();
-    const rows = csv.replace(/^\\uFEFF/, "").trim().split(/\\r?\\n/).slice(1).reverse();
+    const rows = csv.replace(/^\uFEFF/, "").trim().split(/\r?\n/).slice(1).reverse();
     for (const row of rows) {
-      const match = row.match(/^(\\d{4}-\\d{2}-\\d{2}),\\s*"?([0-9]+(?:\\.[0-9]+)?)"?\\s*$/);
+      const match = row.match(/^(\d{4}-\d{2}-\d{2}),\s*"?([0-9]+(?:\.[0-9]+)?)"?\s*$/);
       if (match) return { value: Number(match[2]), as_on: match[1], source: "US EIA WTI spot · via FRED (daily)" };
     }
     throw new Error("FRED/EIA returned no valid WTI spot observation");
