@@ -297,6 +297,49 @@
         "సాంద్రత యొక్క ఒక వాస్తవ-జీవిత అనువర్తనం నౌకలు మరియు జలాంతర్గాముల రూపకల్పనలో ఉంది.",
         "ఏవైనా చిందటాన్ని వెంటనే శుభ్రం చేసుకోండి మరియు మీ చేతుల్ని కడుక్కోండి."
       ]
+    },
+    {
+      "id": "science-ad77238c-73cf-4712-954a-ea3eedcd4fd5",
+      "title_en": "Balloon Rocket",
+      "title_te": "బెలూన్ రాకెట్",
+      "body_en": [
+        "Have you ever blown up a balloon and let it fly across the room?",
+        "This is an example of action and reaction.",
+        "The air rushing out of the balloon is the action.",
+        "The balloon flying across the room is the reaction.",
+        "To demonstrate this, we need a balloon, a straw, and a string.",
+        "We will blow up the balloon and attach the straw to it.",
+        "Then we will tape the string to the straw.",
+        "Our prediction is that when we release the balloon, it will fly across the room.",
+        "Here's how to do it:",
+        "Blow up the balloon and attach the straw.",
+        "Tape the string to the straw.",
+        "Hold the balloon and release it.",
+        "When you release the balloon, observe what happens.",
+        "The balloon will fly across the room because of the air rushing out of it.",
+        "This is an example of Newton's third law of motion, which states that every action has an equal and opposite reaction.",
+        "In real life, this principle is used in rockets that fly into space.",
+        "Remember to always conduct experiments in a safe and controlled environment."
+      ],
+      "body_te": [
+        "మీరు బెలూన్‌ను పీల్చి, గదిలోకి ఎగరవేసారా?",
+        "ఇది చర్య, ప్రతిచర్యకు ఒక ఉదాహరణ.",
+        "బెలూన్ నుంచి బయటకు వచ్చే గాలి చర్య.",
+        "గదిలోకి ఎగిరిపోయే బెలూన్ ప్రతిచర్య.",
+        "దీన్ని చూపడానికి మనకు బెలూన్, స్ట్రా, దారం కావాలి.",
+        "మనం బెలూన్‌ను పీల్చి, దానికి స్ట్రాను అతికిస్తాము.",
+        "ఆపై దారాన్ని స్ట్రాకు అతికిస్తాము.",
+        "మన అంచనా ఏమిటంటే, బెలూన్‌ను విడిచిపెట్టినప్పుడు, అది గదిలోకి ఎగిరిపోతుంది.",
+        "ఇలా చేయాలి:",
+        "బెలూన్‌ను పీల్చి, స్ట్రాను అతికించండి.",
+        "దారాన్ని స్ట్రాకు అతికించండి.",
+        "బెలూన్‌ను పట్టుకుని, విడుదల చేయండి.",
+        "బెలూన్‌ను విడుదల చేసినప్పుడు, ఏమి జరుగుతుందో గమనించండి.",
+        "బెలూన్ నుంచి బయటకు వచ్చే గాలి వల్ల అది గదిలోకి ఎగిరిపోతుంది.",
+        "ఇది న్యూటన్ యొక్క మూడవ చలన నియమానికి ఒక ఉదాహరణ, ఇది ప్రతి చర్యకు సమానమైన వ్యతిరేక ప్రతిచర్య ఉంటుందని చెబుతుంది.",
+        "నిజ జీవితంలో, ఈ సూత్రం అంతరిక్షంలోకి ఎగిరిపోయే రాకెట్లలో ఉపయోగిస్తారు.",
+        "ఎల్లప్పుడూ ప్రయోగాలను సురక్షితమైన, నియంత్రిత వాతావరణంలో నిర్వహించండి."
+      ]
     }
   ]
 }
