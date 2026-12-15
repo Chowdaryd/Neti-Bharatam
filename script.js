@@ -62,8 +62,18 @@
       document.getElementById('liveGoldSpot').textContent = formatMarketPrice(p.gold_usd_oz, 'USD', 'en-US');
       const us10y = document.getElementById('liveUs10Y');
       const crudeOil = document.getElementById('liveCrudeOil');
-      if (us10y) us10y.textContent = p.us_10y_yield_pct != null && Number.isFinite(Number(p.us_10y_yield_pct)) ? Number(p.us_10y_yield_pct).toFixed(2) + '%' : '—';
-      if (crudeOil) crudeOil.textContent = p.crude_oil_usd_bbl != null && Number.isFinite(Number(p.crude_oil_usd_bbl)) ? formatMarketPrice(p.crude_oil_usd_bbl, 'USD', 'en-US') : '—';
+      const us10yAvailable = p.us_10y_yield_pct != null && Number.isFinite(Number(p.us_10y_yield_pct)) && Number(p.us_10y_yield_pct) > 0;
+      const crudeOilAvailable = p.crude_oil_usd_bbl != null && Number.isFinite(Number(p.crude_oil_usd_bbl)) && Number(p.crude_oil_usd_bbl) > 0;
+      if (us10y) {
+        us10y.textContent = us10yAvailable ? Number(p.us_10y_yield_pct).toFixed(2) + '%' : 'Unavailable';
+        us10y.title = (data.additional_sources?.us_10y_yield || 'US Treasury / FRED') + (p.us_10y_yield_as_of ? ' · As of ' + p.us_10y_yield_as_of : '') + (us10yAvailable ? '' : ' · Provider quote unavailable; see feed diagnostics');
+        us10y.setAttribute('aria-label', us10y.title);
+      }
+      if (crudeOil) {
+        crudeOil.textContent = crudeOilAvailable ? formatMarketPrice(p.crude_oil_usd_bbl, 'USD', 'en-US') : 'Unavailable';
+        crudeOil.title = (data.additional_sources?.crude_oil || 'WTI market data providers') + (p.crude_oil_as_on ? ' · As of ' + p.crude_oil_as_on : '') + (crudeOilAvailable ? '' : ' · Provider quote unavailable; see feed diagnostics');
+        crudeOil.setAttribute('aria-label', crudeOil.title);
+      }
       const freshness = String(data.data_state?.status || 'unknown').toLowerCase();
       liveMarketBadge.textContent = freshness === 'fresh' ? (currentLanguage === 'hi' ? 'लाइव' : currentLanguage === 'te' ? 'లైవ్' : 'LIVE') : freshness === 'stale' ? (currentLanguage === 'hi' ? 'विलंबित' : currentLanguage === 'te' ? 'ఆలస్యం' : 'DELAYED') : (currentLanguage === 'hi' ? 'जाँचें' : currentLanguage === 'te' ? 'పరిశీలించండి' : 'CHECK');
       liveMarketBadge.classList.toggle('stale', freshness !== 'fresh');
