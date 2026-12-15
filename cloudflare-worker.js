@@ -3161,7 +3161,7 @@ export default {
           const match = String(data?.data_url || "").match(/^data:image\/webp;base64,([A-Za-z0-9+/]+=*)$/);
           if (!match) return json({ error: "Only compressed WebP images are accepted." }, 400, allowedOrigin);
           const encoded = match[1];
-          if (encoded.length > 1400000) return json({ error: "Image is too large after compression. Please choose a smaller image." }, 413, allowedOrigin);
+          if (encoded.length > 3600000) return json({ error: "Image is too large after high-quality compression. Please choose a smaller image." }, 413, allowedOrigin);
           const imageName = crypto.randomUUID() + ".webp";
           const date = new Date();
           const imagePath = "uploads/" + date.getUTCFullYear() + "/" + String(date.getUTCMonth() + 1).padStart(2, "0") + "/" + imageName;
