@@ -395,6 +395,43 @@
         "అభ్యాస ప్రశ్న: ప్రమాణ పద్ధతి మరియు షార్ట్‌కట్‌ని ఉపయోగించి 15 వర్గాన్ని కనుగొనండి.",
         "సమాధానం: 15 వర్గం 225."
       ]
+    },
+    {
+      "id": "maths-222fcb6e-4f1b-4095-a1d9-c2de773e02d0",
+      "title_en": "BODMAS with Examples",
+      "title_te": "BODMAS ఉదాహరణలతో",
+      "body_en": [
+        "BODMAS is a rule to follow when solving expressions.",
+        "It stands for Brackets, Orders, Division, Multiplication, Addition, and Subtraction.",
+        "Consider the expression 18 + 6 × 2.",
+        "First, multiply 6 and 2 to get 12.",
+        "Then add 18 and 12 to get 30.",
+        "So 18 + 6 × 2 = 30.",
+        "This rule helps us solve expressions in the correct order.",
+        "Let's try another example: 12 - 3 + 2.",
+        "First, subtract 3 from 12 to get 9.",
+        "Then add 2 to get 11.",
+        "So 12 - 3 + 2 = 11.",
+        "BODMAS ensures we get the right answer.",
+        "Practice question: 9 + 8 - 3 = ?",
+        "Answer: 14."
+      ],
+      "body_te": [
+        "BODMAS అనేది వ్యక్తీకరణలను పరిష్కరించేటప్పుడు అనుసరించాల్సిన నియమం.",
+        "ఇది బ్రాకెట్లు, క్రమాలు, భాగహారం, గుణకారం, కూడిక, తీసివేత అని సూచిస్తుంది.",
+        "18 + 6 × 2 అనే వ్యక్తీకరణను పరిశీలిద్దాం.",
+        "ముందుగా 6, 2లను గుణించి 12ని పొందండి.",
+        "ఆపై 18, 12లను కలిపి 30ని పొందండి.",
+        "కాబట్టి 18 + 6 × 2 = 30.",
+        "ఈ నియమం మనకు సరైన క్రమంలో వ్యక్తీకరణలను పరిష్కరించడంలో సహాయపడుతుంది.",
+        "మరో ఉదాహరణను ప్రయత్నిద్దాం: 12 - 3 + 2.",
+        "ముందుగా 12 నుంచి 3ని తీసివేసి 9ని పొందండి.",
+        "ఆపై 2ని కలిపి 11ని పొందండి.",
+        "కాబట్టి 12 - 3 + 2 = 11.",
+        "BODMAS సరైన సమాధానాన్ని పొందడంలో సహాయపడుతుంది.",
+        "అభ్యాస ప్రశ్న: 9 + 8 - 3 = ?",
+        "జవాబు: 14."
+      ]
     }
   ]
 }
