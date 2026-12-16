@@ -432,6 +432,49 @@
         "అభ్యాస ప్రశ్న: 9 + 8 - 3 = ?",
         "జవాబు: 14."
       ]
+    },
+    {
+      "id": "maths-ad862f35-d149-4cd1-a8e7-9cf28a6b615f",
+      "title_en": "Fast Multiplication Using Splitting",
+      "title_te": "విభజన ద్వారా వేగవంతమైన గుణకారం",
+      "body_en": [
+        "To multiply numbers quickly, we can use the splitting method.",
+        "This method involves breaking down numbers into tens and ones.",
+        "For example, to multiply 43 by 27, we can split 43 into 40 and 3.",
+        "We can also split 27 into 20 and 7.",
+        "Then, we multiply each part separately.",
+        "First, multiply 40 by 20, which equals 800.",
+        "Next, multiply 40 by 7, which equals 280.",
+        "Then, multiply 3 by 20, which equals 60.",
+        "Finally, multiply 3 by 7, which equals 21.",
+        "Now, we add the partial products together: 800 + 280 + 60 + 21 = 1161.",
+        "So, 43 multiplied by 27 equals 1161.",
+        "This method works because of the distributive property of multiplication.",
+        "The distributive property states that a(b + c) = ab + ac.",
+        "We can use this property to break down numbers and multiply them quickly.",
+        "Try multiplying 56 by 34 using the splitting method.",
+        "Split 56 into 50 and 6, and split 34 into 30 and 4.",
+        "Then, multiply each part separately and add the partial products together."
+      ],
+      "body_te": [
+        "సంఖ్యలను త్వరగా గుణించడానికి, మనం విభజన పద్ధతిని ఉపయోగించవచ్చు.",
+        "ఈ పద్ధతిలో సంఖ్యలను పదులు మరియు యూనిట్లుగా విడగొట్టడం ఉంటుంది.",
+        "ఉదాహరణకు, 43ని 27తో గుణించడానికి, మనం 43ని 40 మరియు 3గా విభజించవచ్చు.",
+        "మనం 27ని 20 మరియు 7గా విభజించవచ్చు.",
+        "ఆపై, మేము ప్రతి భాగాన్ని విడివిడిగా గుణిస్తాము.",
+        "ముందుగా, 40ని 20తో గుణించండి, ఇది 800కి సమానం.",
+        "తర్వాత, 40ని 7తో గుణించండి, ఇది 280కి సమానం.",
+        "ఆపై, 3ని 20తో గుణించండి, ఇది 60కి సమానం.",
+        "చివరగా, 3ని 7తో గుణించండి, ఇది 21కి సమానం.",
+        "ఇప్పుడు, మేము పాక్షిక ఉత్పత్తులను కలిపి: 800 + 280 + 60 + 21 = 1161.",
+        "కాబట్టి, 43ని 27తో గుణించగా 1161 వస్తుంది.",
+        "ఈ పద్ధతి గుణకారం యొక్క వితరణ లక్షణం కారణంగా పని చేస్తుంది.",
+        "వితరణ లక్షణం ప్రకారం a(b + c) = ab + ac.",
+        "మేము సంఖ్యలను విభజించి వాటిని త్వరగా గుణించడానికి ఈ లక్షణాన్ని ఉపయోగించవచ్చు.",
+        "56ని 34తో గుణించడానికి విభజన పద్ధతిని ప్రయత్నించండి.",
+        "56ని 50 మరియు 6గా విభజించండి, మరియు 34ని 30 మరియు 4గా విభజించండి.",
+        "ఆపై, ప్రతి భాగాన్ని విడివిడిగా గుణించండి మరియు పాక్షిక ఉత్పత్తులను కలపండి."
+      ]
     }
   ]
 }
