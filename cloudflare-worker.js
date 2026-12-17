@@ -1347,15 +1347,40 @@ async function extractTotalPnlFromImage(env, dataUrl) {
   if (typeof dataUrl !== "string" || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(dataUrl)) return null;
   const result = await env.AI.run(TOTAL_PNL_VISION_MODEL, {
     messages: [
-      { role: "system", content: "You are a strict screenshot field reader. Never calculate, infer, estimate, or substitute a different P&L field. Return one JSON object only." },
-      { role: "user", content: "Inspect this trading screenshot. Extract a value ONLY when the visible field label explicitly says Total P&L, Total PNL, or Total Profit & Loss and its numeric value is clearly readable. Do NOT use Booked P&L, Realised P&L, Day P&L, Unrealised P&L, Net P&L, individual order/leg values, or any other field. Do not add or calculate values. If the exact total field or its value is missing, cropped, or ambiguous, return {\"label_detected\":false,\"label_text\":null,\"total_pnl\":null,\"confidence\":0}. Otherwise return {\"label_detected\":true,\"label_text\":\"Total P&L\",\"total_pnl\":<number>,\"confidence\":<0-to-1>}. Preserve negative signs and decimals; omit currency symbols and thousands separators from the number." }
+      { role: "system", content: "Read only the explicitly labelled Total P&L value from the image. Never calculate, infer, estimate, or use any other P&L field. Output valid JSON only, with no markdown or explanation." },
+      { role: "user", content: "Inspect the trading screenshot. Accept a value ONLY if the screenshot visibly shows the exact field label Total P&L, Total PNL, or Total Profit & Loss and the numeric value directly belonging to that label is clearly readable. Ignore Booked P&L, Realised P&L, Day P&L, Unrealised P&L, Net P&L, individual order/leg values, and every other field. Never calculate or infer a value from nearby rows or other fields. Return a JSON object with exactly four keys: label_detected (boolean), label_text (the exact label or null), total_pnl (a JSON number or null), and confidence (a number from 0 to 1). If the label or its directly associated value is missing or ambiguous, use false, null, null, and 0. Otherwise use true, the exact visible label, the clearly readable number, and confidence at least 0.9. Preserve negative signs and decimals; omit currency symbols and thousands separators." }
     ],
+    response_format: { type: "json_object" },
     image: dataUrl,
-    max_tokens: 120,
+    max_tokens: 160,
     temperature: 0
   });
   if (result === undefined || result === null) throw new Error("Workers AI returned an empty vision response");
-  const normalized = normalizeAIJsonPayload(result);
+
+  let normalized;
+  try {
+    normalized = normalizeAIJsonPayload(result);
+  } catch (error) {
+    // Some vision responses ignore JSON mode and return prose. Accept only a
+    // complete, exact machine-readable fallback line; never mine a number
+    // from free-form commentary because it may refer to another table row.
+    let raw = result;
+    for (let depth = 0; depth < 4 && raw && typeof raw === "object"; depth++) {
+      const key = ["response", "output_text", "generated_text", "text", "content", "result"]
+        .find(name => raw[name] !== undefined && raw[name] !== null);
+      if (!key) break;
+      raw = raw[key];
+    }
+    const strictText = typeof raw === "string" ? raw.trim() : "";
+    if (/^NOT_FOUND$/i.test(strictText)) return null;
+    const strictMatch = strictText.match(/^TOTAL_PNL\s*[:=]\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/i);
+    if (strictMatch) {
+      const strictValue = Number(strictMatch[1]);
+      return Number.isFinite(strictValue) ? strictValue : null;
+    }
+    return null;
+  }
+
   const parsed = typeof normalized === "string" ? extractJsonPayload(normalized) : normalized;
   if (!parsed || typeof parsed !== "object" || parsed.label_detected !== true) return null;
   const label = String(parsed.label_text || "").trim().toLowerCase().replace(/\s+/g, " ");
