@@ -22,7 +22,12 @@ assert.equal(accepted("Total P&L", "Realized P&L: ₹500"), null);
 assert.equal(accepted("Total P&L", "Total P&L: unclear"), null);
 assert.equal(accepted("Total P&L", "Total P&L"), null);
 assert.equal(accepted("Profit and Loss", "Profit and Loss: ₹500"), null);
-assert.equal(accepted("Total P&L", "Total P&L: ₹500", 0.97), null);
+assert.equal(accepted("Total P&L", "Total P&L: ₹500", 0.97), 500);
 assert.equal(accepted("Total P&L", "Total P&L: ₹500.123"), 500.123);
+
+// Tolerate realistic OCR punctuation/spacing while retaining the exact label.
+assert.equal(accepted("Total P&L", "Total P&L : INR 1,25,000", 0.94), 125000);
+assert.equal(accepted("Total P&L", "Total P&L - Rs 2,500", 0.90), 2500);
+assert.equal(accepted("Total P&L", "Total P&L: ₹500", 0.89), null);
 
 console.log("Total P&L evidence tests passed.");
