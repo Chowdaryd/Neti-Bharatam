@@ -1987,23 +1987,25 @@ async function publishWeeklyQuizAutomatically(env,date=new Date()) {
 // Indexed, cross-category education duplicate registry. Backfill is deliberately
 // incremental so existing content is preserved without a large D1 read spike.
 async function ensureEducationDuplicateRegistry(env) {
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS education_duplicate_registry (
-    key_type TEXT NOT NULL,
-    key_hash TEXT NOT NULL,
-    category TEXT NOT NULL,
-    source_type TEXT NOT NULL,
-    source_id INTEGER NOT NULL,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY(key_type,key_hash)
-  )`).run();
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS education_duplicate_registry_state (
-    id INTEGER PRIMARY KEY CHECK(id=1),
-    phase TEXT NOT NULL DEFAULT 'posts',
-    last_post_id INTEGER NOT NULL DEFAULT 0,
-    last_queue_id INTEGER NOT NULL DEFAULT 0,
-    ready INTEGER NOT NULL DEFAULT 0
-  )`).run();
-  await env.DB.prepare("INSERT OR IGNORE INTO education_duplicate_registry_state (id) VALUES (1)").run();
+  await once("education_duplicate_registry_schema", async () => {
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS education_duplicate_registry (
+      key_type TEXT NOT NULL,
+      key_hash TEXT NOT NULL,
+      category TEXT NOT NULL,
+      source_type TEXT NOT NULL,
+      source_id INTEGER NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(key_type,key_hash)
+    )`).run();
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS education_duplicate_registry_state (
+      id INTEGER PRIMARY KEY CHECK(id=1),
+      phase TEXT NOT NULL DEFAULT 'posts',
+      last_post_id INTEGER NOT NULL DEFAULT 0,
+      last_queue_id INTEGER NOT NULL DEFAULT 0,
+      ready INTEGER NOT NULL DEFAULT 0
+    )`).run();
+    await env.DB.prepare("INSERT OR IGNORE INTO education_duplicate_registry_state (id) VALUES (1)").run();
+  });
   const state=await env.DB.prepare("SELECT phase,last_post_id,last_queue_id,ready FROM education_duplicate_registry_state WHERE id=1").first();
   if(state?.ready) return {ready:true};
   const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/\s+/g," ").trim();
@@ -2061,11 +2063,11 @@ async function educationDuplicateKeys(values) {
 }
 async function educationContentAlreadyUsed(env, values) {
   const keys=await educationDuplicateKeys(values);
-  for(const item of keys){
-    const found=await env.DB.prepare("SELECT 1 AS found FROM education_duplicate_registry WHERE key_type=? AND key_hash=? LIMIT 1").bind(item.kind,item.key).first();
-    if(found) return true;
-  }
-  return false;
+  if(!keys.length) return false;
+  const predicates=keys.map(()=>"(key_type=? AND key_hash=?)").join(" OR ");
+  const bindings=keys.flatMap(item=>[item.kind,item.key]);
+  const found=await env.DB.prepare("SELECT 1 AS found FROM education_duplicate_registry WHERE "+predicates+" LIMIT 1").bind(...bindings).first();
+  return !!found;
 }
 async function reserveEducationContent(env, category, sourceType, sourceId, values) {
   const keys=await educationDuplicateKeys(values);
