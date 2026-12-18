@@ -642,3 +642,37 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
  color:#fff;
  box-shadow:0 2px 7px #176b3d26;
 }
+
+
+/* Desktop homepage: trading performance on the left, market indicators on the right.
+   Below desktop width the existing single-column/mobile order is preserved. */
+@media(min-width:1000px){
+  .home-dashboard-grid{
+    display:grid;
+    grid-template-columns:minmax(0,1.25fr) minmax(340px,.9fr);
+    align-items:start;
+    gap:20px;
+  }
+  .home-dashboard-grid>.trade-performance,
+  .home-dashboard-grid>.market-dashboard{
+    min-width:0;
+    margin:0;
+  }
+  .home-dashboard-grid>.trade-performance{
+    padding:18px;
+  }
+  .home-dashboard-grid .trade-performance-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px;
+  }
+  .home-dashboard-grid .performance-metric{
+    min-width:0;
+    padding:12px;
+  }
+  .home-dashboard-grid .performance-metric strong{
+    font-size:clamp(21px,2vw,27px);
+  }
+  .home-dashboard-grid>.market-dashboard .dashboard-section-heading h2{
+    font-size:clamp(21px,2.1vw,27px);
+  }
+}
