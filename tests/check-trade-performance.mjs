@@ -36,7 +36,6 @@ console.log("Market view and educational chart threads are excluded from trade p
 assert.doesNotMatch(html, /₹20K\+/);
 assert.match(worker, /status === "target_hit_closed".*target_hit_closed/);
 assert.match(script, /cell\(item\.target_hit_closed,'closed-value'\)/);
-assert.match(script, /totals\.profit_5k_plus/);
 console.log("Target Hit & Trade Closed replaces the ₹20K+ column and counts that status independently.");
 
 assert.doesNotMatch(html, /TOTAL PUBLISHED TRADES|ACTIVE \/ RUNNING|PROFIT BOOKED ₹5K\+|performance-summary-strip|performanceTotal|performanceActive|performanceProfitTotal/);
