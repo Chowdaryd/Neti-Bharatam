@@ -1565,22 +1565,48 @@ export function calculateStockPerformance(entryPrice, currentPrice, quantity = S
     change_percent: Number(((points / entry) * 100).toFixed(2)) };
 }
 
+// Reads the SELL quote box (top-left of TradingView charts) as a cross-check.
+export function parseStockQuoteEvidence(parsed) {
+  if (!parsed || typeof parsed !== "object") return null;
+  const confidence = Number(parsed.quote_confidence ?? parsed.confidence);
+  if (!Number.isFinite(confidence) || confidence < 0.90) return null;
+  const toPrice = value => {
+    const match = String(value ?? "").replace(/₹|Rs\.?|INR/gi, "").trim().match(/^([0-9][0-9,]*(?:\.\d+)?)$/);
+    const number = match ? Number(match[1].replace(/,/g, "")) : NaN;
+    return Number.isFinite(number) && number > 0 ? number : null;
+  };
+  return toPrice(parsed.sell_price) ?? toPrice(parsed.close_price);
+}
+
+// A chart can show several labels on the right edge (crosshair price, drawn
+// levels). The real last-price marker always sits next to the SELL quote, so
+// accept it only when it is within 0.5% of that quote; otherwise use the quote.
+export function chooseStockCurrentPrice(marker, quote) {
+  const markerValue = Number(marker?.value);
+  const hasMarker = Number.isFinite(markerValue) && markerValue > 0;
+  const hasQuote = Number.isFinite(quote) && quote > 0;
+  if (hasMarker && hasQuote) return Math.abs(markerValue - quote) / quote <= 0.005 ? markerValue : quote;
+  if (hasMarker) return markerValue;
+  return hasQuote ? quote : null;
+}
+
 async function extractStockCurrentPricePass(env, dataUrl, passNumber) {
   const instruction = passNumber === 1
-    ? "Read the chart independently and identify only its current traded price marker."
-    : "Make a fresh independent reading. Verify only the current traded price marker at the far right of the chart.";
+    ? "Read the chart independently and identify its current traded price marker and its SELL quote."
+    : "Make a fresh independent reading. Verify the current traded price marker at the far right of the chart and the SELL quote box.";
   const result = await env.AI.run(STOCK_PRICE_VISION_MODEL, {
     messages: [
-      { role: "system", content: "You are reading a stock chart screenshot. The required value is ONLY the current traded price shown in the colored price label/marker on the RIGHT EDGE of the chart's price scale, aligned with the current-price horizontal line. Do NOT use candle OHLC values (including C/close), BUY or SELL quote boxes, support/resistance horizontal levels, moving averages, indicators, volume, or any other number. If the right-edge current-price marker is not clearly visible and readable, reject. Return JSON only." },
-      { role: "user", content: instruction + " Return exactly four keys: label_text (exactly 'Current traded price' or null), evidence_text (normalize as 'Current traded price: [number]' or null), confidence (0 to 1), and rejected (boolean). Never infer or substitute a different chart value. Reject cropped, unclear, or ambiguous markers." }
+      { role: "system", content: "You are reading a stock chart screenshot. The current traded price is shown in the GREEN or RED coloured price label on the RIGHT EDGE of the chart's price scale; it usually has a countdown timer (like 01:46:42) directly under the price. Do NOT use the black or grey crosshair label at the cursor's dashed line, blue labels of drawn horizontal lines, support/resistance levels, moving averages, indicators, volume, or candle OHLC values. Separately, read the red SELL quote box at the top-left of the chart, and the C (close) value in the title row. If a value is not clearly readable, return null for it. Return JSON only." },
+      { role: "user", content: instruction + " Return exactly these keys: label_text (exactly 'Current traded price' or null), evidence_text (normalize as 'Current traded price: [number]' or null), confidence (0 to 1, for the right-edge marker), sell_price (number from the SELL box or null), close_price (number after 'C' in the title row or null), quote_confidence (0 to 1), and rejected (boolean, true only if nothing is readable). Never infer or guess numbers." }
     ],
-    response_format: { type: "json_object" }, image: dataUrl, max_tokens: 120, temperature: 0
+    response_format: { type: "json_object" }, image: dataUrl, max_tokens: 160, temperature: 0
   });
   if (result === undefined || result === null) throw new Error("Workers AI returned an empty stock-price vision response");
   const normalized = normalizeAIJsonPayload(result);
   const parsed = typeof normalized === "string" ? extractJsonPayload(normalized) : normalized;
   if (!parsed || parsed.rejected === true) return null;
-  return parseStockCurrentPriceEvidence(parsed);
+  const value = chooseStockCurrentPrice(parseStockCurrentPriceEvidence(parsed), parseStockQuoteEvidence(parsed));
+  return value === null ? null : { value };
 }
 
 export async function extractStockCurrentPriceFromImage(env, dataUrl) {
@@ -1589,7 +1615,7 @@ export async function extractStockCurrentPriceFromImage(env, dataUrl) {
   const first = await extractStockCurrentPricePass(env, dataUrl, 1);
   if (!first) return null;
   const second = await extractStockCurrentPricePass(env, dataUrl, 2);
-  if (!second || first.label !== second.label || first.value !== second.value) return null;
+  if (!second || first.value !== second.value) return null;
   return first.value;
 }
 
