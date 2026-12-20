@@ -568,78 +568,82 @@ function htmlToPibText(html) {
   const releaseEnd = text.search(/\(Release\s*ID\s*:/i);
   if (releaseEnd > 0) text = text.slice(0, releaseEnd);
   text = text.replace(/Read this release in:[\s\S]*$/i, "").trim();
-  return text.slice(0, 45000);
+  return text.slice(0, 50000);
 }
-async function translateTextToLanguage(value, targetLang, sourceLang = "en") {
+const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v3";
+async function translateTextToLanguage(value, targetLang, sourceLang = "en", env = null) {
   const input = String(value || "");
-  if (!input.trim() || !["en","te","hi"].includes(targetLang)) return "";
+  if (!input.trim() || !["te", "hi"].includes(targetLang)) return targetLang === "en" ? input : "";
+  if (!env?.AI || typeof env.AI.run !== "function") {
+    console.error("Contextual translation unavailable: Workers AI binding AI is missing.");
+    return "";
+  }
   const protectedValues = [];
   const protectedInput = input.replace(/https?:\/\/[^\s)]+|(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?|\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\b/gi, token => {
-    const marker = "NBKEEP" + protectedValues.length + "TOKEN";
+    const marker = "NBKEEP" + String(protectedValues.length).padStart(4, "0") + "TOKEN";
     protectedValues.push(token);
     return marker;
   });
-
-  // Keep requests small and retry transient/partial responses. The free endpoint
-  // can reject or truncate long paragraphs; a failed chunk is split and retried.
-  async function translateChunk(chunk, depth = 0) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const endpoint = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
-          encodeURIComponent(sourceLang) + "&tl=" + encodeURIComponent(targetLang) + "&dt=t&q=" + encodeURIComponent(chunk);
-        const response = await fetch(endpoint, { cf: { cacheTtl: 86400, cacheEverything: true } });
-        if (response.ok) {
-          const data = await response.json();
-          const part = Array.isArray(data?.[0]) ? data[0].map(row => row?.[0] || "").join("") : "";
-          if (part.trim()) return part;
-        }
-      } catch (error) {
-        if (attempt === 1 && depth >= 3) console.warn("Translation chunk failed:", String(error?.message || error));
-      }
-    }
-    if (depth >= 3 || chunk.length < 160) return "";
-    let cut = Math.floor(chunk.length / 2);
-    const boundary = chunk.lastIndexOf(" ", cut);
-    if (boundary > 40) cut = boundary;
-    const left = await translateChunk(chunk.slice(0, cut).trim(), depth + 1);
-    if (!left) return "";
-    const right = await translateChunk(chunk.slice(cut).trim(), depth + 1);
-    return right ? left + " " + right : "";
-  }
-
   const chunks = [];
   let remaining = protectedInput;
   while (remaining.length) {
-    if (remaining.length <= 1200) { chunks.push(remaining); break; }
-    let cut = remaining.lastIndexOf("\n", 1200);
-    if (cut < 400) cut = remaining.lastIndexOf(" ", 1200);
-    if (cut < 400) cut = 1200;
+    if (remaining.length <= 6500) { chunks.push(remaining); break; }
+    let cut = remaining.lastIndexOf("\n\n", 6500);
+    if (cut < 1800) cut = remaining.lastIndexOf("\n", 6500);
+    if (cut < 1800) cut = remaining.lastIndexOf(" ", 6500);
+    if (cut < 1800) cut = 6500;
     chunks.push(remaining.slice(0, cut));
-    remaining = remaining.slice(cut).trimStart();
+    remaining = remaining.slice(cut);
   }
+  const languageName = targetLang === "te" ? "Telugu" : "Hindi";
+  const sourceName = sourceLang === "auto" ? "the detected source language" : sourceLang === "en" ? "English" : sourceLang;
   const translated = [];
   for (const chunk of chunks) {
-    const part = await translateChunk(chunk);
-    if (!part) return "";
-    translated.push(part);
+    try {
+      const result = await env.AI.run(AI_MODEL, {
+        messages: [
+          { role: "system", content: "You are a professional native-language editor and translator for a trusted Indian news and knowledge publication. Translate meaning and context, not individual words. Produce fluent, natural, idiomatic " + languageName + " suitable for educated native readers. Never summarize, shorten, omit, reorder, simplify away, or add facts. Translate the complete supplied text faithfully. Preserve every paragraph, heading, bullet, numbered item, Markdown table, link, line break, date, number, currency amount, ticker, technical term and placeholder. Translate all ordinary English prose; retain proper names and standard technical symbols where appropriate. Keep the original tone and factual nuance. Return only the complete translation, with no commentary or quotation marks." },
+          { role: "user", content: "Translate the following complete content from " + sourceName + " into natural " + languageName + ". Preserve its full meaning and all details. Do not translate or modify NBKEEP####TOKEN placeholders.\n\nSOURCE TEXT:\n" + chunk }
+        ],
+        max_tokens: 4096,
+        temperature: 0.1
+      });
+      let raw = result;
+      for (let depth = 0; depth < 5 && raw && typeof raw === "object"; depth++) {
+        const key = ["response", "output_text", "generated_text", "text", "content", "result"].find(name => raw[name] !== undefined && raw[name] !== null);
+        if (!key) break;
+        raw = raw[key];
+      }
+      const part = typeof raw === "string" ? raw.trim() : "";
+      if (!part) return "";
+      for (let index = 0; index < protectedValues.length; index++) {
+        const marker = "NBKEEP" + String(index).padStart(4, "0") + "TOKEN";
+        if (part.includes(marker) !== chunk.includes(marker)) return "";
+      }
+      translated.push(part);
+    } catch (error) {
+      console.error("Workers AI " + languageName + " translation failed:", String(error?.message || error));
+      return "";
+    }
   }
-  let output = translated.join("\n");
-  protectedValues.forEach((token,index) => { output = output.replaceAll("NBKEEP" + index + "TOKEN", token); });
-  // Reject obvious provider fallbacks or wrong-language responses. This cannot
-  // certify meaning, but prevents English text being saved as Telugu/Hindi.
+  let output = translated.join("");
+  for (let index = 0; index < protectedValues.length; index++) {
+    const marker = "NBKEEP" + String(index).padStart(4, "0") + "TOKEN";
+    if (!output.includes(marker)) return "";
+    output = output.replaceAll(marker, protectedValues[index]);
+  }
   const letters = Array.from(output).filter(character => /\p{L}/u.test(character)).length;
   const expected = Array.from(output).filter(character => {
     const code = character.codePointAt(0);
-    return targetLang === "hi" ? code >= 0x0900 && code <= 0x097F
-      : targetLang === "te" ? code >= 0x0C00 && code <= 0x0C7F : true;
+    return targetLang === "hi" ? code >= 0x0900 && code <= 0x097F : code >= 0x0C00 && code <= 0x0C7F;
   }).length;
-  if (targetLang !== "en" && letters >= 8 && expected / letters < 0.35) return "";
-  return output;
+  if (letters >= 8 && expected / letters < 0.35) return "";
+  return output.trim();
 }
-async function translateTextToTelugu(value) {
-  return translateTextToLanguage(value, "te", "en");
+async function translateTextToTelugu(value, env = null) {
+  return translateTextToLanguage(value, "te", "en", env);
 }
-async function fetchPibArticle(item) {
+async function fetchPibArticle(item, env) {
   const match = String(item.url || "").match(/[?&]PRID=(\d+)/i);
   if (!match) return null;
   const prid = match[1];
@@ -676,8 +680,6 @@ async function fetchPibArticle(item) {
   return {
     prid, canonicalUrl, title: cleanNewsTitle(title), body: cleanBody,
     titleKey: normalizeNewsTitle(cleanNewsTitle(title)),
-    titleTe: await translateTextToTelugu(cleanNewsTitle(title)),
-    bodyTe: await translateTextToTelugu(cleanBody),
     publishedAt: item.published_at || new Date().toISOString()
   };
 }
@@ -718,14 +720,14 @@ async function syncPibNews(env) {
         const refreshed = await fetchPibArticle({
           title, url: canonicalUrl,
           published_at: oldDate && !Number.isNaN(oldDate.getTime()) ? oldDate.toISOString() : null
-        });
+        }, env);
         if (refreshed) {
           await env.DB.prepare(
             "UPDATE posts SET title = ?, body = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND category = 'news'"
           ).bind(refreshed.title, refreshed.body, existing.post_id).run();
           await env.DB.prepare(
             "UPDATE pib_news_registry SET title_key = ?, title_te = ?, body_te = ?, updated_at = CURRENT_TIMESTAMP WHERE prid = ?"
-          ).bind(titleKey, refreshed.titleTe, refreshed.bodyTe, prid).run();
+          ).bind(titleKey, "", "", prid).run();
           updated++;
           if (inserted + updated >= 2) break;
         }
@@ -745,7 +747,7 @@ async function syncPibNews(env) {
     const article = await fetchPibArticle({
       title, url: canonicalUrl,
       published_at: parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : null
-    });
+    }, env);
     if (!article) { skipped++; continue; }
 
     const slug = "pib-" + prid;
@@ -753,7 +755,7 @@ async function syncPibNews(env) {
       "INSERT INTO posts (slug, title, body, category, status, parent_post_id, created_at) VALUES (?, ?, ?, 'news', 'published', NULL, CURRENT_TIMESTAMP)"
     ).bind(slug, article.title, article.body).run();
     await env.DB.prepare(
-      "INSERT INTO pib_news_registry (prid, canonical_url, title_key, post_id, title_te, body_te) VALUES (?, ?, ?, ?, ?, ?)"    ).bind(prid, canonicalUrl, titleKey, postResult.meta.last_row_id, article.titleTe, article.bodyTe).run();    inserted++;
+      "INSERT INTO pib_news_registry (prid, canonical_url, title_key, post_id, title_te, body_te) VALUES (?, ?, ?, ?, ?, ?)"    ).bind(prid, canonicalUrl, titleKey, postResult.meta.last_row_id, "", "").run();    inserted++;
     // Process at most two successful releases per 15-minute run to balance freshness and free CPU limits.
     if (inserted + updated >= 2) break;
   }
@@ -993,8 +995,8 @@ async function syncGlobalNews(env) {
     // Keep publisher/source metadata only in the private registry for verification and deduplication.
     // Public news posts contain only the cleaned editorial summary and story body.
     const fullBody=cleanNewsText([summary,body].filter(Boolean).join("\n\n"));
-    const titleTe=await translateTextToTelugu(headline);
-    const bodyTe=await translateTextToTelugu(fullBody);
+    const titleTe=await translateTextToTelugu(headline, env);
+    const bodyTe=await translateTextToTelugu(fullBody, env);
     const storyKey=await sha256(normalizeNewsTitle(headline));
     const slug="world-"+storyKey.slice(0,20);
     const insert=await env.DB.prepare("INSERT OR IGNORE INTO posts (slug,title,body,category,status,parent_post_id) VALUES (?,?,?,'news','published',NULL)").bind(slug,headline,fullBody).run();
@@ -1128,7 +1130,7 @@ async function syncUSJobsData(env) {
     await env.DB.prepare("UPDATE us_jobs_sync_state SET last_attempt_at=?,last_success_at=?,last_error=NULL WHERE id=1").bind(checkedAt,checkedAt).run();
     return {status:"ok",published:0,updated:0,report_month:monthKey,reason:"BLS figures unchanged"};
   }
-  const titleTe = await translateTextToTelugu(title), bodyTe = await translateTextToTelugu(body);
+  const titleTe = await translateTextToTelugu(title, env), bodyTe = await translateTextToTelugu(body, env);
   if (!titleTe || !bodyTe) throw new Error("Telugu translation unavailable; US Jobs publication skipped");
   let postId;
   if (existing) {
@@ -1171,9 +1173,6 @@ function cleanNewsTitle(value) {
 // Successful translations are saved so later page views do not repeat the work.
 async function ensureNewsTranslation(env, post, includeBody = false) {
   if (!post || !/^pib-|^world-|^us-jobs-/.test(String(post.slug || ""))) return post;
-  const table = String(post.slug).startsWith("pib-") ? "pib_news_registry" : String(post.slug).startsWith("us-jobs-") ? "us_jobs_news_registry" : "global_news_registry";
-  let titleTe = cleanNewsText(post.title_te || "");
-  let bodyTe = cleanNewsText(post.body_te || "");
   const cleanTitle = cleanNewsTitle(post.title);
   const cleanBody = cleanNewsText(post.body);
   if (cleanTitle !== String(post.title || "")) {
@@ -1182,34 +1181,10 @@ async function ensureNewsTranslation(env, post, includeBody = false) {
   if (cleanBody !== String(post.body || "")) {
     await env.DB.prepare("UPDATE posts SET body = ? WHERE id = ?").bind(cleanBody, post.id).run();
   }
-  if (titleTe !== String(post.title_te || "")) {
-    await env.DB.prepare("UPDATE " + table + " SET title_te = ? WHERE post_id = ?").bind(titleTe, post.id).run();
-  }
-  if (bodyTe !== String(post.body_te || "")) {
-    await env.DB.prepare("UPDATE " + table + " SET body_te = ? WHERE post_id = ?").bind(bodyTe, post.id).run();
-  }
-
-  if (!titleTe) {
-    titleTe = await translateTextToTelugu(cleanTitle || "");
-    if (titleTe) {
-      await env.DB.prepare("UPDATE " + table + " SET title_te = ? WHERE post_id = ? AND (title_te IS NULL OR title_te = '')")
-        .bind(titleTe, post.id).run();
-    }
-  }
-  if (includeBody && !bodyTe) {
-    bodyTe = await translateTextToTelugu(cleanBody || "");
-    if (bodyTe) {
-      await env.DB.prepare("UPDATE " + table + " SET body_te = ? WHERE post_id = ? AND (body_te IS NULL OR body_te = '')")
-        .bind(bodyTe, post.id).run();
-    }
-  }
-  return { ...post, title: cleanTitle, body: cleanBody, title_te: titleTe, body_te: bodyTe };
+  // Ignore legacy word-for-word registry translations. The versioned
+  // post_translations table is the only source of current translated content.
+  return { ...post, title: cleanTitle, body: cleanBody, title_te: "", body_te: "", title_hi: "", body_hi: "" };
 }
-
-// ============================================================
-// 5. INDIA TIME HELPERS AND WEEKLY QUIZ SCHEDULING
-// All story/quiz date calculations use the Asia/Kolkata time zone.
-// ============================================================
 function indiaClockParts(date = new Date()) {
  const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
  return Object.fromEntries(p.map(x=>[x.type,x.value]));
@@ -2641,27 +2616,33 @@ async function attachPostTranslations(env, input) {
   const translatablePosts = allPosts.filter(isMarketTranslationPost);
   if (!translatablePosts.length) return input;
   await ensurePostTranslationsSchema(env);
-  const ids = [...new Set(translatablePosts.map(p => Number(p.id)).filter(Boolean))];
+  const ids = [...new Set(translatablePosts.map(post => Number(post.id)).filter(Boolean))];
+  const expectedHashes = new Map();
+  await Promise.all(translatablePosts.map(async post => {
+    expectedHashes.set(Number(post.id), await sha256(TRANSLATION_ENGINE_VERSION + "\n" + String(post.title || "") + "\n" + String(post.body || "")));
+  }));
   const byId = new Map();
-  for (let i=0;i<ids.length;i+=80) {
-    const batch=ids.slice(i,i+80);
-    const rows=await env.DB.prepare("SELECT post_id,lang,title,body FROM post_translations WHERE post_id IN ("+batch.map(()=>"?").join(",")+")").bind(...batch).all();
+  for (let i = 0; i < ids.length; i += 80) {
+    const batch = ids.slice(i, i + 80);
+    const rows = await env.DB.prepare("SELECT post_id,lang,title,body,source_hash FROM post_translations WHERE post_id IN (" + batch.map(() => "?").join(",") + ")").bind(...batch).all();
     for (const row of rows.results || []) {
-      if(!byId.has(Number(row.post_id)))byId.set(Number(row.post_id),{});
-      byId.get(Number(row.post_id))[row.lang]=row;
+      if (row.source_hash !== expectedHashes.get(Number(row.post_id))) continue;
+      if (!byId.has(Number(row.post_id))) byId.set(Number(row.post_id), {});
+      byId.get(Number(row.post_id))[row.lang] = row;
     }
   }
-  const merged=allPosts.map(post=>{
-    if(!isMarketTranslationPost(post))return post;
-    const t=byId.get(Number(post.id))||{};
-    return {...post,
-      title_te:t.te?.title||post.title_te||"",
-      body_te:t.te?.body||post.body_te||"",
-      title_hi:t.hi?.title||post.title_hi||"",
-      body_hi:t.hi?.body||post.body_hi||""
+  const merged = allPosts.map(post => {
+    if (!isMarketTranslationPost(post)) return post;
+    const translations = byId.get(Number(post.id)) || {};
+    return {
+      ...post,
+      title_te: translations.te?.title || "",
+      body_te: translations.te?.body || "",
+      title_hi: translations.hi?.title || "",
+      body_hi: translations.hi?.body || ""
     };
   });
-  return Array.isArray(input)?merged:merged[0];
+  return Array.isArray(input) ? merged : merged[0];
 }
 function translationSourceEnglish(value) {
   const source=String(value||"");
@@ -2678,51 +2659,45 @@ function translationNumericTokens(value) {
 }
 function translationUrls(value) { return String(value||"").match(/https?:\/\/[^\s)]+/g)||[]; }
 function translationSymbols(value) { return String(value||"").match(/\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\b/gi)||[]; }
-async function translateAndSavePost(env, post) {
+async function translateAndSavePost(env, post, requestedLanguages = ["te", "hi"]) {
   try {
-    if(!post?.id||!post.title||!post.body) return {success:false,error:"Post content is incomplete"};
-    if(!isMarketTranslationPost(post)) return {success:true,skipped:true,reason:"No translatable post"};
+    if (!post?.id || !post.title || !post.body) return { success: false, error: "Post content is incomplete" };
+    if (!isMarketTranslationPost(post)) return { success: true, skipped: true, reason: "No translatable post" };
+    const targetLanguages = [...new Set((Array.isArray(requestedLanguages) ? requestedLanguages : ["te", "hi"]).filter(lang => ["te", "hi"].includes(lang)))];
+    if (!targetLanguages.length) return { success: true, skipped: true };
     await ensurePostTranslationsSchema(env);
-    const sourceHash=await sha256(String(post.title)+"\n"+String(post.body));
-    const sourceTitle=translationSourceEnglish(post.title);
-    const sourceBody=translationSourceEnglish(post.body);
-    const existing=await env.DB.prepare("SELECT COUNT(*) AS total FROM post_translations WHERE post_id=? AND source_hash=?").bind(post.id,sourceHash).first();
-    if(Number(existing?.total||0)===2)return {success:true,skipped:true};
-    const translations={};
-    const sourceTitleTe=translationSourceTelugu(post.title);
-    const sourceBodyTe=translationSourceTelugu(post.body);
-    for(const lang of ["te","hi"]){
-      let title=lang==="te"&&sourceTitleTe?sourceTitleTe:await translateTextToLanguage(sourceTitle,lang,"en");
-      let body=lang==="te"&&sourceBodyTe?sourceBodyTe:await translateTextToLanguage(sourceBody,lang,"en");
-      if(!title||!body)throw new Error("Free translation service did not return a complete "+lang+" translation");
-      const sourceNumbers=translationNumericTokens(sourceTitle+"\n"+sourceBody).sort();
-      const translatedNumbers=translationNumericTokens(title+"\n"+body).sort();
-      const sourceLinks=translationUrls(sourceBody).sort();
-      const translatedLinks=translationUrls(body).sort();
-      const sourceSymbols=translationSymbols(sourceTitle+"\n"+sourceBody).sort();
-      const translatedSymbols=translationSymbols(title+"\n"+body).sort();
-      if(sourceNumbers.join("|")!==translatedNumbers.join("|")||sourceLinks.join("|")!==translatedLinks.join("|")||sourceSymbols.join("|")!==translatedSymbols.join("|")){
-        if(lang==="te"&&(sourceTitleTe||sourceBodyTe)){
-          title=await translateTextToLanguage(sourceTitle,lang,"en");
-          body=await translateTextToLanguage(sourceBody,lang,"en");
-          if(!title||!body)throw new Error("Existing Telugu translation did not preserve source values and automatic fallback failed");
-        }else throw new Error("Numeric or URL validation failed for "+lang+" translation; original post was kept unchanged");
+    const sourceHash = await sha256(TRANSLATION_ENGINE_VERSION + "\n" + String(post.title) + "\n" + String(post.body));
+    const existing = await env.DB.prepare("SELECT lang FROM post_translations WHERE post_id = ? AND source_hash = ?").bind(post.id, sourceHash).all();
+    const existingLanguages = new Set((existing.results || []).map(row => row.lang));
+    const missingLanguages = targetLanguages.filter(lang => !existingLanguages.has(lang));
+    if (!missingLanguages.length) return { success: true, skipped: true };
+    const sourceTitle = translationSourceEnglish(post.title);
+    const sourceBody = translationSourceEnglish(post.body);
+    const sourceNumbers = translationNumericTokens(sourceTitle + "\n" + sourceBody).sort();
+    const sourceLinks = translationUrls(sourceBody).sort();
+    const sourceSymbols = translationSymbols(sourceTitle + "\n" + sourceBody).sort();
+    const translations = {};
+    for (const lang of missingLanguages) {
+      const title = await translateTextToLanguage(sourceTitle, lang, "en", env);
+      const body = await translateTextToLanguage(sourceBody, lang, "en", env);
+      if (!title || !body) throw new Error("Workers AI did not return a complete contextual " + lang + " translation");
+      const translatedNumbers = translationNumericTokens(title + "\n" + body).sort();
+      const translatedLinks = translationUrls(body).sort();
+      const translatedSymbols = translationSymbols(title + "\n" + body).sort();
+      if (sourceNumbers.join("|") !== translatedNumbers.join("|") || sourceLinks.join("|") !== translatedLinks.join("|") || sourceSymbols.join("|") !== translatedSymbols.join("|")) {
+        throw new Error("Numeric, URL or market-symbol validation failed for " + lang + " translation; source content was kept unchanged");
       }
-      const finalNumbers=translationNumericTokens(title+"\n"+body).sort();
-      const finalLinks=translationUrls(body).sort();
-      const finalSymbols=translationSymbols(title+"\n"+body).sort();
-      if(sourceNumbers.join("|")!==finalNumbers.join("|")||sourceLinks.join("|")!==finalLinks.join("|")||sourceSymbols.join("|")!==finalSymbols.join("|"))throw new Error("Numeric, URL or ticker validation failed for "+lang+" translation; original post was kept unchanged");
-      translations[lang]={title,body};
+      translations[lang] = { title, body };
     }
-    for(const lang of ["te","hi"]){
-      const tr=translations[lang];
+    for (const lang of missingLanguages) {
+      const translation = translations[lang];
       await env.DB.prepare("INSERT INTO post_translations (post_id,lang,title,body,source_hash,updated_at) VALUES (?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(post_id,lang) DO UPDATE SET title=excluded.title,body=excluded.body,source_hash=excluded.source_hash,updated_at=CURRENT_TIMESTAMP")
-        .bind(post.id,lang,tr.title,tr.body,sourceHash).run();
+        .bind(post.id, lang, translation.title, translation.body, sourceHash).run();
     }
-    return {success:true};
-  } catch(error) {
-    console.warn("Post translation was not completed:",String(error?.message||error));
-    return {success:false,error:String(error?.message||"Translation service unavailable").slice(0,240)};
+    return { success: true, translated_languages: missingLanguages };
+  } catch (error) {
+    console.warn("Post translation was not completed:", String(error?.message || error));
+    return { success: false, error: String(error?.message || "Translation service unavailable").slice(0, 240) };
   }
 }
 async function backfillPostTranslations(env, limit = 3) {
@@ -2743,7 +2718,7 @@ async function backfillPostTranslations(env, limit = 3) {
   let translated=0,failed=0,lastId=afterId;
   for(const post of rows.results||[]){
     lastId=Number(post.id);
-    const result=await translateAndSavePost(env,post);
+    const result=await translateAndSavePost(env,post,[requestedLanguage]);
     if(result.success)translated++;else failed++;
   }
   if(lastId>afterId)await env.DB.prepare("UPDATE translation_backfill_state SET last_post_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(lastId).run();
@@ -3750,7 +3725,7 @@ export default {
           await Promise.all(Array.from({ length: Math.min(2, missing.length) }, async () => {
             while (translationCursor < missing.length) {
               const item = missing[translationCursor++];
-              if (!(await rateLimited(env, request, "post-translate", 20, 3600))) await translateAndSavePost(env, item);
+              if (!(await rateLimited(env, request, "post-translate", 20, 3600))) await translateAndSavePost(env, item, [requestedLanguage]);
             }
           }));
           posts = await attachPostTranslations(env, posts);
@@ -3855,7 +3830,7 @@ export default {
             if(cached?.translated_text){translations[index]=cached.translated_text;continue;}
             if(aiAllowed===null)aiAllowed=!(await rateLimited(env,request,"site-translate",60,3600));
             if(!aiAllowed){translations[index]="";continue;}
-            const translatedText=await translateTextToLanguage(sourceText,targetLang,"en");
+            const translatedText=await translateTextToLanguage(sourceText,targetLang,"en",env);
             if(!translatedText){translations[index]="";continue;}
             await env.DB.prepare("INSERT INTO site_translation_cache (source_hash,target_lang,translated_text,updated_at) VALUES (?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(source_hash,target_lang) DO UPDATE SET translated_text=excluded.translated_text,updated_at=CURRENT_TIMESTAMP").bind(sourceHash,targetLang,translatedText).run();
             translations[index]=translatedText;
@@ -3873,11 +3848,11 @@ export default {
         if (!sourceText || sourceText.length > 2000) return json({ error: "Comment text is required and must be 2,000 characters or fewer." }, 400, allowedOrigin);
         if (!["en","te","hi"].includes(targetLang)) return json({ error: "Choose English, Telugu or Hindi." }, 400, allowedOrigin);
         await once("comment_translation_cache", () => env.DB.prepare("CREATE TABLE IF NOT EXISTS comment_translation_cache (source_hash TEXT NOT NULL, target_lang TEXT NOT NULL CHECK(target_lang IN ('en','te','hi')), translated_text TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(source_hash,target_lang))").run());
-        const sourceHash = await sha256(sourceText);
+        const sourceHash = await sha256(TRANSLATION_ENGINE_VERSION+"\n"+sourceText);
         const cached = await env.DB.prepare("SELECT translated_text FROM comment_translation_cache WHERE source_hash=? AND target_lang=?").bind(sourceHash,targetLang).first();
         if (cached?.translated_text) return json({ translated_text: cached.translated_text, cached: true }, 200, allowedOrigin);
         if (await rateLimited(env, request, "comment-translate", 30, 3600)) return json({ error: "Too many translation requests. Please try again later." }, 429, allowedOrigin);
-        const translatedText = await translateTextToLanguage(sourceText,targetLang,"auto");
+        const translatedText = await translateTextToLanguage(sourceText,targetLang,"auto",env);
         if (!translatedText) return json({ error: "Translation is temporarily unavailable. Please try again." }, 503, allowedOrigin);
         await env.DB.prepare("INSERT INTO comment_translation_cache (source_hash,target_lang,translated_text,updated_at) VALUES (?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(source_hash,target_lang) DO UPDATE SET translated_text=excluded.translated_text,updated_at=CURRENT_TIMESTAMP").bind(sourceHash,targetLang,translatedText).run();
         return json({ translated_text: translatedText, cached: false }, 200, allowedOrigin);
