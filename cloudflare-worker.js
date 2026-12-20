@@ -1611,10 +1611,12 @@ async function extractStockCurrentPricePass(env, dataUrl, passNumber) {
 export async function extractStockCurrentPriceFromImage(env, dataUrl) {
   if (!env.AI || typeof env.AI.run !== "function") throw new Error("Workers AI binding AI is unavailable");
   if (typeof dataUrl !== "string" || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(dataUrl)) return null;
+  // Always perform both independent reads, even when the first is unclear or
+  // conflicts with the SELL quote. A single failed pass must not short-circuit
+  // the required two-reading verification.
   const first = await extractStockCurrentPricePass(env, dataUrl, 1);
-  if (!first) return null;
   const second = await extractStockCurrentPricePass(env, dataUrl, 2);
-  if (!second || first.value !== second.value) return null;
+  if (!first || !second || first.value !== second.value) return null;
   return first.value;
 }
 
