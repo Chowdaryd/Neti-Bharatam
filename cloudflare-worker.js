@@ -627,7 +627,7 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en") {
   protectedValues.forEach((token,index) => { output = output.replaceAll("NBKEEP" + index + "TOKEN", token); });
   // Reject obvious provider fallbacks or wrong-language responses. This cannot
   // certify meaning, but prevents English text being saved as Telugu/Hindi.
-  const letters = Array.from(output).filter(character => /\\p{L}/u.test(character)).length;
+  const letters = Array.from(output).filter(character => /\p{L}/u.test(character)).length;
   const expected = Array.from(output).filter(character => {
     const code = character.codePointAt(0);
     return targetLang === "hi" ? code >= 0x0900 && code <= 0x097F
