@@ -564,7 +564,7 @@ function htmlToPibText(html) {
   text = text.replace(/Read this release in:[\s\S]*$/i, "").trim();
   return text.slice(0, 50000);
 }
-const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v3";
+const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v4";
 async function translateTextToLanguage(value, targetLang, sourceLang = "en", env = null) {
   const input = String(value || "");
   if (!input.trim() || !["en", "te", "hi"].includes(targetLang)) return "";
@@ -575,7 +575,7 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en", env
   }
   const protectedValues = [];
   const protectedInput = input.replace(/https?:\/\/[^\s)]+|(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?|\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\b/gi, token => {
-    const marker = "NBKEEP" + String(protectedValues.length).padStart(4, "0") + "TOKEN";
+    const marker = "ZXQPH" + String(protectedValues.length).padStart(5, "0") + "QXZ";
     protectedValues.push(token);
     return marker;
   });
@@ -597,8 +597,8 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en", env
     try {
       const result = await env.AI.run(AI_MODEL, {
         messages: [
-          { role: "system", content: "You are a professional native-language editor and translator for a trusted Indian news and knowledge publication. Translate meaning and context, not individual words. Produce fluent, natural, idiomatic " + languageName + " suitable for educated native readers. Never summarize, shorten, omit, reorder, simplify away, or add facts. Translate the complete supplied text faithfully. Preserve every paragraph, heading, bullet, numbered item, Markdown table, link, line break, date, number, currency amount, ticker, technical term and placeholder. Translate all ordinary English prose; retain proper names and standard technical symbols where appropriate. Keep the original tone and factual nuance. Return only the complete translation, with no commentary or quotation marks." },
-          { role: "user", content: "Translate the following complete content from " + sourceName + " into natural " + languageName + ". Preserve its full meaning and all details. Do not translate or modify NBKEEP####TOKEN placeholders.\n\nSOURCE TEXT:\n" + chunk }
+          { role: "system", content: "You are a professional native-language editor and translator for a trusted Indian news and knowledge publication. Translate meaning and context, not individual words. Produce fluent, natural, idiomatic " + languageName + " suitable for educated native readers. Never summarize, shorten, omit, reorder, simplify away, or add facts. Translate the complete supplied text faithfully. Preserve every paragraph, heading, bullet, numbered item, Markdown table, link, line break, date, number, currency amount, ticker, technical term and placeholder. Translate all ordinary English prose; retain proper names and standard technical symbols where appropriate. For Telugu, write polished, idiomatic newspaper Telugu with natural Telugu sentence order and grammar; do not produce literal word-for-word English syntax, and do not leave ordinary English phrases untranslated. Keep the original tone and factual nuance. Return only the complete translation, with no commentary or quotation marks." },
+          { role: "user", content: "Translate the following complete content from " + sourceName + " into natural " + languageName + ". Preserve its full meaning and all details. Preserve every ZXQPH#####QXZ marker exactly as written so it can be restored after translation. Never output explanatory placeholder text.\n\nSOURCE TEXT:\n" + chunk }
         ],
         max_tokens: 4096,
         temperature: 0.1
@@ -612,7 +612,7 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en", env
       const part = typeof raw === "string" ? raw.trim() : "";
       if (!part) return "";
       for (let index = 0; index < protectedValues.length; index++) {
-        const marker = "NBKEEP" + String(index).padStart(4, "0") + "TOKEN";
+        const marker = "ZXQPH" + String(index).padStart(5, "0") + "QXZ";
         if (part.includes(marker) !== chunk.includes(marker)) return "";
       }
       translated.push(part);
@@ -627,6 +627,8 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en", env
     if (!output.includes(marker)) return "";
     output = output.replaceAll(marker, protectedValues[index]);
   }
+  output = output.replace(/(?:NBKEEP|ZXQPH)(?:#+|\\d+)?(?:TOKEN|QXZ)/gi, "").trim();
+  if (/NBKEEP|ZXQPH/i.test(output)) return "";
   const letters = Array.from(output).filter(character => /\p{L}/u.test(character)).length;
   const expected = Array.from(output).filter(character => {
     const code = character.codePointAt(0);
@@ -1143,7 +1145,8 @@ async function syncUSJobsData(env) {
 
 
 function cleanNewsText(value) {
-  const filtered = String(value || "").split(/\r?\n/).filter(line => {
+  const safeValue = String(value || "").replace(/(?:NBKEEP|ZXQPH)(?:#+|\\d+)?(?:TOKEN|QXZ)/gi, "");
+  const filtered = safeValue.split(/\r?\n/).filter(line => {
     const text = line.trim();
     if (!text) return true;
     return !/(?:sources? reviewed|sources?\s*(?:used|consulted|checked|reviewed)?\s*[:：-]|source\s*(?:url|link|domain)?\s*[:：-]|published\s*(?:on|at|date)?\s*[:：-]|updated\s*(?:on|at)?\s*[:：-]|byline\s*[:：-]|originally published|read the full (?:story|article)|official release|press release|global news monitoring data|gdeltproject\.com|మూలాలు పరిశీల|మూలాల వివరాలు|మూలం\s*[:：-]|ప్రచురించిన తేదీ\s*[:：-]|ప్రచురణ సమయం\s*[:：-]|నవీకరించిన తేదీ\s*[:：-]|అధికారిక విడుదల|పత్రికా ప్రకటన|జిడెల్ట్|గ్లోబల్ న్యూస్ మానిటరింగ్ డేటా)/i.test(text);
