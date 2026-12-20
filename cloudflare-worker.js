@@ -3079,7 +3079,7 @@ export default {
           "crude-oil": { name: "Crude Oil", href: "crude-oil.html", group: "global" }
         };
         const makeCounts = () => ({ total_trades: 0, active: 0, profit_5_10k: 0, profit_10_15k: 0, profit_15_20k: 0, profit_20k_plus: 0, stop_loss: 0, trade_closed: 0, early_exit: 0 });
-        const categories = Object.fromEntries(Object.keys(categoryNames).map(key => [key, { ...categoryNames[key], ...makeCounts() }]));
+        const categories = Object.fromEntries(Object.keys(categoryNames).map(key => [key, { category: key, ...categoryNames[key], ...makeCounts() }]));
         const totals = makeCounts();
         const add = (target, key) => { target[key] += 1; };
         for (const row of result.results || []) {
