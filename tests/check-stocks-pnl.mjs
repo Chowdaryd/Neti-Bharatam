@@ -10,7 +10,9 @@ import {
   resolveStockEntryPriceFromRoot,
   extractStockCurrentPriceFromUrl,
   updateStockThreadPerformance,
-  matchRoute
+  matchRoute,
+  parseStockQuoteEvidence,
+  chooseStockCurrentPrice
 } from "../cloudflare-worker.js";
 
 assert.deepEqual(matchRoute("POST", "/admin/posts/1147/recalculate-stock-pnl"), { ok: true },
@@ -192,6 +194,26 @@ assert.equal((await resolveStockEntryPriceFromRoot({}, { body: "Current trading 
   } } };
   assert.equal(await updateStockThreadPerformance(env, 1147, 895, 871.2, 50), null,
     "report failure when the targeted root row was not updated");
+}
+
+// Godrej update: the black crosshair label (1,036.9) was read instead of the
+// green last-price marker (871.20). The SELL quote cross-check must catch that.
+assert.equal(parseStockQuoteEvidence({ sell_price: "871.20", quote_confidence: 0.95 }), 871.2);
+assert.equal(parseStockQuoteEvidence({ sell_price: null, close_price: 871.2, quote_confidence: 0.95 }), 871.2);
+assert.equal(parseStockQuoteEvidence({ sell_price: 871.2, quote_confidence: 0.5 }), null);
+assert.equal(chooseStockCurrentPrice({ value: 1036.9 }, 871.2), 871.2, "a right-edge label far from the SELL quote is not the current price");
+assert.equal(chooseStockCurrentPrice({ value: 895.65 }, 895.5), 895.65, "the real marker sits next to the SELL quote and is kept");
+assert.equal(chooseStockCurrentPrice(null, 871.2), 871.2);
+assert.equal(chooseStockCurrentPrice({ value: 871.2 }, null), 871.2);
+assert.equal(chooseStockCurrentPrice(null, null), null);
+{
+  const env = { AI: { async run() {
+    return { response: JSON.stringify({
+      label_text: "Current traded price", evidence_text: "Current traded price: 1,036.9", confidence: 0.95,
+      sell_price: 871.2, close_price: 871.2, quote_confidence: 0.97, rejected: false
+    }) };
+  } } };
+  assert.equal(await extractStockCurrentPriceFromImage(env, "data:image/png;base64,AA=="), 871.2);
 }
 
 console.log("Stocks-only price, quantity and P&L tests passed.");
