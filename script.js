@@ -35,7 +35,9 @@
       box.hidden = true;
     }
   }
-  const performancePanel = document.getElementById('tradePerformanceGrid');
+  // The redesigned dashboard no longer has the legacy tradePerformanceGrid ID.
+  // Gate loading on the actual dashboard container so the API request always runs.
+  const performancePanel = document.querySelector('.digital-performance');
   async function loadTradePerformance() {
     if (!performancePanel) return;
     const updated = document.getElementById('tradePerformanceUpdated');

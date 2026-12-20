@@ -717,3 +717,55 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
  .performance-table{min-width:900px}
  .performance-table th,.performance-table td{padding:10px 8px}
 }
+
+
+/* Expanded desktop trading-performance workspace; preserve the right market rail. */
+@media (min-width: 1000px) {
+  .home-dashboard {
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    padding-left: clamp(24px, 3.2vw, 48px);
+    padding-right: clamp(16px, 1.2vw, 24px);
+  }
+  .home-dashboard-grid {
+    grid-template-columns: minmax(0, 2.3fr) minmax(340px, 1fr);
+    gap: 18px;
+    width: 100%;
+    align-items: stretch;
+  }
+  .home-dashboard-grid > .digital-performance {
+    min-height: calc(100vh - 88px);
+    box-sizing: border-box;
+    padding: clamp(20px, 2vw, 30px);
+  }
+  .digital-performance .performance-summary-strip {
+    gap: 16px;
+    margin-top: 22px;
+    margin-bottom: 20px;
+  }
+  .digital-performance .performance-table-wrap {
+    min-height: clamp(420px, calc(100vh - 340px), 650px);
+  }
+  .digital-performance .performance-table {
+    height: 100%;
+  }
+  .digital-performance .performance-table th,
+  .digital-performance .performance-table td {
+    padding: 16px 14px;
+  }
+  .home-dashboard-grid > .market-dashboard {
+    min-width: 0;
+  }
+}
+@media (min-width: 1000px) and (max-width: 1200px) {
+  .home-dashboard-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+    gap: 14px;
+  }
+}
+@media (max-width: 999px) {
+  .home-dashboard-grid > .digital-performance {
+    min-height: 0;
+  }
+}

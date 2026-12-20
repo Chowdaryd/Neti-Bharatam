@@ -26,3 +26,6 @@ assert.match(script, /performanceProfitTotal/);
 assert.match(script, /loadTradePerformance\(\);/);
 assert.match(css, /\.performance-table-wrap/);
 console.log("Trading performance dashboard category links, profit bands, status columns and responsive styles are present.");
+
+assert.match(script, /document\.querySelector\('\.digital-performance'\)/, "Dashboard loading must target the redesigned panel, not the removed legacy grid ID");
+assert.ok(css.includes("grid-template-columns: minmax(0, 2.3fr) minmax(340px, 1fr)"), "Desktop trading performance must use the expanded left-side layout");
