@@ -1565,31 +1565,28 @@ export function calculateStockPerformance(entryPrice, currentPrice, quantity = S
     change_percent: Number(((points / entry) * 100).toFixed(2)) };
 }
 
-// Reads the SELL quote box (top-left of TradingView charts), or the title-row
-// C value, as a cross-check for the right-edge marker.
+// The SELL quote is a validation signal only. The candle C/Close value is
+// historical candle data, not a substitute for the live traded-price marker.
 export function parseStockQuoteEvidence(parsed) {
   if (!parsed || typeof parsed !== "object") return null;
   const confidence = Number(parsed.quote_confidence);
   if (!Number.isFinite(confidence) || confidence < 0.90) return null;
-  const toPrice = value => {
-    const match = String(value ?? "").replace(/₹|Rs\.?|INR/gi, "").trim().match(/^([0-9][0-9,]*(?:\.\d+)?)$/);
-    const number = match ? Number(match[1].replace(/,/g, "")) : NaN;
-    return Number.isFinite(number) && number > 0 ? number : null;
-  };
-  return toPrice(parsed.sell_price) ?? toPrice(parsed.close_price);
+  const match = String(parsed.sell_price ?? "").replace(/₹|Rs\\.?|INR/gi, "").trim()
+    .match(/^([0-9][0-9,]*(?:\\.\\d+)?)$/);
+  const number = match ? Number(match[1].replace(/,/g, "")) : NaN;
+  return Number.isFinite(number) && number > 0 ? number : null;
 }
 
-// A chart can show several labels on the right edge (the black crosshair label
-// at the mouse cursor, drawn levels). The real last-price marker always sits
-// next to the SELL quote, so accept it only within 0.5% of that quote;
-// otherwise use the quote.
+// Never replace an ambiguous marker with a quote or candle close. If the
+// marker and readable SELL quote disagree materially, reject the screenshot
+// rather than saving a plausible but unverified price.
 export function chooseStockCurrentPrice(marker, quote) {
   const markerValue = Number(marker?.value);
   const hasMarker = Number.isFinite(markerValue) && markerValue > 0;
   const hasQuote = Number.isFinite(quote) && quote > 0;
-  if (hasMarker && hasQuote) return Math.abs(markerValue - quote) / quote <= 0.005 ? markerValue : quote;
-  if (hasMarker) return markerValue;
-  return hasQuote ? quote : null;
+  if (!hasMarker) return null;
+  if (hasQuote && Math.abs(markerValue - quote) / quote > 0.005) return null;
+  return markerValue;
 }
 
 async function extractStockCurrentPricePass(env, dataUrl, passNumber) {
@@ -1598,8 +1595,8 @@ async function extractStockCurrentPricePass(env, dataUrl, passNumber) {
     : "Make a fresh independent reading. Verify the current traded price marker at the far right of the chart, plus the SELL quote and title-row C value.";
   const result = await env.AI.run(STOCK_PRICE_VISION_MODEL, {
     messages: [
-      { role: "system", content: "You are reading a stock chart screenshot. The current traded price is the live marker at the far RIGHT EDGE of the chart price scale, aligned with the current-price horizontal line: a clearly highlighted green current-price marker (or red when the price is falling), usually with a countdown timer such as 01:46:42 directly under the price. Normalize its label_text to exactly Current traded price. Do NOT use the black or grey crosshair label at the mouse cursor's dashed line, blue labels of drawn horizontal lines, support/resistance levels, moving averages, indicators, volume, or the candle OHLC values for the marker. Separately, for cross-checking only, read the SELL quote box at the top-left and the candle C/Close field in the title row. Return null for any value that is not clearly readable. Return JSON only." },
-      { role: "user", content: instruction + " Return exactly these keys: label_text (exactly 'Current traded price' or null), evidence_text (normalize as 'Current traded price: [number]' or null), confidence (0 to 1, for the right-edge marker), sell_price (number from the SELL box or null), close_price (number after C in the title row or null), quote_confidence (0 to 1), and rejected (boolean, true only if nothing is readable). Never infer or guess numbers." }
+      { role: "system", content: "You are reading a stock chart screenshot. Identify ONLY the live traded-price marker at the far RIGHT EDGE of the chart price scale, aligned with the current-price horizontal line. It is the highlighted green marker when price is rising or red when falling, often with a countdown timer directly below it. Read the number inside that highlighted marker, not a nearby label. Explicitly reject the black/grey crosshair label aligned with the mouse cursor dashed line, blue drawing/alert labels, support/resistance labels, moving averages, indicators, volume, and every candle OHLC value. Separately read the SELL quote box only as an independent validation value; it is NOT a replacement for the marker. Never use the title-row C/Close value as current price. If the marker is unclear, return null. Return JSON only." },
+      { role: "user", content: instruction + " Return exactly these keys: label_text (exactly 'Current traded price' or null), evidence_text (normalize as 'Current traded price: [number]' or null), confidence (0 to 1, for the highlighted right-edge marker), sell_price (number from the SELL quote box or null), quote_confidence (0 to 1 for that SELL quote), and rejected (boolean). Never infer, substitute, or guess any number." }
     ],
     response_format: { type: "json_object" }, image: dataUrl, max_tokens: 160, temperature: 0
   });
