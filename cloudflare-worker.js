@@ -1571,8 +1571,8 @@ export function parseStockQuoteEvidence(parsed) {
   if (!parsed || typeof parsed !== "object") return null;
   const confidence = Number(parsed.quote_confidence);
   if (!Number.isFinite(confidence) || confidence < 0.90) return null;
-  const match = String(parsed.sell_price ?? "").replace(/₹|Rs\\.?|INR/gi, "").trim()
-    .match(/^([0-9][0-9,]*(?:\\.\\d+)?)$/);
+  const match = String(parsed.sell_price ?? "").replace(/₹|Rs\.?|INR/gi, "").trim()
+    .match(/^([0-9][0-9,]*(?:\.\d+)?)$/);
   const number = match ? Number(match[1].replace(/,/g, "")) : NaN;
   return Number.isFinite(number) && number > 0 ? number : null;
 }
