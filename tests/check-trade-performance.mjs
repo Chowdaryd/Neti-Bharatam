@@ -41,3 +41,8 @@ assert.doesNotMatch(html, /TOTAL PUBLISHED TRADES|ACTIVE \/ RUNNING|PROFIT BOOKE
 assert.doesNotMatch(script, /performanceTotal|performanceActive|performanceProfitTotal|profit_5k_plus/);
 assert.match(script, /'target_hit_closed'/);
 console.log("Top-level performance summary metrics are removed; table totals remain aligned with the status columns.");
+
+assert.match(worker, /normalizedStatus === "active"[\s\S]*isIndexMarket && normalizedStatus === "trade_closed"/, "Total P&L extraction must run for Active trades and closed Nifty, Sensex and Bank Nifty trades.");
+assert.match(worker, /indexTradeBecameClosed[\s\S]*\|\|indexTradeBecameClosed\|\|/, "Changing an already-published index trade to Trade closed must trigger a fresh screenshot scan.");
+assert.match(worker, /\["nifty", "sensex", "bank-nifty"\]\.includes\(category\)/, "Trade-closed screenshot scans must remain limited to Nifty, Sensex and Bank Nifty.");
+console.log("Trade-closed status changes trigger latest-screenshot Total P&L refresh for Nifty, Sensex and Bank Nifty only.");
