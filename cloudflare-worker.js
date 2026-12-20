@@ -3760,7 +3760,7 @@ export default {
         if(["te","hi"].includes(requestedLanguage)){
           for(const item of followups.results||[]){
             const current=await attachPostTranslations(env,item);
-            if((!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])&&await allowTranslation())await translateAndSavePost(env,item);
+            if((!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])&&await allowTranslation())await translateAndSavePost(env,item,[requestedLanguage]);
           }
         }
         post = await attachPostTranslations(env, post);
