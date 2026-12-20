@@ -1603,9 +1603,39 @@ async function extractStockCurrentPricePass(env, dataUrl, passNumber) {
   if (result === undefined || result === null) throw new Error("Workers AI returned an empty stock-price vision response");
   const normalized = normalizeAIJsonPayload(result);
   const parsed = typeof normalized === "string" ? extractJsonPayload(normalized) : normalized;
-  if (!parsed || parsed.rejected === true) return null;
-  const value = chooseStockCurrentPrice(parseStockCurrentPriceEvidence(parsed), parseStockQuoteEvidence(parsed));
-  return value === null ? null : { value };
+  if (!parsed || typeof parsed !== "object") {
+    console.warn("Stocks OCR pass rejected:", JSON.stringify({ pass: passNumber, reason: "invalid_or_empty_json" }));
+    return null;
+  }
+  if (parsed.rejected === true) {
+    console.warn("Stocks OCR pass rejected:", JSON.stringify({ pass: passNumber, reason: "vision_model_rejected_marker" }));
+    return null;
+  }
+  const marker = parseStockCurrentPriceEvidence(parsed);
+  const quote = parseStockQuoteEvidence(parsed);
+  if (!marker) {
+    console.warn("Stocks OCR pass rejected:", JSON.stringify({
+      pass: passNumber, reason: "marker_not_confirmed",
+      label_text: String(parsed.label_text || "").slice(0, 80),
+      evidence_text: String(parsed.evidence_text || "").slice(0, 120),
+      confidence: Number.isFinite(Number(parsed.confidence)) ? Number(parsed.confidence) : null
+    }));
+    return null;
+  }
+  const value = chooseStockCurrentPrice(marker, quote);
+  if (value === null) {
+    const quoteDifferencePercent = quote ? Number((Math.abs(marker.value - quote) / quote * 100).toFixed(3)) : null;
+    console.warn("Stocks OCR pass rejected:", JSON.stringify({
+      pass: passNumber, reason: quote ? "marker_sell_quote_mismatch" : "marker_validation_failed",
+      marker_price: marker.value, sell_quote: quote, quote_difference_percent: quoteDifferencePercent
+    }));
+    return null;
+  }
+  console.info("Stocks OCR pass accepted:", JSON.stringify({
+    pass: passNumber, marker_price: value, sell_quote: quote,
+    confidence: Number(parsed.confidence)
+  }));
+  return { value };
 }
 
 export async function extractStockCurrentPriceFromImage(env, dataUrl) {
@@ -1616,7 +1646,20 @@ export async function extractStockCurrentPriceFromImage(env, dataUrl) {
   // the required two-reading verification.
   const first = await extractStockCurrentPricePass(env, dataUrl, 1);
   const second = await extractStockCurrentPricePass(env, dataUrl, 2);
-  if (!first || !second || first.value !== second.value) return null;
+  if (!first || !second) {
+    console.warn("Stocks OCR screenshot not confirmed:", JSON.stringify({
+      reason: "one_or_both_independent_reads_rejected",
+      first_price: first?.value ?? null, second_price: second?.value ?? null
+    }));
+    return null;
+  }
+  if (first.value !== second.value) {
+    console.warn("Stocks OCR screenshot not confirmed:", JSON.stringify({
+      reason: "independent_readings_disagree",
+      first_price: first.value, second_price: second.value
+    }));
+    return null;
+  }
   return first.value;
 }
 
