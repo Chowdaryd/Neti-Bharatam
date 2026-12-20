@@ -3067,10 +3067,19 @@ export default {
         return json({ error: "Live market data is temporarily unavailable" }, 502, allowedOrigin);
       }
     }
-    // PUBLIC NEWS: latest official PIB headlines.
+    // PUBLIC NEWS: latest official PIB headlines. Cache the AI-translated
+    // response at the edge so visitors do not trigger repeated model calls.
     if (path === "/news" && method === "GET") {
-      try { return await getPibNews(allowedOrigin, env); }
-      catch (error) { console.error("News feed error:", error); return json({ error: "Latest official news is temporarily unavailable" }, 502, allowedOrigin); }
+      const newsCacheKey = new Request(SITE_ORIGIN + "/news?translation_version=" + TRANSLATION_ENGINE_VERSION, { method: "GET" });
+      const cachedNews = await readPublicCache(newsCacheKey);
+      if (cachedNews) return cachedNews;
+      try {
+        const response = await getPibNews(allowedOrigin, env);
+        return await writePublicCache(newsCacheKey, response, 300);
+      } catch (error) {
+        console.error("News feed error:", error);
+        return json({ error: "Latest official news is temporarily unavailable" }, 502, allowedOrigin);
+      }
     }
     if (path === "/news/sync" && method === "POST") {
       const session = await requireAdmin(request, env);
