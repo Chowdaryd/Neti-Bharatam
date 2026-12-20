@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   parseExplicitStockEntryPrice,
   resolveStockEntryPrice,
@@ -12,7 +13,8 @@ import {
   updateStockThreadPerformance,
   matchRoute,
   parseStockQuoteEvidence,
-  chooseStockCurrentPrice
+  chooseStockCurrentPrice,
+  normalizeStockPriceOverride
 } from "../cloudflare-worker.js";
 
 assert.deepEqual(matchRoute("POST", "/admin/posts/1147/recalculate-stock-pnl"), { ok: true },
@@ -215,5 +217,14 @@ assert.equal(chooseStockCurrentPrice(null, null), null);
   } } };
   assert.equal(await extractStockCurrentPriceFromImage(env, "data:image/png;base64,AA=="), 871.2);
 }
+
+// Admin can type the current price when a screenshot can't be read.
+assert.equal(normalizeStockPriceOverride(""), null);
+assert.equal(normalizeStockPriceOverride(null), null);
+assert.equal(normalizeStockPriceOverride("871.20"), 871.2);
+assert.equal(normalizeStockPriceOverride("₹1,036.90"), 1036.9);
+assert.equal(normalizeStockPriceOverride("-5"), null);
+assert.equal(normalizeStockPriceOverride("abc"), null);
+assert.match(readFileSync(new URL("../cloudflare-worker.js", import.meta.url), "utf8"), /manualCurrentPrice !== null\s*\?\s*manualCurrentPrice/, "a typed current price must be used instead of the screenshot read");
 
 console.log("Stocks-only price, quantity and P&L tests passed.");
