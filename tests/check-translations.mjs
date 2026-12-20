@@ -11,10 +11,14 @@ const postBrowser = read("post-browser.js");
 const ticker = read("ticker.js");
 const homepage = read("script.js");
 
-assert.match(worker, /const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v3"/);
+assert.match(worker, /const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v4"/);
 assert.match(worker, /env\.AI\.run\(AI_MODEL/);
 assert.match(worker, /Translate meaning and context, not individual words/);
 assert.match(worker, /Never summarize, shorten, omit, reorder/);
+assert.match(worker, /ZXQPH/);
+assert.match(worker, /output = output\.replace\(\/\(\?:NBKEEP\|ZXQPH\)/);
+assert.doesNotMatch(worker, /Do not translate or modify NBKEEP####TOKEN/);
+assert.match(worker, /polished, idiomatic newspaper Telugu/);
 assert.doesNotMatch(worker, /translate\.googleapis\.com/);
 assert.match(worker, /row\.source_hash !== expectedHashes\.get/);
 assert.match(worker, /translateAndSavePost\(env,\s*post,\s*\[requestedLanguage\]\)/);
