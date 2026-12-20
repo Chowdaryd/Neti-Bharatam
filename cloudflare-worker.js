@@ -3126,7 +3126,7 @@ export default {
           gold: { name: "Gold", href: "gold.html", group: "global" },
           "crude-oil": { name: "Crude Oil", href: "crude-oil.html", group: "global" }
         };
-        const makeCounts = () => ({ total_trades: 0, active: 0, profit_5_10k: 0, profit_10_15k: 0, profit_15_20k: 0, profit_20k_plus: 0, stop_loss: 0, trade_closed: 0, early_exit: 0 });
+        const makeCounts = () => ({ total_trades: 0, active: 0, profit_5k_plus: 0, profit_5_10k: 0, profit_10_15k: 0, profit_15_20k: 0, target_hit_closed: 0, stop_loss: 0, trade_closed: 0, early_exit: 0 });
         const categories = Object.fromEntries(Object.keys(categoryNames).map(key => [key, { category: key, ...categoryNames[key], ...makeCounts() }]));
         const totals = makeCounts();
         const add = (target, key) => { target[key] += 1; };
@@ -3136,16 +3136,18 @@ export default {
           const status = String(row.trade_status || "").toLowerCase();
           const pnl = Number(row.pnl || 0);
           add(item, "total_trades"); add(totals, "total_trades");
+          const isProfitClosed = ["target_hit_closed", "trade_closed", "completed", "early_exit"].includes(status) && pnl >= 5000;
+          if (isProfitClosed) { add(item, "profit_5k_plus"); add(totals, "profit_5k_plus"); }
           let bucket = null;
-          if (["target_hit_closed", "trade_closed", "completed", "early_exit"].includes(status) && pnl >= 5000 && pnl < 10000) bucket = "profit_5_10k";
-          else if (["target_hit_closed", "trade_closed", "completed", "early_exit"].includes(status) && pnl >= 10000 && pnl < 15000) bucket = "profit_10_15k";
-          else if (["target_hit_closed", "trade_closed", "completed", "early_exit"].includes(status) && pnl >= 15000 && pnl < 20000) bucket = "profit_15_20k";
-          else if (["target_hit_closed", "trade_closed", "completed", "early_exit"].includes(status) && pnl >= 20000) bucket = "profit_20k_plus";
+          if (["trade_closed", "completed", "early_exit"].includes(status) && pnl >= 5000 && pnl < 10000) bucket = "profit_5_10k";
+          else if (["trade_closed", "completed", "early_exit"].includes(status) && pnl >= 10000 && pnl < 15000) bucket = "profit_10_15k";
+          else if (["trade_closed", "completed", "early_exit"].includes(status) && pnl >= 15000 && pnl < 20000) bucket = "profit_15_20k";
           if (status === "active") { add(item, "active"); add(totals, "active"); }
           else if (status === "stop_loss") { add(item, "stop_loss"); add(totals, "stop_loss"); }
+          else if (status === "target_hit_closed") { add(item, "target_hit_closed"); add(totals, "target_hit_closed"); }
           else if (bucket) { add(item, bucket); add(totals, bucket); }
           else if (status === "early_exit") { add(item, "early_exit"); add(totals, "early_exit"); }
-          else if (["target_hit_closed", "trade_closed", "completed"].includes(status)) { add(item, "trade_closed"); add(totals, "trade_closed"); }
+          else if (["trade_closed", "completed"].includes(status)) { add(item, "trade_closed"); add(totals, "trade_closed"); }
         }
         const payload = { categories: Object.values(categories), totals };
         return await writePublicCache(request, json(payload, 200, allowedOrigin), 60);
