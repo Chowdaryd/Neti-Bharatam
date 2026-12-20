@@ -3573,11 +3573,12 @@ export default {
               quantity: data?.stock_quantity
             });
             if (result.status === "captured") {
-              return json({ success: true, id, stock_extraction: result.status, stock_performance: result.performance }, 200, allowedOrigin);
+              return json({ success: true, id, category: "stocks", stock_extraction: result.status, stock_performance: result.performance }, 200, allowedOrigin);
             }
             return json({
               success: false,
               id,
+              category: "stocks",
               stock_extraction: result.status,
               stock_error: result.error || null,
               message: result.status === "current_price_unconfirmed"
@@ -3593,6 +3594,7 @@ export default {
             return json({
               success: false,
               id,
+              category: "stocks",
               stock_extraction: "processing_failed",
               stock_error: String(error?.message || error)
             }, 500, allowedOrigin);
