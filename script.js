@@ -245,11 +245,14 @@
     if (language === 'en') return;
     const pending = items.filter(item => item.title && !item['title_' + language]).slice(0, 30);
     if (!pending.length) return;
-    const response = await fetch(window.NB_API + '/translate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ texts: pending.map(item => item.title), target_lang: language })
-    });
+    let response;
+    try {
+      response = await fetch(window.NB_API + '/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texts: pending.map(item => item.title), target_lang: language })
+      });
+    } catch { return; }
     if (!response.ok) return;
     const data = await response.json();
     const translations = Array.isArray(data.translations) ? data.translations : [];
