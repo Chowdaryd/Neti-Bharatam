@@ -5,6 +5,7 @@ const worker = readFileSync(new URL("../cloudflare-worker.js", import.meta.url),
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const script = readFileSync(new URL("../script.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+const admin = readFileSync(new URL("../admin.html", import.meta.url), "utf8");
 
 for (const category of ["nifty", "bank-nifty", "sensex", "stocks", "bitcoin", "gold", "crude-oil"]) {
   assert.ok(worker.includes(category + ":") || worker.includes("\"" + category + "\":"), "API category missing: " + category);
@@ -46,3 +47,9 @@ assert.match(worker, /normalizedStatus === "active"[\s\S]*isIndexMarket && norma
 assert.match(worker, /indexTradeBecameClosed[\s\S]*\|\|indexTradeBecameClosed\|\|/, "Changing an already-published index trade to Trade closed must trigger a fresh screenshot scan.");
 assert.match(worker, /\["nifty", "sensex", "bank-nifty"\]\.includes\(category\)/, "Trade-closed screenshot scans must remain limited to Nifty, Sensex and Bank Nifty.");
 console.log("Trade-closed status changes trigger latest-screenshot Total P&L refresh for Nifty, Sensex and Bank Nifty only.");
+
+
+assert.match(admin, /Active\/Running or Trade closed market post is published/, "Admin help must explain screenshot scans for both active and closed index trades.");
+assert.match(admin, /If there is no screenshot or Total P&L cannot be confirmed, enter the amount here manually/, "Admin must explicitly support manual Total P&L entry when no screenshot is available.");
+assert.match(admin, /Manual Total P&L .* was saved to the thread thumbnail/, "Admin must confirm manual thumbnail P&L updates.");
+console.log("Admin supports manual thread-thumbnail Total P&L entry when screenshot evidence is unavailable.");
