@@ -3067,18 +3067,39 @@ export default {
         if (cached) return cached;
         await ensureTradeStatusSchema(env);
         const result = await env.DB.prepare(
-          "WITH RECURSIVE thread_tree(post_id,root_id) AS (SELECT id,id FROM posts WHERE parent_post_id IS NULL UNION ALL SELECT child.id,thread_tree.root_id FROM posts child JOIN thread_tree ON child.parent_post_id=thread_tree.post_id) SELECT root.id,COALESCE(MAX(CASE WHEN member.trade_status='target_hit_closed' THEN 'target_hit_closed' END),MAX(NULLIF(member.trade_status,''))) AS trade_status FROM thread_tree JOIN posts root ON root.id=thread_tree.root_id JOIN posts member ON member.id=thread_tree.post_id WHERE root.status='published' AND member.status='published' AND root.category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold','crude-oil') GROUP BY root.id"
+          "WITH RECURSIVE thread_tree(post_id,root_id) AS (SELECT id,id FROM posts WHERE parent_post_id IS NULL UNION ALL SELECT child.id,thread_tree.root_id FROM posts child JOIN thread_tree ON child.parent_post_id=thread_tree.post_id) SELECT root.id,root.category,COALESCE(MAX(CASE WHEN member.trade_status='target_hit_closed' THEN 'target_hit_closed' END),MAX(NULLIF(member.trade_status,''))) AS trade_status,COALESCE(root.stock_pnl_amount,root.trade_display_value,0) AS pnl FROM thread_tree JOIN posts root ON root.id=thread_tree.root_id JOIN posts member ON member.id=thread_tree.post_id WHERE root.status='published' AND member.status='published' AND root.category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold','crude-oil') GROUP BY root.id"
         ).all();
-        const counts = { total_trades: 0, target_hit: 0, target_hit_closed: 0, stop_loss: 0, trade_closed: 0, early_exit: 0, active: 0 };
+        const categoryNames = {
+          nifty: { name: "Nifty", href: "nifty.html", group: "indian" },
+          "bank-nifty": { name: "Bank Nifty", href: "bank-nifty.html", group: "indian" },
+          sensex: { name: "Sensex", href: "sensex.html", group: "indian" },
+          stocks: { name: "Stocks", href: "stocks.html", group: "indian" },
+          bitcoin: { name: "Bitcoin", href: "bitcoin.html", group: "global" },
+          gold: { name: "Gold", href: "gold.html", group: "global" },
+          "crude-oil": { name: "Crude Oil", href: "crude-oil.html", group: "global" }
+        };
+        const makeCounts = () => ({ total_trades: 0, active: 0, profit_5_10k: 0, profit_10_15k: 0, profit_15_20k: 0, profit_20k_plus: 0, stop_loss: 0, trade_closed: 0, early_exit: 0 });
+        const categories = Object.fromEntries(Object.keys(categoryNames).map(key => [key, { ...categoryNames[key], ...makeCounts() }]));
+        const totals = makeCounts();
+        const add = (target, key) => { target[key] += 1; };
         for (const row of result.results || []) {
-          let status = String(row.trade_status || "").toLowerCase();
-          if (status === "completed") status = "trade_closed";
-          if (!Object.prototype.hasOwnProperty.call(counts, status)) continue;
-          counts[status] += 1;
-          counts.total_trades += 1;
+          const item = categories[row.category];
+          if (!item) continue;
+          const status = String(row.trade_status || "").toLowerCase();
+          const pnl = Number(row.pnl || 0);
+          add(item, "total_trades"); add(totals, "total_trades");
+          let bucket = null;
+          if (["target_hit_closed", "trade_closed", "completed", "early_exit"].includes(status) && pnl >= 5000 && pnl < 10000) bucket = "profit_5_10k";
+          else if (["target_hit_closed", "trade_closed", "completed", "early_exit"].includes(status) && pnl >= 10000 && pnl < 15000) bucket = "profit_10_15k";
+          else if (["target_hit_closed", "trade_closed", "completed", "early_exit"].includes(status) && pnl >= 15000 && pnl < 20000) bucket = "profit_15_20k";
+          else if (["target_hit_closed", "trade_closed", "completed", "early_exit"].includes(status) && pnl >= 20000) bucket = "profit_20k_plus";
+          if (status === "active") { add(item, "active"); add(totals, "active"); }
+          else if (status === "stop_loss") { add(item, "stop_loss"); add(totals, "stop_loss"); }
+          else if (bucket) { add(item, bucket); add(totals, bucket); }
+          else if (status === "early_exit") { add(item, "early_exit"); add(totals, "early_exit"); }
+          else if (["target_hit_closed", "trade_closed", "completed"].includes(status)) { add(item, "trade_closed"); add(totals, "trade_closed"); }
         }
-        const completed = counts.target_hit + counts.target_hit_closed + counts.stop_loss + counts.trade_closed + counts.early_exit;
-        const payload = { total_trades: counts.total_trades, target_hit_closed: counts.target_hit + counts.target_hit_closed, stop_loss: counts.stop_loss, trade_closed: counts.trade_closed, early_exit: counts.early_exit, active: counts.active, completed_trades: completed, target_hit_rate: completed ? Math.round(((counts.target_hit + counts.target_hit_closed) / completed) * 1000) / 10 : 0 };
+        const payload = { categories: Object.values(categories), totals };
         return await writePublicCache(request, json(payload, 200, allowedOrigin), 60);
       } catch (error) {
         console.error("Trade performance read failed:", error);
