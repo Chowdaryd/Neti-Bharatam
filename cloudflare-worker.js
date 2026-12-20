@@ -1591,8 +1591,8 @@ export function chooseStockCurrentPrice(marker, quote) {
 
 async function extractStockCurrentPricePass(env, dataUrl, passNumber) {
   const instruction = passNumber === 1
-    ? "Read the chart independently and identify its current traded price marker, plus the SELL quote and title-row C value for cross-checking."
-    : "Make a fresh independent reading. Verify the current traded price marker at the far right of the chart, plus the SELL quote and title-row C value.";
+    ? "Read the highlighted live traded-price marker and independently read the SELL quote for validation."
+    : "Make a fresh independent reading of the highlighted live traded-price marker and SELL quote for validation.";
   const result = await env.AI.run(STOCK_PRICE_VISION_MODEL, {
     messages: [
       { role: "system", content: "You are reading a stock chart screenshot. Identify ONLY the live traded-price marker at the far RIGHT EDGE of the chart price scale, aligned with the current-price horizontal line. It is the highlighted green marker when price is rising or red when falling, often with a countdown timer directly below it. Read the number inside that highlighted marker, not a nearby label. Explicitly reject the black/grey crosshair label aligned with the mouse cursor dashed line, blue drawing/alert labels, support/resistance labels, moving averages, indicators, volume, and every candle OHLC value. Separately read the SELL quote box only as an independent validation value; it is NOT a replacement for the marker. Never use the title-row C/Close value as current price. If the marker is unclear, return null. Return JSON only." },
