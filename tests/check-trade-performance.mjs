@@ -29,3 +29,7 @@ console.log("Trading performance dashboard category links, profit bands, status 
 
 assert.match(script, /document\.querySelector\('\.digital-performance'\)/, "Dashboard loading must target the redesigned panel, not the removed legacy grid ID");
 assert.ok(css.includes("grid-template-columns: minmax(0, 2.3fr) minmax(340px, 1fr)"), "Desktop trading performance must use the expanded left-side layout");
+
+assert.match(worker, /NOT EXISTS \(SELECT 1 FROM thread_tree excluded JOIN posts flagged/);
+assert.match(worker, /LOWER\(COALESCE\(flagged\.trade_status,''\)\) IN \('market_view','educational_chart'\)/);
+console.log("Market view and educational chart threads are excluded from trade performance totals.");

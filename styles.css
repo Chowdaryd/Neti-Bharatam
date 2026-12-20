@@ -769,3 +769,91 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
     min-height: 0;
   }
 }
+
+
+/* Further expand Trading Performance into the available dashboard space and improve readability. */
+@media (min-width: 1000px) {
+  .home-dashboard {
+    padding-left: clamp(12px, 1.4vw, 22px);
+    padding-right: clamp(10px, 1vw, 16px);
+  }
+  .home-dashboard-grid {
+    grid-template-columns: minmax(0, 2.75fr) minmax(300px, .9fr);
+    gap: 14px;
+  }
+  .home-dashboard-grid > .digital-performance {
+    min-height: calc(100vh - 48px);
+    padding: clamp(24px, 2.2vw, 34px);
+  }
+  .digital-performance .performance-table-wrap {
+    min-height: clamp(500px, calc(100vh - 260px), 820px);
+  }
+  .digital-performance .dashboard-section-heading h1 {
+    font-size: clamp(30px, 2.4vw, 42px);
+    line-height: 1.15;
+  }
+  .digital-performance .dashboard-section-heading p {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .digital-performance .performance-updated {
+    font-size: 13px;
+  }
+  .digital-performance .performance-summary-strip small {
+    font-size: 12px;
+  }
+  .digital-performance .performance-summary-strip strong {
+    font-size: clamp(34px, 2.5vw, 42px);
+  }
+  .digital-performance .performance-table {
+    font-size: 14px;
+  }
+  .digital-performance .performance-table thead th {
+    font-size: 13px;
+  }
+  .digital-performance .performance-table th,
+  .digital-performance .performance-table td {
+    padding: 18px 16px;
+  }
+  .digital-performance .performance-table .performance-group-row th {
+    font-size: 12px;
+  }
+  .digital-performance .performance-page-link {
+    font-size: 15px;
+  }
+  .digital-performance .performance-page-link span {
+    font-size: 13px;
+  }
+}
+@media (min-width: 1000px) and (max-width: 1200px) {
+  .home-dashboard-grid {
+    grid-template-columns: minmax(0, 2.2fr) minmax(290px, .95fr);
+    gap: 12px;
+  }
+}
+@media (max-width: 999px) {
+  .digital-performance .dashboard-section-heading h1 {
+    font-size: clamp(27px, 4vw, 34px);
+  }
+  .digital-performance .dashboard-section-heading p {
+    font-size: 14px;
+  }
+  .digital-performance .performance-table {
+    font-size: 13px;
+  }
+  .digital-performance .performance-table thead th {
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .digital-performance .performance-summary-strip small {
+    font-size: 9px;
+  }
+  .digital-performance .performance-summary-strip strong {
+    font-size: 25px;
+  }
+  .digital-performance .performance-table th,
+  .digital-performance .performance-table td {
+    padding: 12px 10px;
+  }
+}
