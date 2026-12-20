@@ -631,7 +631,7 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en", env
     const code = character.codePointAt(0);
     return targetLang === "hi" ? code >= 0x0900 && code <= 0x097F : code >= 0x0C00 && code <= 0x0C7F;
   }).length;
-  if (letters >= 8 && expected / letters < 0.35) return "";
+  if (letters >= 8 && expected / letters < 0.25) return "";
   return output.trim();
 }
 async function translateTextToTelugu(value, env = null) {
