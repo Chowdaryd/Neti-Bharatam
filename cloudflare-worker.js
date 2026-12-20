@@ -627,10 +627,13 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en") {
   protectedValues.forEach((token,index) => { output = output.replaceAll("NBKEEP" + index + "TOKEN", token); });
   // Reject obvious provider fallbacks or wrong-language responses. This cannot
   // certify meaning, but prevents English text being saved as Telugu/Hindi.
-  const letters = output.match(/[\\p{L}]/gu) || [];
-  const expected = targetLang === "hi" ? (output.match(/[\\u0900-\\u097F]/g) || []).length
-    : targetLang === "te" ? (output.match(/[\\u0C00-\\u0C7F]/g) || []).length : letters.length;
-  if (targetLang !== "en" && letters.length >= 8 && expected / letters.length < 0.35) return "";
+  const letters = Array.from(output).filter(character => /\\p{L}/u.test(character)).length;
+  const expected = Array.from(output).filter(character => {
+    const code = character.codePointAt(0);
+    return targetLang === "hi" ? code >= 0x0900 && code <= 0x097F
+      : targetLang === "te" ? code >= 0x0C00 && code <= 0x0C7F : true;
+  }).length;
+  if (targetLang !== "en" && letters >= 8 && expected / letters < 0.35) return "";
   return output;
 }
 async function translateTextToTelugu(value) {
