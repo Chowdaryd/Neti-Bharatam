@@ -49,7 +49,7 @@
       const totals = data.totals || {};
       const categories = Array.isArray(data.categories) ? data.categories : [];
       const keys = ['total_trades','active','profit_5_10k','profit_10_15k','profit_15_20k','profit_20k_plus','stop_loss','trade_closed','early_exit'];
-      const profitTotal = ['profit_5_10k','profit_10_15k','profit_15_20k','profit_20k_plus'].reduce((sum,key)=>sum+Number(totals[key]||0),0);
+      const profitTotal = Number(totals.profit_5k_plus || 0);
       const totalNode=document.getElementById('performanceTotal');
       const activeNode=document.getElementById('performanceActive');
       const profitNode=document.getElementById('performanceProfitTotal');
@@ -82,7 +82,7 @@
             return '<tr><th scope="row"><a class="performance-page-link" href="'+href+'">'+name+' <span aria-hidden="true">↗</span></a></th>'+
               cell(item.total_trades)+cell(item.active,'active-value')+
               cell(item.profit_5_10k,'profit-value')+cell(item.profit_10_15k,'profit-value')+
-              cell(item.profit_15_20k,'profit-value')+cell(item.profit_20k_plus,'profit-value')+
+              cell(item.profit_15_20k,'profit-value')+cell(item.target_hit_closed,'closed-value')+
               cell(item.stop_loss,'loss-value')+cell(item.trade_closed,'closed-value')+cell(item.early_exit,'early-value')+'</tr>';
           }).join('');
       }).join('');
