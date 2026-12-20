@@ -623,11 +623,11 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en", env
   }
   let output = translated.join("");
   for (let index = 0; index < protectedValues.length; index++) {
-    const marker = "NBKEEP" + String(index).padStart(4, "0") + "TOKEN";
+    const marker = "ZXQPH" + String(index).padStart(5, "0") + "QXZ";
     if (!output.includes(marker)) return "";
     output = output.replaceAll(marker, protectedValues[index]);
   }
-  output = output.replace(/(?:NBKEEP|ZXQPH)(?:#+|\\d+)?(?:TOKEN|QXZ)/gi, "").trim();
+  output = output.replace(/(?:NBKEEP|ZXQPH)(?:#+|\d+)?(?:TOKEN|QXZ)/gi, "").trim();
   if (/NBKEEP|ZXQPH/i.test(output)) return "";
   const letters = Array.from(output).filter(character => /\p{L}/u.test(character)).length;
   const expected = Array.from(output).filter(character => {
@@ -1145,7 +1145,7 @@ async function syncUSJobsData(env) {
 
 
 function cleanNewsText(value) {
-  const safeValue = String(value || "").replace(/(?:NBKEEP|ZXQPH)(?:#+|\\d+)?(?:TOKEN|QXZ)/gi, "");
+  const safeValue = String(value || "").replace(/(?:NBKEEP|ZXQPH)(?:#+|\d+)?(?:TOKEN|QXZ)/gi, "");
   const filtered = safeValue.split(/\r?\n/).filter(line => {
     const text = line.trim();
     if (!text) return true;
@@ -1162,7 +1162,7 @@ function cleanNewsText(value) {
   }).join("\n\n");
 }
 function cleanNewsTitle(value) {
-  return String(value || "").replace(/^\s*(?:official release|press release|source\s*[:：-])\s*/i, "").trim();
+  return String(value || "").replace(/(?:NBKEEP|ZXQPH)(?:#+|\d+)?(?:TOKEN|QXZ)/gi, "").replace(/^\s*(?:official release|press release|source\s*[:：-])\s*/i, "").trim();
 }
 
 // Fill missing Telugu translations for older news records when they are requested.
