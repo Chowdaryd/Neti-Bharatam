@@ -8,6 +8,8 @@ const article = read("news-article.html");
 const posts = read("posts.js");
 const quiz = read("quiz.html");
 const postBrowser = read("post-browser.js");
+const ticker = read("ticker.js");
+const homepage = read("script.js");
 
 assert.match(worker, /const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v3"/);
 assert.match(worker, /env\.AI\.run\(AI_MODEL/);
@@ -33,5 +35,9 @@ assert.match(worker, /requestedLanguage==="hi"/);
 assert.match(quiz, /lang === "te" \? "hi" : "en"/);
 assert.match(quiz, /JSON\.stringify\(\{ name, lang \}\)/);
 assert.match(postBrowser, /पूरा अनुवाद अभी उपलब्ध नहीं है/);
+assert.match(ticker, /translateHeadlines\(nextPosts, requestedLanguage\)/);
+assert.match(ticker, /अनुवाद तैयार किया जा रहा है/);
+assert.match(homepage, /translateHomepageHeadlines\(data\.posts, requestedLanguage\)/);
+assert.match(homepage, /अनुवाद तैयार किया जा रहा है/);
 
 console.log("Contextual translation, language reload, and full-article checks passed.");
