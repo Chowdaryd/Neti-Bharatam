@@ -48,14 +48,7 @@
       const rows = document.getElementById('tradePerformanceRows');
       const totals = data.totals || {};
       const categories = Array.isArray(data.categories) ? data.categories : [];
-      const keys = ['total_trades','active','profit_5_10k','profit_10_15k','profit_15_20k','profit_20k_plus','stop_loss','trade_closed','early_exit'];
-      const profitTotal = Number(totals.profit_5k_plus || 0);
-      const totalNode=document.getElementById('performanceTotal');
-      const activeNode=document.getElementById('performanceActive');
-      const profitNode=document.getElementById('performanceProfitTotal');
-      if(totalNode)totalNode.textContent=Number(totals.total_trades||0).toLocaleString();
-      if(activeNode)activeNode.textContent=Number(totals.active||0).toLocaleString();
-      if(profitNode)profitNode.textContent=profitTotal.toLocaleString();
+      const keys = ['total_trades','active','profit_5_10k','profit_10_15k','profit_15_20k','target_hit_closed','stop_loss','trade_closed','early_exit'];
       const names = {
         nifty:{en:'Nifty',te:'నిఫ్టీ',hi:'निफ्टी'},
         'bank-nifty':{en:'Bank Nifty',te:'బ్యాంక్ నిఫ్టీ',hi:'बैंक निफ्टी'},
