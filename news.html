@@ -99,22 +99,40 @@
   }
  };
  let posts=[],filteredPosts=[],selectedSlug="",activePost=null,activeFollowups=[],currentPage=1;const pageSize=25;
+ let articleRequestSequence=0,feedRequestSequence=0;
  const showArticle=async(post)=>{
+  const sequence=++articleRequestSequence,requestedLanguage=lang();
   selectedSlug=post.slug;root.querySelectorAll(".news-archive-card").forEach(card=>card.setAttribute("aria-current",String(card.dataset.slug===selectedSlug)));
-  title.textContent=label("Loading article…","వార్త లోడ్ అవుతోంది…","समाचार लोड हो रहा है…");meta.textContent="";body.replaceChildren();
+  title.textContent=label("Loading article…","వార్త లోడ్ అవుతోంది…","समाचार లోడ్ हो रहा है…");meta.textContent="";body.replaceChildren();
   try{
-   const response=await fetch(NB_API+"/posts/"+encodeURIComponent(post.slug)+"?lang="+encodeURIComponent(lang()));
+   const response=await fetch(NB_API+"/posts/"+encodeURIComponent(post.slug)+"?lang="+encodeURIComponent(requestedLanguage),{cache:"no-store"});
    if(!response.ok)throw new Error("Article request failed: "+response.status);
-   const data=await response.json();if(!data.post)throw new Error("Missing article");
+   const data=await response.json();if(sequence!==articleRequestSequence||requestedLanguage!==lang())return;
+   if(!data.post)throw new Error("Missing article");
    activePost=data.post;activeFollowups=data.followups||[];renderArticle();
-  }catch(error){activePost=null;title.textContent=label("Article unavailable","వార్త అందుబాటులో లేదు","समाचार उपलब्ध नहीं है");body.textContent=label("This article could not be loaded. Please try again.","ఈ వార్తను లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.","यह समाचार लोड नहीं हो सका। कृपया फिर प्रयास करें।");}
+  }catch(error){if(sequence!==articleRequestSequence)return;activePost=null;title.textContent=label("Article unavailable","వార్త అందుబాటులో లేదు","समाचार उपलब्ध नहीं है");body.textContent=label("This article could not be loaded. Please try again.","ఈ వార్తను లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.","यह समाचार लोड नहीं हो सका। कृपया फिर प्रयास करें।");}
  };
  const renderArticle=()=>{
   if(!activePost)return;const L=lang(),p=activePost;
-  title.textContent=(L==="hi"&&p.title_hi)||(L==="te"&&p.title_te)||p.title||"News update";
+  const translatedTitle=L==="hi"?p.title_hi:L==="te"?p.title_te:p.title;
+  const translatedBody=L==="hi"?p.body_hi:L==="te"?p.body_te:p.body;
+  title.textContent=translatedTitle||label("Translation is being prepared. Please try again shortly.","అనువాదం సిద్ధమవుతోంది. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.","अनुवाद तैयार किया जा रहा है। कृपया थोड़ी देर बाद फिर प्रयास करें।");
   meta.textContent=label("Published: ","ప్రచురణ: ","प्रकाशित: ")+dateText(p.created_at);
-  renderBody((L==="hi"&&p.body_hi)||(L==="te"&&p.body_te)||p.body,body);
-  activeFollowups.forEach(item=>{const h=document.createElement("h2");h.textContent=(L==="hi"&&item.title_hi)||(L==="te"&&item.title_te)||item.title||label("Follow-up update","తదుపరి అప్‌డేట్","अनुवर्ती अपडेट");h.style.cssText="margin:26px 0 12px;font-size:20px";body.append(h);const section=document.createElement("div");renderBody((L==="hi"&&item.body_hi)||(L==="te"&&item.body_te)||item.body,section);body.append(section);});
+  body.replaceChildren();
+  if(translatedBody)renderBody(translatedBody,body);
+  else{const notice=document.createElement("p");notice.textContent=label("The complete translation is not available yet. The original article has not been substituted.","పూర్తి అనువాదం ఇంకా అందుబాటులో లేదు. అసలు వార్తను బదులుగా చూపించడం లేదు.","पूरा अनुवाद अभी उपलब्ध नहीं है। मूल लेख को उसके स्थान पर नहीं दिखाया गया है।");body.append(notice);}
+  activeFollowups.forEach(item=>{const h=document.createElement("h2");const followTitle=L==="hi"?item.title_hi:L==="te"?item.title_te:item.title;h.textContent=followTitle||label("Follow-up update","తదుపరి అప్‌డేట్","अनुवर्ती अपडेट");h.style.cssText="margin:26px 0 12px;font-size:20px";body.append(h);const section=document.createElement("div");const followBody=L==="hi"?item.body_hi:L==="te"?item.body_te:item.body;if(followBody)renderBody(followBody,section);else section.textContent=label("Translation is being prepared.","అనువాదం సిద్ధమవుతోంది.","अनुवाद तैयार किया जा रहा है।");body.append(section);});
+ };
+ const reloadNewsForLanguage=async()=>{
+  const sequence=++feedRequestSequence,requestedLanguage=lang(),wantedSlug=selectedSlug;
+  try{
+   const response=await fetch(NB_API+"/posts?category=news&lang="+encodeURIComponent(requestedLanguage),{cache:"no-store"});
+   if(!response.ok)throw new Error("News list request failed");
+   const data=await response.json();if(sequence!==feedRequestSequence||requestedLanguage!==lang())return;
+   posts=sortPosts(Array.isArray(data.posts)?data.posts:[]);filteredPosts=posts.slice();renderList();renderPagination();
+   const selected=posts.find(item=>item.slug===wantedSlug)||posts[0];
+   if(selected)await showArticle(selected);else{activePost=null;body.replaceChildren();}
+  }catch(error){if(sequence===feedRequestSequence)root.textContent=label("News could not be loaded. Please try again later.","వార్తలను లోడ్ చేయలేకపోయాం. తర్వాత ప్రయత్నించండి.","समाचार लोड नहीं हो सके। कृपया बाद में प्रयास करें।");}
  };
  const sortPosts=items=>items.slice().sort((a,b)=>{const t=x=>{const raw=String(x.created_at||"");if(!raw)return 0;const v=/(Z|[+-][0-9]{2}:[0-9]{2})$/.test(raw)?raw:raw.replace(" ","T")+"Z";return Date.parse(v)||0;};return t(b)-t(a)||Number(b.id||0)-Number(a.id||0);});
  const renderPagination=()=>{
@@ -158,10 +176,10 @@
   renderPagination();
  };
  try{
-  const response=await fetch(NB_API+"/posts?category=news&lang="+encodeURIComponent(lang()));if(!response.ok)throw new Error("News list request failed");const data=await response.json();posts=sortPosts(Array.isArray(data.posts)?data.posts:[]);filteredPosts=posts.slice();renderList();renderPagination();
+  const response=await fetch(NB_API+"/posts?category=news&lang="+encodeURIComponent(lang()),{cache:"no-store"});if(!response.ok)throw new Error("News list request failed");const data=await response.json();posts=sortPosts(Array.isArray(data.posts)?data.posts:[]);filteredPosts=posts.slice();renderList();renderPagination();
   if(posts.length){const wanted=decodeURIComponent(location.hash.slice(1));const first=posts.find(p=>p.slug===wanted)||posts[0];await showArticle(first);}
   searchInput.addEventListener("input",applySearch);
-  document.addEventListener("nb:languagechange",()=>{renderList();renderPagination();if(activePost)renderArticle();});
+  document.addEventListener("nb:languagechange",()=>{reloadNewsForLanguage();});
  }catch(error){root.textContent=label("News could not be loaded. Please try again later.","వార్తలను లోడ్ చేయలేకపోయాం. తర్వాత ప్రయత్నించండి.","समाचार लोड नहीं हो सके। कृपया बाद में प्रयास करें।");}
 })();
 </script><script src="follow.js" defer></script>
