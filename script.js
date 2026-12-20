@@ -6,6 +6,7 @@
     // prevents repeat model calls for headlines already translated.
     loadHomepageNews();
     loadLiveMarketFeed();
+    loadTradePerformance();
   });
 
   // Logo click: smooth-scroll to the top instead of reloading the page.
@@ -42,21 +43,54 @@
       const response = await fetch(PERFORMANCE_API);
       if (!response.ok) throw new Error('Trading performance unavailable');
       const data = await response.json();
-      const values = {
-        performanceTotal: data.total_trades,
-        performanceRate: Number(data.target_hit_rate || 0).toFixed(1) + '%',
-        performanceTargetClosed: data.target_hit_closed,
-        performanceStop: data.stop_loss,
-        performanceEarly: data.early_exit,
-        performanceClosed: data.trade_closed,
-        performanceActive: data.active
+      const rows = document.getElementById('tradePerformanceRows');
+      const totals = data.totals || {};
+      const categories = Array.isArray(data.categories) ? data.categories : [];
+      const keys = ['total_trades','active','profit_5_10k','profit_10_15k','profit_15_20k','profit_20k_plus','stop_loss','trade_closed','early_exit'];
+      const profitTotal = ['profit_5_10k','profit_10_15k','profit_15_20k','profit_20k_plus'].reduce((sum,key)=>sum+Number(totals[key]||0),0);
+      const totalNode=document.getElementById('performanceTotal');
+      const activeNode=document.getElementById('performanceActive');
+      const profitNode=document.getElementById('performanceProfitTotal');
+      if(totalNode)totalNode.textContent=Number(totals.total_trades||0).toLocaleString();
+      if(activeNode)activeNode.textContent=Number(totals.active||0).toLocaleString();
+      if(profitNode)profitNode.textContent=profitTotal.toLocaleString();
+      const names = {
+        nifty:{en:'Nifty',te:'నిఫ్టీ',hi:'निफ्टी'},
+        'bank-nifty':{en:'Bank Nifty',te:'బ్యాంక్ నిఫ్టీ',hi:'बैंक निफ्टी'},
+        sensex:{en:'Sensex',te:'సెన్సెక్స్',hi:'सेंसेक्स'},
+        stocks:{en:'Stocks',te:'స్టాక్స్',hi:'स्टॉक्स'},
+        bitcoin:{en:'Bitcoin',te:'బిట్‌కాయిన్',hi:'बिटकॉइन'},
+        gold:{en:'Gold',te:'బంగారం',hi:'सोना'},
+        'crude-oil':{en:'Crude Oil',te:'ముడి చమురు',hi:'कच्चा तेल'}
       };
-      Object.entries(values).forEach(([id, value]) => {
-        const node = document.getElementById(id);
-        if (node) node.textContent = value ?? 0;
-      });
+      const groups = [
+        {key:'indian',label:{en:'INDIAN MARKETS',te:'భారత మార్కెట్లు',hi:'भारतीय बाज़ार'}},
+        {key:'global',label:{en:'GLOBAL MARKETS',te:'ప్రపంచ మార్కెట్లు',hi:'वैश्विक बाज़ार'}}
+      ];
+      const number=(value)=>Number(value||0).toLocaleString(currentLanguage==='te'?'te-IN':currentLanguage==='hi'?'hi-IN':'en-IN');
+      const cell=(value,kind='')=>'<td class="'+kind+'">'+number(value)+'</td>';
+      const html=groups.map(group=>{
+        const subset=categories.filter(item=>item.group===group.key);
+        if(!subset.length)return '';
+        return '<tr class="performance-group-row"><th colspan="10">'+group.label[currentLanguage]+'</th></tr>'+
+          subset.map(item=>{
+            const name=names[item.category]?.[currentLanguage]||item.name;
+            const href={'nifty':'nifty.html','bank-nifty':'bank-nifty.html','sensex':'sensex.html','stocks':'stocks.html','bitcoin':'bitcoin.html','gold':'gold.html','crude-oil':'crude-oil.html'}[item.category];
+            if(!href)return '';
+            return '<tr><th scope="row"><a class="performance-page-link" href="'+href+'">'+name+' <span aria-hidden="true">↗</span></a></th>'+
+              cell(item.total_trades)+cell(item.active,'active-value')+
+              cell(item.profit_5_10k,'profit-value')+cell(item.profit_10_15k,'profit-value')+
+              cell(item.profit_15_20k,'profit-value')+cell(item.profit_20k_plus,'profit-value')+
+              cell(item.stop_loss,'loss-value')+cell(item.trade_closed,'closed-value')+cell(item.early_exit,'early-value')+'</tr>';
+          }).join('');
+      }).join('');
+      if(rows)rows.innerHTML=html||'<tr><td colspan="10" class="performance-loading">No published trade data yet.</td></tr>';
+      const totalRow=document.getElementById('tradePerformanceTotals');
+      if(totalRow)totalRow.innerHTML='<tr><th scope="row">'+(currentLanguage==='te'?'మొత్తం':currentLanguage==='hi'?'कुल':'TOTAL')+'</th>'+keys.map((key,index)=>cell(totals[key],index===1?'active-value':index>=2&&index<=5?'profit-value':index===6?'loss-value':index===7?'closed-value':index===8?'early-value':'')).join('')+'</tr>';
       if (updated) updated.textContent = (currentLanguage === 'te' ? 'చివరి అప్‌డేట్: ' : currentLanguage === 'hi' ? 'अंतिम अपडेट: ' : 'Updated: ') + new Date().toLocaleTimeString(currentLanguage === 'te' ? 'te-IN' : currentLanguage === 'hi' ? 'hi-IN' : 'en-AE', { hour: '2-digit', minute: '2-digit' });
     } catch (error) {
+      const rows=document.getElementById('tradePerformanceRows');
+      if(rows)rows.innerHTML='<tr><td colspan="10" class="performance-loading">'+(currentLanguage==='te'?'నివేదిక తాత్కాలికంగా అందుబాటులో లేదు':currentLanguage==='hi'?'रिपोर्ट अस्थायी रूप से उपलब्ध नहीं है':'Report temporarily unavailable')+'</td></tr>';
       if (updated) updated.textContent = currentLanguage === 'te' ? 'నివేదిక అందుబాటులో లేదు' : currentLanguage === 'hi' ? 'रिपोर्ट उपलब्ध नहीं है' : 'Report temporarily unavailable';
     }
   }

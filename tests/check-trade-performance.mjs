@@ -1,0 +1,28 @@
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const worker = readFileSync(new URL("../cloudflare-worker.js", import.meta.url), "utf8");
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const script = readFileSync(new URL("../script.js", import.meta.url), "utf8");
+const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+
+for (const category of ["nifty", "bank-nifty", "sensex", "stocks", "bitcoin", "gold", "crude-oil"]) {
+  assert.ok(worker.includes(category + ":") || worker.includes("\"" + category + "\":"), "API category missing: " + category);
+}
+assert.match(worker, /category: key, \.\.\.categoryNames\[key\]/);
+for (const key of ["profit_5_10k", "profit_10_15k", "profit_15_20k", "profit_20k_plus", "stop_loss", "trade_closed", "active", "early_exit"]) {
+  assert.ok(worker.includes(key), "API must return " + key);
+}
+assert.match(worker, /pnl >= 5000 && pnl < 10000/);
+assert.match(worker, /pnl >= 10000 && pnl < 15000/);
+assert.match(worker, /pnl >= 15000 && pnl < 20000/);
+assert.match(worker, /pnl >= 20000/);
+assert.match(html, /id="tradePerformanceRows"/);
+for (const label of ["₹5K–10K", "₹10K–15K", "₹15K–20K", "₹20K+", "Stop Loss", "Trade Closed"]) {
+  assert.ok(html.includes(label), "Dashboard column missing: " + label);
+}
+assert.match(script, /performance-page-link/);
+assert.match(script, /performanceProfitTotal/);
+assert.match(script, /loadTradePerformance\(\);/);
+assert.match(css, /\.performance-table-wrap/);
+console.log("Trading performance dashboard category links, profit bands, status columns and responsive styles are present.");

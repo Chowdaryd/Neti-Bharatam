@@ -45,17 +45,35 @@
 
 <section class="home-announcement" id="homeAnnouncement" role="status" aria-live="polite" hidden><span class="home-announcement-label" data-en="ANNOUNCEMENT" data-te="ప్రకటన" data-hi="घोषणा">ANNOUNCEMENT</span><strong id="homeAnnouncementText"></strong></section><main class="home-dashboard" id="homeDashboard">
 <div class="home-dashboard-grid">
-<section class="trade-performance" aria-labelledby="tradePerformanceTitle">
-<div class="dashboard-section-heading"><div><h1 id="tradePerformanceTitle" data-en="Trading Performance" data-te="ట్రేడింగ్ పనితీరు" data-hi="ट्रेडिंग प्रदर्शन">Trading Performance</h1><p data-en="Indian &amp; Global Markets · Published trade threads" data-te="భారత &amp; ప్రపంచ మార్కెట్లు · ప్రచురించిన ట్రేడ్‌లు" data-hi="भारतीय और वैश्विक बाज़ार · प्रकाशित ट्रेड">Indian &amp; Global Markets · Published trade threads</p></div><span class="performance-updated" id="tradePerformanceUpdated">Loading report…</span></div>
-<div class="trade-performance-grid" id="tradePerformanceGrid" aria-live="polite">
-<div class="performance-metric"><small data-en="Total Trades" data-te="మొత్తం ట్రేడ్లు" data-hi="कुल ट्रेड">Total Trades</small><strong id="performanceTotal">—</strong></div>
-<div class="performance-metric performance-highlight"><small data-en="Target Hit Rate" data-te="టార్గెట్ హిట్ రేట్" data-hi="लक्ष्य प्राप्ति दर">Target Hit Rate</small><strong id="performanceRate">—</strong></div>
-<div class="performance-metric"><small data-en="Target Hit &amp; Trade Closed" data-te="టార్గెట్ హిట్ &amp; ట్రేడ్ క్లోజ్" data-hi="लक्ष्य प्राप्त और ट्रेड बंद">Target Hit &amp; Trade Closed</small><strong id="performanceTargetClosed">—</strong></div>
-<div class="performance-metric"><small data-en="Stop Loss" data-te="స్టాప్ లాస్" data-hi="स्टॉप लॉस">Stop Loss</small><strong id="performanceStop">—</strong></div>
-<div class="performance-metric"><small data-en="Exited Early" data-te="ముందుగానే ఎగ్జిట్" data-hi="समय से पहले निकास">Exited Early</small><strong id="performanceEarly">—</strong></div>
-<div class="performance-metric"><small data-en="Trade Closed" data-te="ట్రేడ్ ముగిసింది" data-hi="ट्रेड बंद">Trade Closed</small><strong id="performanceClosed">—</strong></div>
-<div class="performance-metric performance-active"><small data-en="Active / Running" data-te="యాక్టివ్ / కొనసాగుతోంది" data-hi="सक्रिय / जारी">Active / Running</small><strong id="performanceActive">—</strong></div>
-</div><p class="performance-footnote" data-en="Each trade thread is counted once. Target hit rate is calculated from completed trades; active trades are excluded." data-te="ప్రతి ట్రేడ్ థ్రెడ్‌ను ఒక్కసారి మాత్రమే లెక్కిస్తాం. పూర్తయిన ట్రేడ్ల ఆధారంగా టార్గెట్ హిట్ రేట్ లెక్కించబడుతుంది; యాక్టివ్ ట్రేడ్లు మినహాయించబడతాయి." data-hi="हर ट्रेड थ्रेड को एक बार गिना जाता है। लक्ष्य प्राप्ति दर पूर्ण ट्रेडों पर आधारित है; सक्रिय ट्रेड शामिल नहीं हैं।">Each trade thread is counted once. Target hit rate is calculated from completed trades; active trades are excluded.</p>
+<section class="trade-performance digital-performance" aria-labelledby="tradePerformanceTitle">
+  <div class="dashboard-section-heading">
+    <div><h1 id="tradePerformanceTitle" data-en="Trading Performance" data-te="ట్రేడింగ్ పనితీరు" data-hi="ट्रेडिंग प्रदर्शन">Trading Performance</h1><p data-en="Indian &amp; Global Markets · Published trade threads" data-te="భారత &amp; ప్రపంచ మార్కెట్లు · ప్రచురించిన ట్రేడ్‌లు" data-hi="भारतीय और वैश्विक बाज़ार · प्रकाशित ट्रेड">Indian &amp; Global Markets · Published trade threads</p></div>
+    <span class="performance-updated" id="tradePerformanceUpdated">Loading report…</span>
+  </div>
+  <div class="performance-summary-strip">
+    <div class="performance-total-display"><small data-en="TOTAL PUBLISHED TRADES" data-te="మొత్తం ప్రచురించిన ట్రేడ్లు" data-hi="कुल प्रकाशित ट्रेड">TOTAL PUBLISHED TRADES</small><strong id="performanceTotal">—</strong></div>
+    <div class="performance-active-display"><small data-en="ACTIVE / RUNNING" data-te="యాక్టివ్ / కొనసాగుతున్నవి" data-hi="सक्रिय / जारी">ACTIVE / RUNNING</small><strong id="performanceActive">—</strong></div>
+    <div class="performance-profit-display"><small data-en="PROFIT BOOKED ₹5K+" data-te="₹5K+ లాభం బుక్ చేసినవి" data-hi="₹5K+ लाभ बुक">PROFIT BOOKED ₹5K+</small><strong id="performanceProfitTotal">—</strong></div>
+  </div>
+  <div class="performance-table-wrap">
+    <table class="performance-table" aria-label="Trading performance by market sub-page">
+      <thead><tr>
+        <th data-en="Sub-page" data-te="సబ్-పేజీ" data-hi="सब-पेज">Sub-page</th>
+        <th data-en="Total" data-te="మొత్తం" data-hi="कुल">Total</th>
+        <th data-en="Active" data-te="యాక్టివ్" data-hi="सक्रिय">Active</th>
+        <th class="profit-col" data-en="₹5K–10K" data-te="₹5K–10K" data-hi="₹5K–10K">₹5K–10K</th>
+        <th class="profit-col" data-en="₹10K–15K" data-te="₹10K–15K" data-hi="₹10K–15K">₹10K–15K</th>
+        <th class="profit-col" data-en="₹15K–20K" data-te="₹15K–20K" data-hi="₹15K–20K">₹15K–20K</th>
+        <th class="profit-col" data-en="₹20K+" data-te="₹20K+" data-hi="₹20K+">₹20K+</th>
+        <th data-en="Stop Loss" data-te="స్టాప్ లాస్" data-hi="स्टॉप लॉस">Stop Loss</th>
+        <th data-en="Trade Closed" data-te="ట్రేడ్ క్లోజ్డ్" data-hi="ट्रेड बंद">Trade Closed</th>
+        <th data-en="Exited Early" data-te="ముందుగానే ఎగ్జిట్" data-hi="समय से पहले निकास">Exited Early</th>
+      </tr></thead>
+      <tbody id="tradePerformanceRows"><tr><td colspan="10" class="performance-loading" data-en="Loading performance…" data-te="పనితీరు వివరాలు లోడ్ అవుతున్నాయి…" data-hi="प्रदर्शन लोड हो रहा है…">Loading performance…</td></tr></tbody>
+      <tfoot id="tradePerformanceTotals"></tfoot>
+    </table>
+  </div>
+  <p class="performance-footnote" data-en="Each published trade thread is counted once. Profit bands include closed trades with recorded positive P&amp;L; active trades are excluded. Select a sub-page name to open that market page." data-te="ప్రతి ప్రచురించిన ట్రేడ్ థ్రెడ్ ఒక్కసారి మాత్రమే లెక్కించబడుతుంది. లాభ శ్రేణుల్లో నమోదైన పాజిటివ్ P&amp;Lతో ముగిసిన ట్రేడ్లు మాత్రమే ఉంటాయి; యాక్టివ్ ట్రేడ్లు మినహాయించబడతాయి. మార్కెట్ పేజీకి వెళ్లడానికి సబ్-పేజీ పేరును ఎంచుకోండి." data-hi="हर प्रकाशित ट्रेड थ्रेड को केवल एक बार गिना जाता है। लाभ श्रेणियों में दर्ज सकारात्मक P&amp;L वाले बंद ट्रेड शामिल हैं; सक्रिय ट्रेड शामिल नहीं हैं। संबंधित मार्केट पेज खोलने के लिए सब-पेज चुनें।">Each published trade thread is counted once. Profit bands include closed trades with recorded positive P&amp;L; active trades are excluded. Select a sub-page name to open that market page.</p>
 </section>
 <section class="market-dashboard" aria-labelledby="marketDashboardTitle"><div class="dashboard-section-heading"><div><h2 id="marketDashboardTitle" data-en="Gold &amp; Global Market Indicators" data-te="బంగారం &amp; ప్రపంచ మార్కెట్ సూచికలు" data-hi="सोना और वैश्विक बाज़ार संकेतक">Gold &amp; Global Market Indicators</h2><p data-en="Reference prices and market data" data-te="సూచిక ధరలు మరియు మార్కెట్ డేటా" data-hi="संदर्भ कीमतें और बाज़ार डेटा">Reference prices and market data</p></div></div>    <aside class="live-market-feed" id="liveMarketFeed" hidden aria-label="Live gold and Bitcoin market rates" aria-live="polite">
       <div class="live-market-heading">

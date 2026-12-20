@@ -676,3 +676,44 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
     font-size:clamp(21px,2.1vw,27px);
   }
 }
+
+
+/* Digital trading performance dashboard (isolated feature branch). */
+.digital-performance{overflow:hidden;border-color:#cbded4;background:linear-gradient(145deg,#fff 0%,#f6faf7 55%,#edf5f1 100%);box-shadow:0 8px 28px rgba(20,72,51,.09)}
+.performance-summary-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:17px 0 15px}
+.performance-summary-strip>div{display:flex;flex-direction:column;gap:7px;min-height:78px;justify-content:center;padding:13px 16px;border:1px solid #d6e2da;border-radius:11px;background:linear-gradient(135deg,#f8fbf9,#edf5f0)}
+.performance-summary-strip small{font-size:10px;font-weight:800;letter-spacing:.09em;color:#60766a}
+.performance-summary-strip strong{font:800 30px/1 'Courier New',monospace;font-variant-numeric:tabular-nums;color:#173e2d;text-shadow:0 1px #fff}
+.performance-active-display{background:linear-gradient(135deg,#f1f7fc,#e7f1f9)!important;border-color:#c9dceb!important}
+.performance-active-display strong{color:#17608e}
+.performance-profit-display{background:linear-gradient(135deg,#eff9f1,#e0f3e6)!important;border-color:#c3e0cc!important}
+.performance-profit-display strong{color:#147442}
+.performance-table-wrap{width:100%;overflow-x:auto;border:1px solid #dce6df;border-radius:11px;background:#fff}
+.performance-table{width:100%;min-width:920px;border-collapse:separate;border-spacing:0;font-size:12px;font-variant-numeric:tabular-nums}
+.performance-table th,.performance-table td{padding:12px 10px;border-bottom:1px solid #edf0ed;text-align:right;white-space:nowrap}
+.performance-table thead th{position:sticky;top:0;background:#173f30;color:#fff;font-size:10px;letter-spacing:.025em}
+.performance-table thead th:first-child,.performance-table tbody th,.performance-table tfoot th{text-align:left}
+.performance-table thead th:first-child{border-radius:10px 0 0 0}
+.performance-table thead th:last-child{border-radius:0 10px 0 0}
+.performance-table tbody tr:not(.performance-group-row):hover{background:#f5faf6}
+.performance-table tbody th{font-weight:700;color:#234b37}
+.performance-page-link{display:inline-flex;align-items:center;gap:7px;color:#175b3c;text-decoration:none;font-weight:800}
+.performance-page-link:hover{text-decoration:underline;color:#0b8b53}
+.performance-page-link span{font-size:11px;color:#7d9b89}
+.performance-table .active-value{color:#17618e;background:#f1f7fc;font-weight:800}
+.performance-table .profit-value{color:#137344;background:#f0f8f2;font-weight:800}
+.performance-table .loss-value{color:#bd3838;background:#fff3f2;font-weight:800}
+.performance-table .closed-value{color:#59636c;font-weight:800}
+.performance-table .early-value{color:#b36b12;background:#fff8ed;font-weight:800}
+.performance-table .performance-group-row th{padding:9px 10px;background:#edf4ef;color:#567064;text-align:left;font-size:10px;letter-spacing:.12em}
+.performance-table tfoot th,.performance-table tfoot td{background:#eaf3ed;border-bottom:0;color:#163f2e;font-weight:900}
+.performance-table tfoot th{letter-spacing:.07em}
+.performance-loading{text-align:center!important;color:#77847b!important;padding:22px!important}
+@media(max-width:760px){
+ .performance-summary-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ .performance-summary-strip>div{min-height:69px;padding:9px 8px}
+ .performance-summary-strip small{font-size:8px;line-height:1.3}
+ .performance-summary-strip strong{font-size:23px}
+ .performance-table{min-width:900px}
+ .performance-table th,.performance-table td{padding:10px 8px}
+}
