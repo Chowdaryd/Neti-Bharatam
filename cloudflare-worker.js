@@ -2718,7 +2718,7 @@ async function backfillPostTranslations(env, limit = 3) {
   let translated=0,failed=0,lastId=afterId;
   for(const post of rows.results||[]){
     lastId=Number(post.id);
-    const result=await translateAndSavePost(env,post,[requestedLanguage]);
+    const result=await translateAndSavePost(env,post);
     if(result.success)translated++;else failed++;
   }
   if(lastId>afterId)await env.DB.prepare("UPDATE translation_backfill_state SET last_post_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(lastId).run();
