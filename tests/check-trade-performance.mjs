@@ -10,19 +10,17 @@ for (const category of ["nifty", "bank-nifty", "sensex", "stocks", "bitcoin", "g
   assert.ok(worker.includes(category + ":") || worker.includes("\"" + category + "\":"), "API category missing: " + category);
 }
 assert.match(worker, /category: key, \.\.\.categoryNames\[key\]/);
-for (const key of ["profit_5_10k", "profit_10_15k", "profit_15_20k", "profit_20k_plus", "stop_loss", "trade_closed", "active", "early_exit"]) {
+for (const key of ["profit_5k_plus", "profit_5_10k", "profit_10_15k", "profit_15_20k", "target_hit_closed", "stop_loss", "trade_closed", "active", "early_exit"]) {
   assert.ok(worker.includes(key), "API must return " + key);
 }
 assert.match(worker, /pnl >= 5000 && pnl < 10000/);
 assert.match(worker, /pnl >= 10000 && pnl < 15000/);
 assert.match(worker, /pnl >= 15000 && pnl < 20000/);
-assert.match(worker, /pnl >= 20000/);
 assert.match(html, /id="tradePerformanceRows"/);
-for (const label of ["₹5K–10K", "₹10K–15K", "₹15K–20K", "₹20K+", "Stop Loss", "Trade Closed"]) {
+for (const label of ["₹5K–10K", "₹10K–15K", "₹15K–20K", "Target Hit &amp; Trade Closed", "Stop Loss", "Trade Closed"]) {
   assert.ok(html.includes(label), "Dashboard column missing: " + label);
 }
 assert.match(script, /performance-page-link/);
-assert.match(script, /performanceProfitTotal/);
 assert.match(script, /loadTradePerformance\(\);/);
 assert.match(css, /\.performance-table-wrap/);
 console.log("Trading performance dashboard category links, profit bands, status columns and responsive styles are present.");
@@ -33,3 +31,13 @@ assert.ok(css.includes("grid-template-columns: minmax(0, 2.3fr) minmax(340px, 1f
 assert.match(worker, /NOT EXISTS \(SELECT 1 FROM thread_tree excluded JOIN posts flagged/);
 assert.match(worker, /LOWER\(COALESCE\(flagged\.trade_status,''\)\) IN \('market_view','educational_chart'\)/);
 console.log("Market view and educational chart threads are excluded from trade performance totals.");
+
+assert.doesNotMatch(html, /₹20K\+/);
+assert.match(worker, /status === "target_hit_closed".*target_hit_closed/);
+assert.match(script, /cell\(item\.target_hit_closed,'closed-value'\)/);
+console.log("Target Hit & Trade Closed replaces the ₹20K+ column and counts that status independently.");
+
+assert.doesNotMatch(html, /TOTAL PUBLISHED TRADES|ACTIVE \/ RUNNING|PROFIT BOOKED ₹5K\+|performance-summary-strip|performanceTotal|performanceActive|performanceProfitTotal/);
+assert.doesNotMatch(script, /performanceTotal|performanceActive|performanceProfitTotal|profit_5k_plus/);
+assert.match(script, /'target_hit_closed'/);
+console.log("Top-level performance summary metrics are removed; table totals remain aligned with the status columns.");
