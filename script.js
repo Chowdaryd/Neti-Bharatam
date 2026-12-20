@@ -2,9 +2,9 @@
   let currentLanguage = ['en','te','hi'].includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
   document.addEventListener('nb:languagechange', (event) => {
     currentLanguage = event.detail?.language || document.documentElement.lang || 'en';
-    // Re-render from the data already loaded; no extra network request is needed.
-    if (window.__nbHomepageNewsItems) window.__nbRefreshHomepageNewsLanguage();
-    else loadHomepageNews();
+    // Fetch language-specific headline translations; the translation cache
+    // prevents repeat model calls for headlines already translated.
+    loadHomepageNews();
     loadLiveMarketFeed();
   });
 
@@ -136,7 +136,7 @@
   }
 
   function displayHeadline(item) {
-    return currentLanguage === 'hi' && item.title_hi ? item.title_hi : currentLanguage === 'te' && item.title_te ? item.title_te : item.title;
+    return currentLanguage === 'hi' ? (item.title_hi || 'अनुवाद तैयार किया जा रहा है।') : currentLanguage === 'te' ? (item.title_te || 'అనువాదం సిద్ధమవుతోంది.') : item.title;
   }
 
   // The current page lives in the URL (?page=N) so refresh and Back keep it.
@@ -241,8 +241,29 @@
       if (window.NBTickerFit) window.NBTickerFit(track);
     }
   }
+  async function translateHomepageHeadlines(items, language) {
+    if (language === 'en') return;
+    const pending = items.filter(item => item.title && !item['title_' + language]).slice(0, 30);
+    if (!pending.length) return;
+    const response = await fetch(window.NB_API + '/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ texts: pending.map(item => item.title), target_lang: language })
+    });
+    if (!response.ok) return;
+    const data = await response.json();
+    const translations = Array.isArray(data.translations) ? data.translations : [];
+    pending.forEach((item, index) => {
+      const translated = String(translations[index] || '').trim();
+      if (translated) item['title_' + language] = translated;
+    });
+  }
+
   async function loadHomepageNews(event) {
     const fresh = Boolean(event && event.type === 'click');
+    const requestedLanguage = currentLanguage;
+    const sequence = (window.__nbHomepageNewsLoadSequence || 0) + 1;
+    window.__nbHomepageNewsLoadSequence = sequence;
     if (!newsList) return;
     const refreshButton = document.getElementById('refreshNews');
     if (refreshButton) refreshButton.disabled = true;
@@ -251,11 +272,14 @@
       if (!response.ok) throw new Error('News service unavailable');
       const data = await response.json();
       if (!Array.isArray(data.posts)) throw new Error('Invalid news response');
+      await translateHomepageHeadlines(data.posts, requestedLanguage);
+      if (sequence !== window.__nbHomepageNewsLoadSequence || requestedLanguage !== currentLanguage) return;
       renderHomepageNews(data.posts);
       const newest = data.posts[0] || {};
       const stamp = newest.updated_at || newest.created_at || '';
       if (newsUpdated) { newsUpdated.dataset.timestamp = stamp; newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : currentLanguage === 'hi' ? 'अंतिम अपडेट: ' : 'Last updated: ') + formatNewsDate(stamp); }
     } catch (error) {
+      if (sequence !== window.__nbHomepageNewsLoadSequence) return;
       if (!newsList.children.length || newsList.querySelector('.news-loading')) {
         const message = document.createElement('p');
         message.className = 'news-loading';
@@ -263,7 +287,7 @@
         newsList.replaceChildren(message);
       }
     } finally {
-      if (refreshButton) refreshButton.disabled = false;
+      if (refreshButton && sequence === window.__nbHomepageNewsLoadSequence) refreshButton.disabled = false;
     }
   }
 
