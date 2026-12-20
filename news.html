@@ -167,7 +167,7 @@
   const pagePosts=filteredPosts.slice((currentPage-1)*pageSize,currentPage*pageSize);
   pagePosts.forEach(post=>{const button=document.createElement("button");button.type="button";button.className="news-archive-card";button.dataset.slug=post.slug;button.setAttribute("aria-current",String(post.slug===selectedSlug));button.style.cssText="width:100%;text-align:left;font:inherit;cursor:pointer";
    const term=String(searchInput.value||"").trim();
-   const headline=(lang()==="hi"&&post.title_hi)||(lang()==="te"&&post.title_te)||post.title||"News update";
+   const headline=lang()==="hi"?(post.title_hi||"अनुवाद तैयार किया जा रहा है।"):lang()==="te"?(post.title_te||"అనువాదం సిద్ధమవుతోంది."):(post.title||"News update");
    const strong=document.createElement("strong");appendHighlighted(strong,headline,term);
    const date=document.createElement("small");date.textContent=label("Published: ","ప్రచురణ: ","प्रकाशित: ")+dateText(post.created_at);button.append(strong,date);
    if(term){const excerpt=matchingExcerpt(post,term);if(excerpt){const preview=document.createElement("span");preview.className="news-match-excerpt";appendHighlighted(preview,excerpt,term);button.append(preview);}}
