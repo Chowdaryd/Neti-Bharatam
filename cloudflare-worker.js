@@ -3070,7 +3070,9 @@ export default {
     // PUBLIC NEWS: latest official PIB headlines. Cache the AI-translated
     // response at the edge so visitors do not trigger repeated model calls.
     if (path === "/news" && method === "GET") {
-      const newsCacheKey = new Request(SITE_ORIGIN + "/news?translation_version=" + TRANSLATION_ENGINE_VERSION, { method: "GET" });
+      const newsCacheUrl = new URL(url.toString());
+      newsCacheUrl.searchParams.set("translation_version", TRANSLATION_ENGINE_VERSION);
+      const newsCacheKey = new Request(newsCacheUrl.toString(), { method: "GET" });
       const cachedNews = await readPublicCache(newsCacheKey);
       if (cachedNews) return cachedNews;
       try {
