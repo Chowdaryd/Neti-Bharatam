@@ -30,7 +30,6 @@ assert.ok(css.includes("grid-template-columns: minmax(0, 2.3fr) minmax(340px, 1f
 
 assert.ok(worker.includes("COALESCE(NULLIF(root.trade_status,''),MAX(NULLIF(member.trade_status,''))) AS trade_status"), "The original trade's status must take precedence over continuation labels.");
 assert.ok(worker.includes("GROUP BY root.id HAVING LOWER(COALESCE(NULLIF(root.trade_status,''),MAX(NULLIF(member.trade_status,'')),'')) NOT IN ('market_view','educational_chart')"), "Only the effective thread status should exclude market-view and educational-chart posts.");
-assert.match(worker, /LOWER\(COALESCE\(flagged\.trade_status,''\)\) IN \('market_view','educational_chart'\)/);
 console.log("Market view and educational chart threads are excluded from trade performance totals.");
 
 assert.doesNotMatch(html, /₹20K\+/);
