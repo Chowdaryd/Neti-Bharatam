@@ -6,6 +6,8 @@ const worker = read("cloudflare-worker.js");
 const news = read("news.html");
 const article = read("news-article.html");
 const posts = read("posts.js");
+const quiz = read("quiz.html");
+const postBrowser = read("post-browser.js");
 
 assert.match(worker, /const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v3"/);
 assert.match(worker, /env\.AI\.run\(AI_MODEL/);
@@ -26,5 +28,10 @@ assert.match(article, /The complete translation is not available yet/);
 assert.match(posts, /&lang="\+encodeURIComponent\(document\.documentElement\.lang\|\|"en"\)/);
 assert.match(posts, /if\(lang==="hi"\)return String\(post\[field\+"_hi"\]\|\|"अनुवाद तैयार किया जा रहा है।"\)/);
 assert.match(posts, /if\(lang==="te"\)return String\(post\[field\+"_te"\]\|\|"అనువాదం సిద్ధమవుతోంది."\)/);
+assert.match(worker, /ensureQuizHindiTranslations/);
+assert.match(worker, /requestedLanguage==="hi"/);
+assert.match(quiz, /lang === "te" \? "hi" : "en"/);
+assert.match(quiz, /JSON\.stringify\(\{ name, lang \}\)/);
+assert.match(postBrowser, /पूरा अनुवाद अभी उपलब्ध नहीं है/);
 
 console.log("Contextual translation, language reload, and full-article checks passed.");
