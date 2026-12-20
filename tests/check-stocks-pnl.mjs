@@ -175,7 +175,7 @@ assert.equal((await resolveStockEntryPriceFromRoot({}, { body: "Current trading 
     entry_price: 895, current_price: 871.2, quantity: 50,
     points: -23.8, pnl_amount: -1190, change_percent: -2.66
   });
-  assert.match(sql, /^\\s*UPDATE posts SET stock_entry_price=/);
+  assert.match(sql, /^\s*UPDATE posts SET stock_entry_price=/);
   assert.doesNotMatch(sql, /RETURNING/i);
   assert.equal(values.at(-1), 1147);
 }
