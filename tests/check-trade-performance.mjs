@@ -7,7 +7,7 @@ const script = readFileSync(new URL("../script.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 
 for (const category of ["nifty", "bank-nifty", "sensex", "stocks", "bitcoin", "gold", "crude-oil"]) {
-  assert.ok(worker.includes(category + ":"), "API category missing: " + category);
+  assert.ok(worker.includes(category + ":") || worker.includes("\"" + category + "\":"), "API category missing: " + category);
 }
 assert.match(worker, /category: key, \.\.\.categoryNames\[key\]/);
 for (const key of ["profit_5_10k", "profit_10_15k", "profit_15_20k", "profit_20k_plus", "stop_loss", "trade_closed", "active", "early_exit"]) {
