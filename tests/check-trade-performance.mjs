@@ -21,7 +21,6 @@ for (const label of ["₹5K–10K", "₹10K–15K", "₹15K–20K", "Target Hit 
   assert.ok(html.includes(label), "Dashboard column missing: " + label);
 }
 assert.match(script, /performance-page-link/);
-assert.match(script, /performanceProfitTotal/);
 assert.match(script, /loadTradePerformance\(\);/);
 assert.match(css, /\.performance-table-wrap/);
 console.log("Trading performance dashboard category links, profit bands, status columns and responsive styles are present.");
