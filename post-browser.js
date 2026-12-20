@@ -201,19 +201,19 @@ if(newsRoot){
    try{
     const r=await fetch(API+"/posts/"+encodeURIComponent(newsPosts[index].slug)+"?lang="+encodeURIComponent(document.documentElement.lang||"en"));const data=await r.json();if(!r.ok||!data.post)throw new Error();
     const post=data.post,followups=data.followups||[],lang=document.documentElement.lang||"en";newsRecords.set(post.slug,post);refreshNewsLabels();
-    const h=document.createElement("h2");h.textContent=(lang==="hi"&&post.title_hi)||(lang==="te"&&post.title_te)||post.title||newsPosts[index].title;
+    const h=document.createElement("h2");h.textContent=lang==="hi"?(post.title_hi||"अनुवाद तैयार किया जा रहा है।"):lang==="te"?(post.title_te||"అనువాదం సిద్ధమవుతోంది."):(post.title||newsPosts[index].title);
     const meta=document.createElement("small");const cleanDate=String(newsPosts[index].date||"").replace(/^(?:Published|प्रकाशित|ప్రచురణ):\s*/i,"");meta.textContent=(lang==="te"?"ప్రచురణ: ":lang==="hi"?"प्रकाशित: ":"Published: ")+cleanDate;
     const body=document.createElement("div");body.className="news-reader-body";
     const addText=(source)=>String(source||"").split(/\r?\n/).filter(x=>x.trim()).forEach(line=>{const p=document.createElement("p");p.textContent=line;body.append(p);});
-    addText((lang==="hi"&&post.body_hi)||(lang==="te"&&post.body_te)||post.body);
-    followups.forEach(f=>{const fh=document.createElement("h3");fh.textContent=(lang==="hi"&&f.title_hi)||(lang==="te"&&f.title_te)||f.title||"Follow-up";body.append(fh);addText((lang==="hi"&&f.body_hi)||(lang==="te"&&f.body_te)||f.body);});
+    addText(lang==="hi"?(post.body_hi||"पूरा अनुवाद अभी उपलब्ध नहीं है।"):lang==="te"?(post.body_te||"పూర్తి అనువాదం ఇంకా అందుబాటులో లేదు."):(post.body||""));
+    followups.forEach(f=>{const fh=document.createElement("h3");fh.textContent=lang==="hi"?(f.title_hi||"अनुवाद तैयार किया जा रहा है।"):lang==="te"?(f.title_te||"అనువాదం సిద్ధమవుతోంది."):(f.title||"Follow-up");body.append(fh);addText(lang==="hi"?(f.body_hi||"अनुवाद तैयार किया जा रहा है।"):lang==="te"?(f.body_te||"అనువాదం సిద్ధమవుతోంది."):(f.body||""));});
     reader.replaceChildren(h,meta,body);
     if(push&&location.hash!=="#"+encodeURIComponent(post.slug))history.pushState(null,"",location.pathname+location.search+"#"+encodeURIComponent(post.slug));
    }catch{reader.textContent=document.documentElement.lang==="te"?"ఈ వార్తను లోడ్ చేయలేకపోయాం.":document.documentElement.lang==="hi"?"यह समाचार लेख लोड नहीं हो सका। कृपया फिर प्रयास करें।":"This article could not be loaded. Please try again.";}
   };
   newsPosts.forEach((post,index)=>{const b=document.createElement("button");b.type="button";b.className="nb-post-browser-item";b.dataset.slug=post.slug;const t=document.createElement("span");t.textContent=post.title;const d=document.createElement("small");d.textContent=post.date;b.append(t,d);b.addEventListener("click",()=>choose(index,true));itemsWrap.append(b);buttons.push(b);});
   // Archive cards already contain news titles; avoid fetching the full feed a second time.
-  function refreshNewsLabels(){const lang=document.documentElement.lang||"en";buttons.forEach(b=>{const p=newsRecords.get(b.dataset.slug),t=b.querySelector("span");if(p&&t)t.textContent=(lang==="hi"&&p.title_hi)||(lang==="te"&&p.title_te)||(p.title||t.textContent);});const h=side.querySelector("h3");if(h)h.textContent=lang==="te"?"వార్తల జాబితా":lang==="hi"?"समाचार सूची":"News list";}
+  function refreshNewsLabels(){const lang=document.documentElement.lang||"en";buttons.forEach(b=>{const p=newsRecords.get(b.dataset.slug),t=b.querySelector("span");if(p&&t)t.textContent=lang==="hi"?(p.title_hi||"अनुवाद तैयार किया जा रहा है।"):lang==="te"?(p.title_te||"అనువాదం సిద్ధమవుతోంది."):(p.title||t.textContent);});const h=side.querySelector("h3");if(h)h.textContent=lang==="te"?"వార్తల జాబితా":lang==="hi"?"समाचार सूची":"News list";}
   newsShell.append(side,reader);newsRoot.replaceChildren(newsShell);
   let initial=0;if(location.hash){const id=decodeURIComponent(location.hash.slice(1));const found=newsPosts.findIndex(p=>p.slug===id);if(found>=0)initial=found;}chooseNews=choose;choose(initial);
  };
