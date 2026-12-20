@@ -1634,7 +1634,7 @@ async function getLatestStockThreadScreenshotBody(env, rootId) {
     )
     SELECT p.body FROM posts p JOIN thread t ON p.id=t.id
     WHERE p.status='published'
-      AND p.body LIKE '%raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/%'
+      AND instr(p.body, 'raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/') > 0
     ORDER BY p.created_at DESC, p.id DESC LIMIT 1
   `).bind(Number(rootId)).first();
   return row?.body || null;
