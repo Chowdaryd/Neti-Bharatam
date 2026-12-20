@@ -98,7 +98,7 @@ assert.equal(calculateStockPerformance(897, NaN), null);
     calls++;
     assert.match(input.messages[0].content, /RIGHT EDGE/);
     assert.match(input.messages[0].content, /OHLC values/);
-    assert.match(input.messages[0].content, /green current-price marker/);
+    assert.match(input.messages[0].content, /highlighted green marker/);
     assert.match(input.messages[0].content, /candle C\/Close field/);
     return { response: JSON.stringify({
       label_text: "Current traded price",
