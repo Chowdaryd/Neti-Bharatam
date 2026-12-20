@@ -38,3 +38,8 @@ assert.match(worker, /status === "target_hit_closed".*target_hit_closed/);
 assert.match(script, /cell\(item\.target_hit_closed,'closed-value'\)/);
 assert.match(script, /totals\.profit_5k_plus/);
 console.log("Target Hit & Trade Closed replaces the ₹20K+ column and counts that status independently.");
+
+assert.doesNotMatch(html, /TOTAL PUBLISHED TRADES|ACTIVE \/ RUNNING|PROFIT BOOKED ₹5K\+|performance-summary-strip|performanceTotal|performanceActive|performanceProfitTotal/);
+assert.doesNotMatch(script, /performanceTotal|performanceActive|performanceProfitTotal|profit_5k_plus/);
+assert.match(script, /'target_hit_closed'/);
+console.log("Top-level performance summary metrics are removed; table totals remain aligned with the status columns.");
