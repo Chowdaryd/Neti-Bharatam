@@ -9,8 +9,15 @@ import {
   firstTradeScreenshotUrl,
   resolveStockEntryPriceFromRoot,
   extractStockCurrentPriceFromUrl,
-  updateStockThreadPerformance
+  updateStockThreadPerformance,
+  matchRoute
 } from "../cloudflare-worker.js";
+
+assert.deepEqual(matchRoute("POST", "/admin/posts/1147/recalculate-stock-pnl"), { ok: true },
+  "the admin recalculation endpoint must be registered in the Worker router");
+assert.deepEqual(matchRoute("GET", "/admin/posts/1147/recalculate-stock-pnl"), {
+  ok: false, pathKnown: true, allowed: ["POST"]
+}, "the recalculation endpoint must reject non-POST methods explicitly");
 
 // The first post may state the entry price using any of the accepted labels.
 assert.equal(parseExplicitStockEntryPrice("Entry price: ₹897"), 897);

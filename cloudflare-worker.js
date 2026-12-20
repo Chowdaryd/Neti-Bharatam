@@ -2942,10 +2942,11 @@ const ROUTES = [
   ["DELETE", /^\/admin\/story-queue\/\d+$/],
   ["POST", /^\/admin\/story-queue\/\d+\/publish$/],
   ["PUT", /^\/admin\/posts\/\d+$/],
+  ["POST", /^\/admin\/posts\/\d+\/recalculate-stock-pnl$/],
   ["DELETE", /^\/admin\/posts\/\d+$/],
   ["PATCH", /^\/admin\/comments\/\d+$/],
 ];
-function matchRoute(method, path) {
+export function matchRoute(method, path) {
   let pathKnown = false;
   const allowed = [];
   for (const [routeMethod, pattern] of ROUTES) {
