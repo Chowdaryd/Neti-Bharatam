@@ -1198,6 +1198,43 @@ async function ensureQuizSchema(env) {
 function validQuizQuestions(qs) {
  return Array.isArray(qs)&&qs.length===25&&qs.every(q=>q&&typeof q.en==="string"&&q.en.trim()&&typeof q.te==="string"&&q.te.trim()&&Array.isArray(q.options)&&q.options.length===4&&q.options.every(o=>o&&typeof o.en==="string"&&o.en.trim()&&typeof o.te==="string"&&o.te.trim())&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<4);
 }
+async function ensureQuizHindiTranslations(env, quizId, questions) {
+  const complete = questions.every(q => String(q.hi || "").trim() && Array.isArray(q.options) && q.options.every(option => String(option.hi || "").trim()));
+  if (complete) return questions;
+  const source = questions.map((question, index) => ({
+    index,
+    question: question.en,
+    options: question.options.map(option => option.en)
+  }));
+  const prompt = [
+    "Translate all 25 quiz questions and all 100 answer options from English into fluent, natural Hindi.",
+    "Use clear, age-appropriate Hindi that sounds natural to native Indian readers. Translate the meaning and context, not word-for-word.",
+    "Do not summarize, omit, add clues, change facts, or make an option more or less correct.",
+    "Keep the same question order and the same four-option order for every question. Do not include answers or answer indexes.",
+    'Return exactly this JSON shape: {"questions":[{"question":"Hindi question","options":["Hindi option 1","Hindi option 2","Hindi option 3","Hindi option 4"]}]}',
+    "Input data:",
+    JSON.stringify(source)
+  ].join("\n\n");
+  const generated = await runAutomationAI(env, prompt, 6000, AI_MODEL);
+  const translatedQuestions = Array.isArray(generated?.questions) ? generated.questions : [];
+  if (translatedQuestions.length !== questions.length) throw new Error("Hindi quiz translation did not return all 25 questions.");
+  const translated = questions.map((question, index) => {
+    const item = translatedQuestions[index];
+    if (!item || typeof item.question !== "string" || !item.question.trim() ||
+        !Array.isArray(item.options) || item.options.length !== 4 ||
+        item.options.some(option => typeof option !== "string" || !option.trim())) {
+      throw new Error("Hindi quiz translation is incomplete at question " + (index + 1) + ".");
+    }
+    return {
+      ...question,
+      hi: item.question.trim(),
+      options: question.options.map((option, optionIndex) => ({ ...option, hi: item.options[optionIndex].trim() }))
+    };
+  });
+  await env.DB.prepare("UPDATE weekly_quizzes SET questions_json=? WHERE id=? AND status='published'")
+    .bind(JSON.stringify(translated), Number(quizId)).run();
+  return translated;
+}
 
 // ============================================================
 // 6. AUTOMATED STORY GENERATION (ENGLISH + TELUGU)
@@ -3635,13 +3672,20 @@ export default {
         const week_start=quizWeekStart(), quiz=await env.DB.prepare("SELECT id,questions_json FROM weekly_quizzes WHERE week_start=? AND status='published'").bind(week_start).first();
         if(!quiz)return json({error:"This week's quiz is not published yet."},404,allowedOrigin);
         const data=await readJson(request), name=String(data?.name||"").trim().replace(/\s+/g," "), nameKey=name.toLocaleLowerCase("en");
+        const requestedLanguage=String(data?.lang||"en").toLowerCase();
+        if(!["en","te","hi"].includes(requestedLanguage))return json({error:"Choose English, Telugu or Hindi."},400,allowedOrigin);
         if(!name||name.length>60)return json({error:"Please enter your name (maximum 60 characters)."},400,allowedOrigin);
-        const questions=JSON.parse(quiz.questions_json); if(!validQuizQuestions(questions))return json({error:"Quiz questions are not configured correctly."},500,allowedOrigin);
+        let questions=JSON.parse(quiz.questions_json); if(!validQuizQuestions(questions))return json({error:"Quiz questions are not configured correctly."},500,allowedOrigin);
+        try { questions=await ensureQuizHindiTranslations(env,quiz.id,questions); }
+        catch(error) {
+          console.error("Weekly quiz Hindi translation failed:",String(error?.message||error));
+          if(requestedLanguage==="hi")return json({error:"Hindi quiz translation is temporarily unavailable. Please try again shortly."},503,allowedOrigin);
+        }
         const prior=await env.DB.prepare("SELECT id FROM quiz_attempts WHERE quiz_id=? AND name_key=?").bind(quiz.id,nameKey).first();
         if(prior)return json({error:"An attempt has already been registered with this name for this week's quiz."},409,allowedOrigin);
         const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);const token=hex(bytes),tokenHash=await sha256(token),now=Date.now(),expires=now+1500000;
         const result=await env.DB.prepare("INSERT INTO quiz_attempts (quiz_id,participant_name,name_key,token_hash,started_at,expires_at) VALUES (?,?,?,?,?,?)").bind(quiz.id,name,nameKey,tokenHash,now,expires).run();
-        return json({attempt_id:result.meta.last_row_id,token,expires_at:expires,questions:questions.map(({en,te,options})=>({en,te,options}))},201,allowedOrigin);
+        return json({attempt_id:result.meta.last_row_id,token,expires_at:expires,questions:questions.map(({en,te,hi,options})=>({en,te,hi,options:options.map(({en,te,hi})=>({en,te,hi}))}))},201,allowedOrigin);
       }
       if (path === "/quiz/submit" && method === "POST") {
         await ensureQuizSchema(env);
