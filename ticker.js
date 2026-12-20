@@ -50,7 +50,8 @@
       render();
     } catch (error) {
       if (sequence !== loadSequence) return;
-      if (!posts.length) host.textContent = lang() === "te" ? "తాజా వార్తలు త్వరలో అందుబాటులో ఉంటాయి" : lang() === "hi" ? "ताज़ा समाचार जल्द ही यहाँ दिखाई देंगे" : "Latest news will appear here shortly";
+      if (posts.length) render();
+      else host.textContent = lang() === "te" ? "తాజా వార్తలు త్వరలో అందుబాటులో ఉంటాయి" : lang() === "hi" ? "ताज़ा समाचार जल्द ही यहाँ दिखाई देंगे" : "Latest news will appear here shortly";
     }
   }
   load();
