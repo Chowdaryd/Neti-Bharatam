@@ -130,17 +130,24 @@ assert.deepEqual(calculateStockPerformance(895, 871.2, 100), {
 });
 assert.equal(calculateStockPerformance(895, 871.2, "bad").quantity, 50);
 
-// Entry price: first screenshot of the thread first, written price as fallback.
+// Entry price: explicit labelled price in the original post has priority.
+// Only when no accepted label exists, OCR the first screenshot of that post.
 {
-  const godrejRoot = { body: "Godrej Consumer Products Limited\nCurrent trading price : 895\nTarget : 1100/1261\n\n![image](https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/first.webp)\n\n![image](https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/second.webp)" };
+  const godrejRoot = { body: "Godrej Consumer Products Limited\\nCurrent trading price : 895\\nTarget : 1100/1261\\n\\n![image](https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/first.webp)\\n\\n![image](https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/second.webp)" };
   assert.equal(firstTradeScreenshotUrl(godrejRoot.body), "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/first.webp");
   const seen = [];
   const readOk = async (_env, url) => { seen.push(url); return 895.65; };
-  assert.deepEqual(await resolveStockEntryPriceFromRoot({}, godrejRoot, readOk), { value: 895.65, source: "screenshot" });
-  assert.deepEqual(seen, ["https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/first.webp"]);
+  assert.deepEqual(await resolveStockEntryPriceFromRoot({}, godrejRoot, readOk), { value: 895, source: "text" });
+  assert.deepEqual(seen, [], "explicit text price must take priority and skip screenshot OCR");
+
+  const screenshotOnly = { body: "Godrej Consumer Products Limited\\nTarget : 1100/1261\\n\\n![image](https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/first.webp)\\n\\n![image](https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/second.webp)" };
+  assert.deepEqual(await resolveStockEntryPriceFromRoot({}, screenshotOnly, readOk), { value: 895.65, source: "screenshot" });
+  assert.deepEqual(seen, ["https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/first.webp"],
+    "when text has no accepted price label, OCR only the first screenshot");
+
   const readFail = async () => null;
-  assert.deepEqual(await resolveStockEntryPriceFromRoot({}, godrejRoot, readFail), { value: 895, source: "text" },
-    "fall back to the written entry/current price when the screenshot cannot be read");
+  assert.equal(await resolveStockEntryPriceFromRoot({}, screenshotOnly, readFail), null,
+    "do not invent an entry price when first screenshot OCR fails");
   assert.deepEqual(await resolveStockEntryPriceFromRoot({}, { body: "Entry price: ₹897" }, readOk), { value: 897, source: "text" });
   assert.equal(await resolveStockEntryPriceFromRoot({}, { body: "Target: 920" }, readFail), null);
 }
