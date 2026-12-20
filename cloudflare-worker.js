@@ -1640,7 +1640,7 @@ async function getLatestStockThreadScreenshotBody(env, rootId) {
   return row?.body || null;
 }
 
-async function updateStockThreadPerformance(env, rootId, entryPrice, currentPrice, quantity) {
+export async function updateStockThreadPerformance(env, rootId, entryPrice, currentPrice, quantity) {
   const performance = calculateStockPerformance(entryPrice, currentPrice, quantity);
   if (!performance) return null;
   const result = await env.DB.prepare(`
@@ -1648,10 +1648,9 @@ async function updateStockThreadPerformance(env, rootId, entryPrice, currentPric
       stock_pnl_amount=?,stock_change_percent=?,trade_display_value=?,
       updated_at=CURRENT_TIMESTAMP
     WHERE id=? AND category='stocks'
-    RETURNING id
   `).bind(performance.entry_price,performance.current_price,performance.quantity,performance.points,
-    performance.pnl_amount,performance.change_percent,performance.points,Number(rootId)).first();
-  return result?.id ? performance : null;
+    performance.pnl_amount,performance.change_percent,performance.points,Number(rootId)).run();
+  return Number(result?.meta?.changes || 0) > 0 ? performance : null;
 }
 
 async function processStockTradePost(env, { postId, parentId = null, body, isFollowup = false, refreshEntry = false, quantity = null }) {
@@ -3558,7 +3557,49 @@ export default {
           const displayCategory=MARKET_TRADE_CATEGORIES.has(category);const rawDisplayValue=data?.trade_display_value;const manualDisplayValue=displayCategory&&category!=="stocks"&&rawDisplayValue!==null&&rawDisplayValue!==undefined&&rawDisplayValue!==""&&Number.isFinite(Number(rawDisplayValue))?Number(rawDisplayValue):null;const displayValue=pnlExtraction.value!==null?pnlExtraction.value:manualDisplayValue;const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,trade_status,trade_display_value,parent_post_id,created_at) VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(slug,title,body,category,status,finalTradeStatus,displayValue,parentId).run();const stockExtraction=status==="published"&&category==="stocks"?await processStockTradePost(env,{postId:result.meta.last_row_id,parentId,body,isFollowup:Boolean(parentId),refreshEntry:!parentId,quantity:data?.stock_quantity}):{status:"not_eligible",performance:null};if(status==="published"&&parentId&&displayValue!==null&&category!=="stocks")await updateThreadThumbnailPnl(env,parentId,displayValue);if(status==="published"&&finalTradeStatus)await setTradeStatusForThread(env,parentId||result.meta.last_row_id,finalTradeStatus);if(status==="published")await recordPublishedEducationPost(env,{id:result.meta.last_row_id,title,body,category,status});const translation=status==="published"?await translateAndSavePost(env,{id:result.meta.last_row_id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id:result.meta.last_row_id,slug,category,status,trade_status:finalTradeStatus,trade_display_value:stockExtraction.performance?.points??displayValue,stock_extraction:stockExtraction.status,stock_performance:stockExtraction.performance,pnl_extraction:pnlExtraction.status,translation},201,allowedOrigin);
         }
 
-        const postMatch = path.match(/^\/admin\/posts\/(\d+)$/);
+        // ADMIN STOCK P&L RECALCULATION: refresh one existing Stocks thread without
+        // replaying the normal post-edit/publish pipeline or running translations.
+        const stockRecalcMatch = path.match(/^\\/admin\\/posts\\/(\\d+)\\/recalculate-stock-pnl$/);
+        if (stockRecalcMatch && method === "POST") {
+          const id = Number(stockRecalcMatch[1]);
+          const data = await readJson(request);
+          try {
+            const result = await processStockTradePost(env, {
+              postId: id,
+              parentId: null,
+              body: "",
+              isFollowup: false,
+              refreshEntry: true,
+              quantity: data?.stock_quantity
+            });
+            if (result.status === "captured") {
+              return json({ success: true, id, stock_extraction: result.status, stock_performance: result.performance }, 200, allowedOrigin);
+            }
+            return json({
+              success: false,
+              id,
+              stock_extraction: result.status,
+              stock_error: result.error || null,
+              message: result.status === "current_price_unconfirmed"
+                ? "The latest published screenshot did not provide two matching, clear current-price readings. Saved P&L was left unchanged."
+                : result.status === "entry_price_unconfirmed"
+                  ? "The original trade entry price could not be confirmed. Saved P&L was left unchanged."
+                  : result.status === "screenshot_missing"
+                    ? "No published screenshot was found in this Stocks thread."
+                    : "Stocks P&L could not be recalculated. Saved values were left unchanged."
+            }, 200, allowedOrigin);
+          } catch (error) {
+            console.error("Admin Stocks P&L recalculation failed for thread #" + id + ":", error?.stack || error);
+            return json({
+              success: false,
+              id,
+              stock_extraction: "processing_failed",
+              stock_error: String(error?.message || error)
+            }, 500, allowedOrigin);
+          }
+        }
+
+        const postMatch = path.match(/^\\/admin\\/posts\\/(\\d+)$/);
         if (postMatch) {
           const id = Number(postMatch[1]);
           if (method === "PUT") {
