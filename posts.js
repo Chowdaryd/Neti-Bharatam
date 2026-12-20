@@ -200,8 +200,8 @@ function addCommentsSection(article,post){
 
 function localizedPostField(post,field){
  const lang=document.documentElement.lang||"en";
- if(lang==="hi"&&post[field+"_hi"])return String(post[field+"_hi"]);
- if(lang==="te"&&post[field+"_te"])return String(post[field+"_te"]);
+ if(lang==="hi")return String(post[field+"_hi"]||"अनुवाद तैयार किया जा रहा है।");
+ if(lang==="te")return String(post[field+"_te"]||"అనువాదం సిద్ధమవుతోంది.");
  return localizedStoryText(post[field]||"");
 }
 function localizedStoryText(source){
@@ -266,7 +266,7 @@ function renderBody(container,source,lightboxGroup){
 }
 async function fetchAndRenderPosts(){
  try{
-  const response=await fetch(window.NB_API+"/posts?category="+encodeURIComponent(category));
+  const response=await fetch(window.NB_API+"/posts?category="+encodeURIComponent(category)+"&lang="+encodeURIComponent(document.documentElement.lang||"en"));
   if(!response.ok)throw new Error();
   const data=await response.json(),posts=Array.isArray(data.posts)?data.posts:[];
   const signature=posts.map(x=>[x.id,x.parent_post_id||"",x.updated_at||x.created_at||"",x.title||"",x.body||"",x.title_te||"",x.body_te||"",x.title_hi||"",x.body_hi||"",x.trade_status||"",x.trade_display_value??"",x.stock_entry_price??"",x.stock_current_price??"",x.stock_points??"",x.stock_pnl_amount??"",x.stock_change_percent??""].join("~")).join("|");
@@ -371,7 +371,7 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
     root.dataset.translationRunKey=runKey;
     const pendingTranslations=posts.filter(item=>item.slug&&(!item["title_"+selectedLanguage]||!item["body_"+selectedLanguage])).slice(0,6); // Only the newest few; the server cron translates the rest.
     if(pendingTranslations.length){
-     const notice=document.createElement("p");notice.className="nb-translation-notice";notice.textContent=selectedLanguage==="hi"?"कुछ पुराने पोस्ट का अनुवाद तैयार हो रहा है; तब तक मूल अंग्रेज़ी सामग्री दिखाई दे सकती है।":"కొన్ని పాత పోస్టుల అనువాదం సిద్ధమవుతోంది; అప్పటివరకు అసలు ఆంగ్ల కంటెంట్ కనిపించవచ్చు.";notice.style.cssText="margin:8px 0;padding:9px 12px;border:1px solid #e5d8b7;border-radius:7px;background:#fffaf0;color:#70551c;font-size:.88rem";root.prepend(notice);
+     const notice=document.createElement("p");notice.className="nb-translation-notice";notice.textContent=selectedLanguage==="hi"?"कुछ पोस्ट का पूरा अनुवाद तैयार किया जा रहा है।":"కొన్ని పోస్టుల పూర్తి అనువాదం సిద్ధమవుతోంది.";notice.style.cssText="margin:8px 0;padding:9px 12px;border:1px solid #e5d8b7;border-radius:7px;background:#fffaf0;color:#70551c;font-size:.88rem";root.prepend(notice);
      (async()=>{
       let cursor=0;
       const workers=Array.from({length:Math.min(2,pendingTranslations.length)},async()=>{
