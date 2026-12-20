@@ -200,8 +200,8 @@ function addCommentsSection(article,post){
 
 function localizedPostField(post,field){
  const lang=document.documentElement.lang||"en";
- if(lang==="hi"&&post[field+"_hi"])return String(post[field+"_hi"]);
- if(lang==="te"&&post[field+"_te"])return String(post[field+"_te"]);
+ if(lang==="hi")return String(post[field+"_hi"]||"अनुवाद तैयार किया जा रहा है।");
+ if(lang==="te")return String(post[field+"_te"]||"అనువాదం సిద్ధమవుతోంది.");
  return localizedStoryText(post[field]||"");
 }
 function localizedStoryText(source){
