@@ -625,6 +625,12 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en") {
   }
   let output = translated.join("\n");
   protectedValues.forEach((token,index) => { output = output.replaceAll("NBKEEP" + index + "TOKEN", token); });
+  // Reject obvious provider fallbacks or wrong-language responses. This cannot
+  // certify meaning, but prevents English text being saved as Telugu/Hindi.
+  const letters = output.match(/[\\p{L}]/gu) || [];
+  const expected = targetLang === "hi" ? (output.match(/[\\u0900-\\u097F]/g) || []).length
+    : targetLang === "te" ? (output.match(/[\\u0C00-\\u0C7F]/g) || []).length : letters.length;
+  if (targetLang !== "en" && letters.length >= 8 && expected / letters.length < 0.35) return "";
   return output;
 }
 async function translateTextToTelugu(value) {
@@ -3732,6 +3738,20 @@ export default {
           posts = translatedPosts;
         }
         posts = await attachPostTranslations(env, posts);
+        // Translate a small number of missing records on demand; the scheduled
+        // backfill completes the rest without creating a burst of D1/provider work.
+        const requestedLanguage = String(url.searchParams.get("lang") || "").toLowerCase();
+        if (["te", "hi"].includes(requestedLanguage)) {
+          const missing = posts.filter(post => !post["title_" + requestedLanguage] || !post["body_" + requestedLanguage]).slice(0, 3);
+          let translationCursor = 0;
+          await Promise.all(Array.from({ length: Math.min(2, missing.length) }, async () => {
+            while (translationCursor < missing.length) {
+              const item = missing[translationCursor++];
+              if (!(await rateLimited(env, request, "post-translate", 20, 3600))) await translateAndSavePost(env, item);
+            }
+          }));
+          posts = await attachPostTranslations(env, posts);
+        }
         const feedCacheTtl = category === "news" ? 300 : 60;
         const fullFeed = await writePublicCache(feedCacheKey, json({ posts }, 200, allowedOrigin), feedCacheTtl);
         return wantsShape ? shapedResponse(posts, feedCacheTtl) : fullFeed;

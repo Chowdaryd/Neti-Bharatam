@@ -163,14 +163,17 @@ html.nb-news-embed .news-reader-body th,html.nb-news-embed .news-reader-body td{
    renderBody((lang==="hi"&&item.body_hi)||(lang==="te"&&item.body_te)||item.body);
   });
  }
+ let articleLoadSequence=0;
  async function load(){
+  const sequence=++articleLoadSequence;
   if(!slug){title.textContent="Article not found";body.textContent="No article was selected.";return;}
   try{
-   const response=await fetch(API+"/posts/"+encodeURIComponent(slug)+"?lang="+encodeURIComponent(document.documentElement.lang||"en"));
+   const response=await fetch(API+"/posts/"+encodeURIComponent(slug)+"?lang="+encodeURIComponent(document.documentElement.lang||"en"),{cache:"no-store"});
    if(response.status===404){const L=document.documentElement.lang;title.textContent=L==="te"?"ఈ వార్త ఇప్పుడు అందుబాటులో లేదు":L==="hi"?"यह समाचार अब उपलब्ध नहीं है":"This article is no longer available";body.replaceChildren(L==="te"?"పాత వార్తలు కొంతకాలం తర్వాత ఆర్కైవ్ నుండి తీసివేయబడతాయి. ":L==="hi"?"पुराने समाचार कुछ समय बाद संग्रह से हटा दिए जाते हैं। ":"Older news is removed from our archive after a while. ",Object.assign(document.createElement("a"),{href:"news.html",textContent:L==="te"?"తాజా వార్తలు చూడండి →":L==="hi"?"ताज़ा समाचार देखें →":"See the latest news →"}));return;}
-   const data=await response.json();if(!response.ok||!data.post)throw new Error();
+   const data=await response.json();if(sequence!==articleLoadSequence)return;if(!response.ok||!data.post)throw new Error();
    activePost=data.post;activeFollowups=data.followups||[];renderActiveArticle();
   }catch{
+   if(sequence!==articleLoadSequence)return;
    title.textContent=document.documentElement.lang==="te"?"వార్త అందుబాటులో లేదు":document.documentElement.lang==="hi"?"समाचार उपलब्ध नहीं है":"Article unavailable";
    body.textContent=document.documentElement.lang==="te"?"ఈ వార్తను ప్రస్తుతం లోడ్ చేయలేకపోయాం. దయచేసి తర్వాత మళ్లీ ప్రయత్నించండి.":document.documentElement.lang==="hi"?"यह समाचार अभी लोड नहीं हो सका। कृपया बाद में फिर प्रयास करें।":"This article could not be loaded right now. Please try again later.";
   }
