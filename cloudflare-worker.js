@@ -3559,7 +3559,7 @@ export default {
 
         // ADMIN STOCK P&L RECALCULATION: refresh one existing Stocks thread without
         // replaying the normal post-edit/publish pipeline or running translations.
-        const stockRecalcMatch = path.match(/^\\/admin\\/posts\\/(\\d+)\\/recalculate-stock-pnl$/);
+        const stockRecalcMatch = path.match(/^\/admin\/posts\/(\d+)\/recalculate-stock-pnl$/);
         if (stockRecalcMatch && method === "POST") {
           const id = Number(stockRecalcMatch[1]);
           const data = await readJson(request);
@@ -3599,7 +3599,7 @@ export default {
           }
         }
 
-        const postMatch = path.match(/^\\/admin\\/posts\\/(\\d+)$/);
+        const postMatch = path.match(/^\/admin\/posts\/(\d+)$/);
         if (postMatch) {
           const id = Number(postMatch[1]);
           if (method === "PUT") {
