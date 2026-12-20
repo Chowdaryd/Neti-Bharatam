@@ -1669,12 +1669,21 @@ async function extractStockCurrentPriceFromBody(env, body) {
 
 // Reads the current traded price from one screenshot URL. Used for the first
 // screenshot of a stock thread (entry price) and for the latest update.
+export function isWorkersAiDailyQuotaError(error) {
+  const message = String(error?.message || error || "");
+  return /(?:4006|daily free allocation|used up.*(?:neurons|allocation)|(?:neurons|allocation).*exhausted)/i.test(message);
+}
+
 export async function extractStockCurrentPriceFromUrl(env, imageUrl) {
   if (!imageUrl) return null;
   try {
     const dataUrl = await fetchTradeScreenshotDataUrl(imageUrl);
     return dataUrl ? await extractStockCurrentPriceFromImage(env, dataUrl) : null;
   } catch (error) {
+    if (isWorkersAiDailyQuotaError(error)) {
+      console.warn("Stocks current-price extraction paused: Workers AI daily free quota exhausted.");
+      throw error;
+    }
     console.warn("Stocks current-price extraction failed:", error?.message || error);
     return null;
   }
@@ -3661,6 +3670,16 @@ export default {
                     : "Stocks P&L could not be recalculated. Saved values were left unchanged."
             }, 200, allowedOrigin);
           } catch (error) {
+            if (isWorkersAiDailyQuotaError(error)) {
+              console.warn("Admin Stocks P&L recalculation paused for thread #" + id + ": Workers AI daily free quota exhausted.");
+              return json({
+                success: false,
+                id,
+                category: "stocks",
+                stock_extraction: "ai_daily_quota_exhausted",
+                stock_error: "Workers AI's daily free allocation has been used up. No P&L values were changed. Please wait until the free allocation resets, then retry."
+              }, 503, allowedOrigin);
+            }
             console.error("Admin Stocks P&L recalculation failed for thread #" + id + ":", error?.stack || error);
             return json({
               success: false,
