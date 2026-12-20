@@ -266,7 +266,7 @@ function renderBody(container,source,lightboxGroup){
 }
 async function fetchAndRenderPosts(){
  try{
-  const response=await fetch(window.NB_API+"/posts?category="+encodeURIComponent(category));
+  const response=await fetch(window.NB_API+"/posts?category="+encodeURIComponent(category)+"&lang="+encodeURIComponent(document.documentElement.lang||"en"));
   if(!response.ok)throw new Error();
   const data=await response.json(),posts=Array.isArray(data.posts)?data.posts:[];
   const signature=posts.map(x=>[x.id,x.parent_post_id||"",x.updated_at||x.created_at||"",x.title||"",x.body||"",x.title_te||"",x.body_te||"",x.title_hi||"",x.body_hi||"",x.trade_status||"",x.trade_display_value??"",x.stock_entry_price??"",x.stock_current_price??"",x.stock_points??"",x.stock_pnl_amount??"",x.stock_change_percent??"",x.stock_quantity??""].join("~")).join("|");
