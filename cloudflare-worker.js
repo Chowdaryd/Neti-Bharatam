@@ -465,16 +465,10 @@ function rssField(item, name) {
   const match = item.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">", "i"));
   return match ? decodeXml(match[1]) : "";
 }
-async function translateHeadlineToTelugu(title) {
-  try {
-    const endpoint = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=te&dt=t&q=" + encodeURIComponent(title);
-    const response = await fetch(endpoint, { cf: { cacheTtl: 86400, cacheEverything: true } });
-    if (!response.ok) return "";
-    const data = await response.json();
-    return Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("").trim() : "";
-  } catch { return ""; }
+async function translateHeadlineToTelugu(title, env) {
+  return translateTextToLanguage(title, "te", "en", env);
 }
-async function getPibNews(origin) {
+async function getPibNews(origin, env) {
   const feedUrl = "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3&reg=3";
   const response = await fetch(feedUrl, {
     headers: { "Accept": "application/rss+xml, application/xml, text/xml" },
@@ -505,7 +499,7 @@ async function getPibNews(origin) {
     if (items.length >= 12) break;
   }
   if (!items.length) throw new Error("No valid PIB news items found");
-  await Promise.all(items.map(async item => { item.title_te = await translateHeadlineToTelugu(item.title); }));
+  await Promise.all(items.map(async item => { item.title_te = await translateHeadlineToTelugu(item.title, env); }));
   return new Response(JSON.stringify({
     source: "Press Information Bureau, Government of India",
     updated_at: new Date().toISOString(),
@@ -3075,7 +3069,7 @@ export default {
     }
     // PUBLIC NEWS: latest official PIB headlines.
     if (path === "/news" && method === "GET") {
-      try { return await getPibNews(allowedOrigin); }
+      try { return await getPibNews(allowedOrigin, env); }
       catch (error) { console.error("News feed error:", error); return json({ error: "Latest official news is temporarily unavailable" }, 502, allowedOrigin); }
     }
     if (path === "/news/sync" && method === "POST") {
