@@ -3660,6 +3660,7 @@ export default {
         const feedUrl = new URL(url.toString());
         feedUrl.searchParams.delete("view");
         feedUrl.searchParams.delete("limit");
+        feedUrl.searchParams.set("translation_version", TRANSLATION_ENGINE_VERSION);
         const feedCacheKey = new Request(feedUrl.toString(), { method: "GET" });
         const wantsShape = url.searchParams.has("view") || url.searchParams.has("limit");
         const shapeFeed = (list) => {
@@ -3736,7 +3737,10 @@ export default {
       }
       // PUBLIC ARTICLE: one post plus its published continuation posts.
       if (path.startsWith("/posts/") && method === "GET") {
-        const cached = await readPublicCache(request);
+        const articleCacheUrl = new URL(url.toString());
+        articleCacheUrl.searchParams.set("translation_version", TRANSLATION_ENGINE_VERSION);
+        const articleCacheKey = new Request(articleCacheUrl.toString(), { method: "GET" });
+        const cached = await readPublicCache(articleCacheKey);
         if (cached) return cached;
         await ensureTradeStatusSchema(env);
         const slug = decodeURIComponent(path.slice(7));
@@ -3765,7 +3769,7 @@ export default {
         }
         post = await attachPostTranslations(env, post);
         const translatedFollowups = await attachPostTranslations(env, followups.results || []);
-        return await writePublicCache(request, json({ post, followups: translatedFollowups }, 200, allowedOrigin), 60);
+        return await writePublicCache(articleCacheKey, json({ post, followups: translatedFollowups }, 200, allowedOrigin), 60);
       }
       // ============================================================
       // PUBLIC FOLLOWERS AND NOTIFICATIONS
