@@ -38,8 +38,14 @@ const screenshot = "![trade](https://raw.githubusercontent.com/mad7289/Neti-Bhar
 for (const category of ["nifty", "sensex", "bank-nifty", "bitcoin", "gold", "crude-oil"]) {
   assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category, tradeStatus:"active", body:screenshot}), true, category);
 }
-for (const tradeStatus of ["", "stop_loss", "trade_closed", "target_hit_closed", "completed"]) {
+for (const tradeStatus of ["", "stop_loss", "target_hit_closed", "completed"]) {
   assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category:"nifty", tradeStatus, body:screenshot}), false, tradeStatus);
+}
+for (const category of ["nifty", "sensex", "bank-nifty"]) {
+  assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category, tradeStatus:"trade_closed", body:screenshot}), true, category + " Trade closed");
+}
+for (const category of ["bitcoin", "gold", "crude-oil"]) {
+  assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category, tradeStatus:"trade_closed", body:screenshot}), false, category + " must not gain closed-status scans");
 }
 assert.equal(shouldExtractTotalPnlOnPublish({status:"draft", category:"nifty", tradeStatus:"active", body:screenshot}), false);
 assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category:"stocks", tradeStatus:"active", body:screenshot}), false, "Stocks retains its existing points-from-entry display");
