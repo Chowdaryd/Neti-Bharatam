@@ -35,7 +35,7 @@ const css=`
 .nb-post-browser-performance-label{font-size:.66rem;font-weight:700;letter-spacing:.02em;color:#53665b}
 .nb-post-browser-performance-value{font-size:.92rem;font-weight:900;color:#168044;font-variant-numeric:tabular-nums}
 .nb-post-browser-performance-value.is-negative{color:#c0393b}.nb-post-browser-performance-secondary{font-size:.74rem;font-weight:800;color:#33483a;font-variant-numeric:tabular-nums}.nb-post-browser-performance-detail{font-size:.66rem;color:#66766c;font-weight:600;white-space:normal}
-@media(max-width:700px){.nb-post-browser-performance{min-width:76px;padding-left:4px}.nb-post-browser-performance-value{font-size:.84rem}.nb-post-browser-performance-label{font-size:.6rem}}
+@media(max-width:1000px){.nb-post-browser-item-stocks{grid-template-columns:minmax(0,1fr) auto;column-gap:8px}.nb-post-browser-item-stocks>.nb-post-browser-thumb{display:none}.nb-post-browser-item-stocks>.nb-post-browser-item-copy{grid-column:1;grid-row:1}.nb-post-browser-item-stocks>.nb-post-browser-performance{grid-column:2;grid-row:1;min-width:0;padding-left:4px;align-items:flex-end;text-align:right}}@media(max-width:700px){.nb-post-browser-performance{min-width:76px;padding-left:4px}.nb-post-browser-performance-value{font-size:.84rem}.nb-post-browser-performance-label{font-size:.6rem}}
 .nb-post-browser-reader{min-width:0}
 .nb-post-browser-reader>.nifty-post,.nb-post-browser-reader>.nb-post-thread{margin:0}
 .nb-post-browser-empty{padding:18px;border:1px solid #dce7e0;border-radius:10px;background:#fff;color:#68776f}
