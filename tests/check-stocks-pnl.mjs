@@ -196,24 +196,42 @@ assert.equal((await resolveStockEntryPriceFromRoot({}, { body: "Current trading 
     "report failure when the targeted root row was not updated");
 }
 
-// Godrej update: the black crosshair label (1,036.9) was read instead of the
-// green last-price marker (871.20). The SELL quote cross-check must catch that.
+// Godrej regression: never substitute the SELL quote or candle close
+// when the highlighted live marker is missing or disagrees with the quote.
 assert.equal(parseStockQuoteEvidence({ sell_price: "871.20", quote_confidence: 0.95 }), 871.2);
-assert.equal(parseStockQuoteEvidence({ sell_price: null, close_price: 871.2, quote_confidence: 0.95 }), 871.2);
+assert.equal(parseStockQuoteEvidence({ sell_price: null, close_price: 871.2, quote_confidence: 0.99 }), null,
+  "candle close must never be used as the live-price cross-check");
 assert.equal(parseStockQuoteEvidence({ sell_price: 871.2, quote_confidence: 0.5 }), null);
-assert.equal(chooseStockCurrentPrice({ value: 1036.9 }, 871.2), 871.2, "a right-edge label far from the SELL quote is not the current price");
-assert.equal(chooseStockCurrentPrice({ value: 895.65 }, 895.5), 895.65, "the real marker sits next to the SELL quote and is kept");
-assert.equal(chooseStockCurrentPrice(null, 871.2), 871.2);
-assert.equal(chooseStockCurrentPrice({ value: 871.2 }, null), 871.2);
+assert.equal(chooseStockCurrentPrice({ value: 871.2 }, 871.2), 871.2);
+assert.equal(chooseStockCurrentPrice({ value: 895.65 }, 895.5), 895.65);
+assert.equal(chooseStockCurrentPrice({ value: 1036.9 }, 871.2), null,
+  "a crosshair/marker reading that materially disagrees with SELL quote must be rejected");
+assert.equal(chooseStockCurrentPrice(null, 871.2), null,
+  "SELL quote alone must not be substituted for an unreadable live marker");
+assert.equal(chooseStockCurrentPrice({ value: 871.2 }, null), 871.2,
+  "a clear, high-confidence live marker can stand alone when SELL quote is unreadable");
 assert.equal(chooseStockCurrentPrice(null, null), null);
+{
+  let calls = 0;
+  const env = { AI: { async run() {
+    calls++;
+    return { response: JSON.stringify({
+      label_text: "Current traded price", evidence_text: "Current traded price: 1,036.9", confidence: 0.95,
+      sell_price: 871.2, quote_confidence: 0.97, rejected: false
+    }) };
+  } } };
+  assert.equal(await extractStockCurrentPriceFromImage(env, "data:image/png;base64,AA=="), null,
+    "do not save the SELL quote when OCR reads a conflicting crosshair value");
+  assert.equal(calls, 2, "both marker readings must be checked");
+}
 {
   const env = { AI: { async run() {
     return { response: JSON.stringify({
-      label_text: "Current traded price", evidence_text: "Current traded price: 1,036.9", confidence: 0.95,
-      sell_price: 871.2, close_price: 871.2, quote_confidence: 0.97, rejected: false
+      label_text: "Current traded price", evidence_text: "Current traded price: 871.20", confidence: 0.97,
+      sell_price: 871.2, quote_confidence: 0.97, rejected: false
     }) };
   } } };
-  assert.equal(await extractStockCurrentPriceFromImage(env, "data:image/png;base64,AA=="), 871.2);
+  assert.equal(await extractStockCurrentPriceFromImage(env, "data:image/png;base64,AA=="), 871.2,
+    "matching highlighted marker and SELL quote should confirm the live price");
 }
-
 console.log("Stocks-only price, quantity and P&L tests passed.");
