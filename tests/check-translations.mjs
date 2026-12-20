@@ -13,8 +13,8 @@ assert.match(worker, /Translate meaning and context, not individual words/);
 assert.match(worker, /Never summarize, shorten, omit, reorder/);
 assert.doesNotMatch(worker, /translate\.googleapis\.com/);
 assert.match(worker, /row\.source_hash !== expectedHashes\.get/);
-assert.match(worker, /translateAndSavePost\(env, post, \[requestedLanguage\]\)/);
-assert.match(worker, /translateAndSavePost\(env, item, \[requestedLanguage\]\)/);
+assert.match(worker, /translateAndSavePost\(env,\s*post,\s*\[requestedLanguage\]\)/);
+assert.match(worker, /translateAndSavePost\(env,\s*item,\s*\[requestedLanguage\]\)/);
 assert.match(worker, /return text\.slice\(0, 50000\)/);
 
 assert.match(news, /reloadNewsForLanguage/);
