@@ -80,7 +80,13 @@ function formatPerformance(meta){
  if(meta.performanceValue===null||meta.performanceValue===undefined||!Number.isFinite(Number(meta.performanceValue)))return null;
  const value=Number(meta.performanceValue),negative=value<0,sign=value>0?"+":value<0?"−":"";
  const formatted=Math.abs(value).toLocaleString("en-IN",{maximumFractionDigits:2});
- const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";const label=meta.performanceKind==="points"?(te?"ఎంట్రీ నుండి పాయింట్లు":hi?"एंट्री से अंक":"POINTS FROM ENTRY"):(te?"మొత్తం P&L":hi?"कुल P&L":"TOTAL P&L");const result={label,value:meta.performanceKind==="points"?sign+formatted+" Points":sign+"₹"+formatted,negative};if(meta.performanceKind==="points"&&Number.isFinite(meta.stockPnlAmount)){const pnl=Number(meta.stockPnlAmount),pnlSign=pnl>0?"+":pnl<0?"−":"";result.secondary="P&L ("+Number(meta.stockQuantity||50).toLocaleString("en-IN")+" shares) "+pnlSign+"₹"+Math.abs(pnl).toLocaleString("en-IN",{minimumFractionDigits:Number.isInteger(pnl)?0:2,maximumFractionDigits:2});result.percent=(meta.stockChangePercent>0?"+":meta.stockChangePercent<0?"−":"")+Math.abs(meta.stockChangePercent).toFixed(2)+"%";if(Number.isFinite(meta.stockEntryPrice)&&Number.isFinite(meta.stockCurrentPrice))result.detail="Entry ₹"+meta.stockEntryPrice.toLocaleString("en-IN",{maximumFractionDigits:2})+" • Current ₹"+meta.stockCurrentPrice.toLocaleString("en-IN",{maximumFractionDigits:2});}return result;
+ const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";
+ if(meta.performanceKind==="points"){
+  const pnl=Number(meta.stockPnlAmount),pnlSign=pnl>0?"+":pnl<0?"−":"";
+  const percent=(meta.stockChangePercent>0?"+":meta.stockChangePercent<0?"−":"")+Math.abs(meta.stockChangePercent).toFixed(2)+"%";
+  return {label:te?"P&L":hi?"P&L":"P&L",value:pnlSign+"₹"+Math.abs(pnl).toLocaleString("en-IN",{minimumFractionDigits:Number.isInteger(pnl)?0:2,maximumFractionDigits:2})+" · "+percent,negative:pnl<0};
+ }
+ const label=te?"మొత్తం P&L":hi?"कुल P&L":"TOTAL P&L";return {label,value:sign+"₹"+formatted,negative};
 }
 function fillPerformanceMetric(metric,performance){metric.replaceChildren();const label=document.createElement("small");label.className="nb-post-browser-performance-label";label.textContent=performance.label;const value=document.createElement("strong");value.className="nb-post-browser-performance-value"+(performance.negative?" is-negative":"");value.textContent=performance.value;metric.append(label,value);if(performance.secondary){const secondary=document.createElement("span");secondary.className="nb-post-browser-performance-secondary";secondary.textContent=performance.secondary+"  •  "+performance.percent;metric.append(secondary);}if(performance.detail){const detail=document.createElement("span");detail.className="nb-post-browser-performance-detail";detail.textContent=performance.detail;metric.append(detail);}}
 function enhance(root){

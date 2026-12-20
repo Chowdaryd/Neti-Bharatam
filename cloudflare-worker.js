@@ -1530,17 +1530,17 @@ export function firstTradeScreenshotUrl(body) {
   return match ? match[1] : null;
 }
 
-// Entry price: read the current traded price from the first screenshot of the
-// thread. If that cannot be confirmed, fall back to the price written in the
-// first post ("entry price", "current trading/traded price", "current price").
+// Explicitly labelled price in the original post always wins. Only when
+// none of the accepted labels is present do we OCR its first screenshot.
 export async function resolveStockEntryPriceFromRoot(env, root, readImagePrice) {
-  const imageUrl = firstTradeScreenshotUrl(root?.body);
-  if (imageUrl) {
-    const fromImage = await readImagePrice(env, imageUrl);
-    if (Number.isFinite(fromImage) && fromImage > 0) return { value: fromImage, source: "screenshot" };
-  }
   const explicit = parseExplicitStockEntryPrice(root?.body);
-  return explicit !== null ? { value: explicit, source: "text" } : null;
+  if (explicit !== null) return { value: explicit, source: "text" };
+  const imageUrl = firstTradeScreenshotUrl(root?.body);
+  if (!imageUrl) return null;
+  const fromImage = await readImagePrice(env, imageUrl);
+  return Number.isFinite(fromImage) && fromImage > 0
+    ? { value: fromImage, source: "screenshot" }
+    : null;
 }
 
 export function parseStockCurrentPriceEvidence(parsed) {
@@ -1623,20 +1623,21 @@ async function getStockThreadRoot(env, postId) {
   `).bind(Number(postId)).first();
 }
 
-// Latest published follow-up in a thread that carries a screenshot. Only used
-// when the first post is saved and no current price has been stored yet.
-async function getLatestStockFollowupBody(env, rootId) {
-  const rows = await env.DB.prepare(`
-    WITH RECURSIVE descendants(id) AS (
-      SELECT id FROM posts WHERE parent_post_id=?
+// Read the newest published screenshot-bearing post in the complete thread,
+// including the root post when no newer follow-up screenshot exists.
+async function getLatestStockThreadScreenshotBody(env, rootId) {
+  const row = await env.DB.prepare(`
+    WITH RECURSIVE thread(id) AS (
+      SELECT id FROM posts WHERE id=?
       UNION
-      SELECT p.id FROM posts p JOIN descendants d ON p.parent_post_id=d.id
+      SELECT p.id FROM posts p JOIN thread t ON p.parent_post_id=t.id
     )
-    SELECT p.body FROM posts p JOIN descendants d ON p.id=d.id
-    WHERE p.status='published' AND p.body LIKE '%raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/%'
+    SELECT p.body FROM posts p JOIN thread t ON p.id=t.id
+    WHERE p.status='published'
+      AND p.body LIKE '%raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/%'
     ORDER BY p.created_at DESC, p.id DESC LIMIT 1
   `).bind(Number(rootId)).first();
-  return rows?.body || null;
+  return row?.body || null;
 }
 
 async function updateStockThreadPerformance(env, rootId, entryPrice, currentPrice, quantity) {
@@ -1659,25 +1660,24 @@ async function processStockTradePost(env, { postId, parentId = null, body, isFol
   const rootId = Number(root?.id || postId || 0);
   if (!rootId || root?.category !== "stocks") return { status: "not_eligible", performance: null };
   const shares = normalizeStockQuantity(quantity) ?? normalizeStockQuantity(root.stock_quantity) ?? STOCK_TRADE_QUANTITY;
-  // Entry price comes from the first screenshot of the thread, with the
-  // first post's written price as fallback. It is re-read when the first post
-  // is published or its content changes; follow-ups reuse the saved value.
+  // Preserve the original entry price on follow-ups. When the root post is
+  // republished, re-evaluate its explicit labelled price first, then its first
+  // screenshot as the fallback.
   const savedEntryPrice = Number(root.stock_entry_price);
   let entryPrice = Number.isFinite(savedEntryPrice) && savedEntryPrice > 0 && !(refreshEntry && !isFollowup) ? savedEntryPrice : null;
   if (entryPrice === null) entryPrice = (await resolveStockEntryPriceFromRoot(env, root, extractStockCurrentPriceFromUrl))?.value ?? null;
   if (!Number.isFinite(entryPrice) || entryPrice <= 0) return { status: "entry_price_unconfirmed", performance: null };
-  const savedCurrentPrice = Number(root.stock_current_price);
-  const hasSavedCurrent = Number.isFinite(savedCurrentPrice) && savedCurrentPrice > 0;
-  let currentPrice = null;
-  if (isFollowup && latestTradeScreenshotUrl(body)) currentPrice = await extractStockCurrentPriceFromBody(env, body);
-  else if (hasSavedCurrent) currentPrice = savedCurrentPrice;
-  else {
-    const latestFollowupBody = await getLatestStockFollowupBody(env, rootId);
-    currentPrice = latestFollowupBody ? await extractStockCurrentPriceFromBody(env, latestFollowupBody) : entryPrice;
-  }
-  if ((!Number.isFinite(currentPrice) || currentPrice <= 0) && isFollowup && hasSavedCurrent && normalizeStockQuantity(quantity) !== null) currentPrice = savedCurrentPrice;
+
+  // Always OCR the newest published screenshot in the complete thread. Never
+  // reuse a stale stored current price when a newer screenshot exists.
+  const latestScreenshotBody = await getLatestStockThreadScreenshotBody(env, rootId);
+  const currentPrice = latestScreenshotBody
+    ? await extractStockCurrentPriceFromBody(env, latestScreenshotBody)
+    : entryPrice;
   if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
-    if (normalizeStockQuantity(quantity) !== null) await env.DB.prepare("UPDATE posts SET stock_quantity=? WHERE id=? AND category='stocks'").bind(shares, rootId).run();
+    if (normalizeStockQuantity(quantity) !== null) {
+      await env.DB.prepare("UPDATE posts SET stock_quantity=? WHERE id=? AND category='stocks'").bind(shares, rootId).run();
+    }
     return { status: "current_price_unconfirmed", performance: null };
   }
   const performance = await updateStockThreadPerformance(env, rootId, entryPrice, currentPrice, shares);
