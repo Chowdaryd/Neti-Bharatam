@@ -8,7 +8,8 @@ import {
   normalizeStockQuantity,
   firstTradeScreenshotUrl,
   resolveStockEntryPriceFromRoot,
-  extractStockCurrentPriceFromUrl
+  extractStockCurrentPriceFromUrl,
+  updateStockThreadPerformance
 } from "../cloudflare-worker.js";
 
 // The first post may state the entry price using any of the accepted labels.
@@ -160,5 +161,30 @@ assert.equal(typeof extractStockCurrentPriceFromUrl, "function");
 assert.equal(await extractStockCurrentPriceFromUrl({}, null), null);
 assert.equal(await extractStockCurrentPriceFromUrl({}, "https://example.com/not-allowed.png"), null);
 assert.equal((await resolveStockEntryPriceFromRoot({}, { body: "Current trading price : 895" }, extractStockCurrentPriceFromUrl))?.value, 895);
+
+
+{
+  let sql = "";
+  let values = [];
+  const env = { DB: { prepare(statement) {
+    sql = statement;
+    return { bind(...args) { values = args; return { async run() { return { success: true, meta: { changes: 1 } }; } }; } };
+  } } };
+  const result = await updateStockThreadPerformance(env, 1147, 895, 871.2, 50);
+  assert.deepEqual(result, {
+    entry_price: 895, current_price: 871.2, quantity: 50,
+    points: -23.8, pnl_amount: -1190, change_percent: -2.66
+  });
+  assert.match(sql, /^\s*UPDATE posts SET stock_entry_price=/);
+  assert.doesNotMatch(sql, /RETURNING/i);
+  assert.equal(values.at(-1), 1147);
+}
+{
+  const env = { DB: { prepare() {
+    return { bind() { return { async run() { return { success: true, meta: { changes: 0 } }; } }; } };
+  } } };
+  assert.equal(await updateStockThreadPerformance(env, 1147, 895, 871.2, 50), null,
+    "report failure when the targeted root row was not updated");
+}
 
 console.log("Stocks-only price, quantity and P&L tests passed.");
