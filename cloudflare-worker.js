@@ -989,8 +989,7 @@ async function syncGlobalNews(env) {
     // Keep publisher/source metadata only in the private registry for verification and deduplication.
     // Public news posts contain only the cleaned editorial summary and story body.
     const fullBody=cleanNewsText([summary,body].filter(Boolean).join("\n\n"));
-    const titleTe=await translateTextToTelugu(headline, env);
-    const bodyTe=await translateTextToTelugu(fullBody, env);
+    const titleTe="", bodyTe=""; // Translations are generated once through the versioned post translation pipeline.
     const storyKey=await sha256(normalizeNewsTitle(headline));
     const slug="world-"+storyKey.slice(0,20);
     const insert=await env.DB.prepare("INSERT OR IGNORE INTO posts (slug,title,body,category,status,parent_post_id) VALUES (?,?,?,'news','published',NULL)").bind(slug,headline,fullBody).run();
@@ -1124,8 +1123,7 @@ async function syncUSJobsData(env) {
     await env.DB.prepare("UPDATE us_jobs_sync_state SET last_attempt_at=?,last_success_at=?,last_error=NULL WHERE id=1").bind(checkedAt,checkedAt).run();
     return {status:"ok",published:0,updated:0,report_month:monthKey,reason:"BLS figures unchanged"};
   }
-  const titleTe = await translateTextToTelugu(title, env), bodyTe = await translateTextToTelugu(body, env);
-  if (!titleTe || !bodyTe) throw new Error("Telugu translation unavailable; US Jobs publication skipped");
+  const titleTe = "", bodyTe = ""; // The versioned post translation pipeline handles Telugu and Hindi on demand.
   let postId;
   if (existing) {
     postId = Number(existing.post_id);
