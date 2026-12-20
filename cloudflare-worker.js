@@ -567,7 +567,8 @@ function htmlToPibText(html) {
 const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v3";
 async function translateTextToLanguage(value, targetLang, sourceLang = "en", env = null) {
   const input = String(value || "");
-  if (!input.trim() || !["te", "hi"].includes(targetLang)) return targetLang === "en" ? input : "";
+  if (!input.trim() || !["en", "te", "hi"].includes(targetLang)) return "";
+  if (targetLang === "en" && sourceLang === "en") return input;
   if (!env?.AI || typeof env.AI.run !== "function") {
     console.error("Contextual translation unavailable: Workers AI binding AI is missing.");
     return "";
@@ -589,7 +590,7 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en", env
     chunks.push(remaining.slice(0, cut));
     remaining = remaining.slice(cut);
   }
-  const languageName = targetLang === "te" ? "Telugu" : "Hindi";
+  const languageName = targetLang === "te" ? "Telugu" : targetLang === "hi" ? "Hindi" : "English";
   const sourceName = sourceLang === "auto" ? "the detected source language" : sourceLang === "en" ? "English" : sourceLang;
   const translated = [];
   for (const chunk of chunks) {
@@ -631,7 +632,7 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en", env
     const code = character.codePointAt(0);
     return targetLang === "hi" ? code >= 0x0900 && code <= 0x097F : code >= 0x0C00 && code <= 0x0C7F;
   }).length;
-  if (letters >= 8 && expected / letters < 0.25) return "";
+  if (targetLang !== "en" && letters >= 8 && expected / letters < 0.25) return "";
   return output.trim();
 }
 async function translateTextToTelugu(value, env = null) {
