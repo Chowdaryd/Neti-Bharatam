@@ -24,6 +24,8 @@ assert.doesNotMatch(worker, /Do not translate or modify NBKEEP####TOKEN/);
 assert.match(worker, /polished, idiomatic newspaper Telugu/);
 assert.doesNotMatch(worker, /translate\.googleapis\.com/);
 assert.match(worker, /row.source_hash!==expectedHashes.get/);
+assert.match(worker, /Do not rewrite the canonical source during a public read/);
+assert.match(worker, /return post;\s*}\s*function indiaClockParts/);
 assert.match(worker, /post_translations_v2/);
 assert.match(worker, /function splitPostTranslationSource/);
 assert.match(worker, /function isMarketTranslationPost/);

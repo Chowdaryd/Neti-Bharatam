@@ -1175,18 +1175,11 @@ function cleanNewsTitle(value) {
 // Fill missing Telugu translations for older news records when they are requested.
 // Successful translations are saved so later page views do not repeat the work.
 async function ensureNewsTranslation(env, post, includeBody = false) {
-  if (!post || !/^pib-|^world-|^us-jobs-/.test(String(post.slug || ""))) return post;
-  const cleanTitle = cleanNewsTitle(post.title);
-  const cleanBody = cleanNewsText(post.body);
-  if (cleanTitle !== String(post.title || "")) {
-    await env.DB.prepare("UPDATE posts SET title = ? WHERE id = ?").bind(cleanTitle, post.id).run();
-  }
-  if (cleanBody !== String(post.body || "")) {
-    await env.DB.prepare("UPDATE posts SET body = ? WHERE id = ?").bind(cleanBody, post.id).run();
-  }
-  // Ignore legacy word-for-word registry translations. The versioned
-  // post_translations table is the only source of current translated content.
-  return { ...post, title: cleanTitle, body: cleanBody, title_te: "", body_te: "", title_hi: "", body_hi: "" };
+  // Do not rewrite the canonical source during a public read. Translation rows
+  // are keyed by a hash of the exact source title/body; cleaning here changes
+  // that hash and makes valid saved Telugu/Hindi translations disappear.
+  // Sanitize source content in the ingestion/publishing pipeline instead.
+  return post;
 }
 function indiaClockParts(date = new Date()) {
  const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
