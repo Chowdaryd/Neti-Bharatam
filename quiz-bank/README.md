@@ -39,3 +39,13 @@ The `questions` array must contain exactly 25 questions. `source_stories` should
 5. Review the 25 questions in Admin and use **Publish Prepared Quiz** manually. Loading a bank never publishes the quiz.
 
 The quiz preparation path does not call Workers AI and does not consume Workers AI neurons. If a dated file is missing or invalid, Admin reports the reason and publishing remains manual.
+
+## Keeping answers private
+
+This repository is public, so a file in this folder can be read on GitHub before Sunday's quiz. To keep answers private:
+
+1. Create a private repository (for example `mad7289/Neti-Bharatam-quiz`) with the same `quiz-bank/YYYY-MM-DD.json` layout.
+2. Make sure the Worker's `GITHUB_TOKEN` secret can read that repository (fine-grained token, Contents: read).
+3. Add a Worker variable `QUIZ_BANK_REPO` with the value `mad7289/Neti-Bharatam-quiz`.
+
+The Sunday 4 PM IST draft load and the Admin "Generate / Retry Draft" button then read from the private repository. Nothing else changes. The website itself never serves this folder.

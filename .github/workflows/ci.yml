@@ -25,6 +25,8 @@ jobs:
         run: npm run test:thread-pnl
       - name: Verify D1 read throttling guards
         run: npm run test:d1-reads
+      - name: Verify repository-only files are not served by the website
+        run: npm run test:private-files
       - name: Verify contextual Hindi and Telugu translations
         run: npm run test:translations
       - name: Verify Education curriculum and automatic queue replenishment

@@ -2423,17 +2423,33 @@ function extractBilingual(value) {
   return m?{en:m[1].trim(),te:m[2].trim()}:{en:s,te:""};
 }
 // Builds the 25-question bilingual quiz from the six published stories of the week.
+export async function fetchQuizBank(env,weekStart) {
+  const privateRepo=String(env.QUIZ_BANK_REPO||"").trim();
+  if(privateRepo) {
+    if(!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(privateRepo)) throw new Error("QUIZ_BANK_REPO must look like owner/repository.");
+    if(!env.GITHUB_TOKEN) throw new Error("QUIZ_BANK_REPO is set but the GITHUB_TOKEN secret is missing.");
+    return fetch("https://api.github.com/repos/"+privateRepo+"/contents/quiz-bank/"+weekStart+".json",{headers:{
+      "Accept":"application/vnd.github.raw+json",
+      "Authorization":"Bearer "+env.GITHUB_TOKEN,
+      "User-Agent":"NetiBharatam-Quiz-Bank",
+      "X-GitHub-Api-Version":"2022-11-28"
+    }});
+  }
+  return fetch("https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/quiz-bank/"+weekStart+".json",{headers:{"Accept":"application/json"},cf:{cacheTtl:60}});
+}
 async function generateWeeklyQuiz(env,date=new Date()) {
   await ensureQuizSchema(env);
   const weekStart=quizWeekStart(date);
   const existing=await env.DB.prepare("SELECT id,status FROM weekly_quizzes WHERE week_start=?").bind(weekStart).first();
   if(existing?.status==="published") return {generated:false,already_published:true,week_start:weekStart};
   if(existing?.status==="draft") return {generated:false,already_prepared:true,week_start:weekStart};
-  // Weekly quiz questions are prepared and reviewed in the public GitHub bank.
+  // Weekly quiz questions are prepared and reviewed in a GitHub bank.
   // This path intentionally makes no Workers AI calls, so Sunday preparation
   // remains available even when the free Workers AI allocation is exhausted.
-  const bankUrl="https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/quiz-bank/"+weekStart+".json";
-  const bankResponse=await fetch(bankUrl,{headers:{"Accept":"application/json"},cf:{cacheTtl:60}});
+  // Set the QUIZ_BANK_REPO variable (for example "mad7289/Neti-Bharatam-quiz")
+  // to read the bank from a PRIVATE repository with GITHUB_TOKEN, so answers
+  // are never public before the quiz. Without it, the public repo is used.
+  const bankResponse=await fetchQuizBank(env,weekStart);
   if(!bankResponse.ok) {
     if(bankResponse.status===404) throw new Error("Prepared quiz bank is missing for week starting "+weekStart+". Add quiz-bank/"+weekStart+".json with 25 reviewed bilingual questions, then use Generate / Retry Draft in Admin.");
     throw new Error("Could not load the prepared quiz bank (HTTP "+bankResponse.status+"). Please retry from Admin.");
