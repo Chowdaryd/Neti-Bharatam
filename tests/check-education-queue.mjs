@@ -34,12 +34,8 @@ for (const lesson of expandedScienceLessons) {
   const en = lesson.body_en.join(" ");
   const te = lesson.body_te.join(" ");
   assert.ok(lesson.body_en.length >= 8 && lesson.body_te.length >= 8, lesson.id + " must contain substantial paragraph structure in both languages.");
-  assert.ok(en.split(/\\s+/).filter(Boolean).length >= 260, lesson.id + " needs a full English explanation, not a line-count-only lesson.");
-  assert.ok(te.split(/\\s+/).filter(Boolean).length >= 170, lesson.id + " needs a full natural Telugu explanation.");
-  for (const idea of ["observation", "scientific", "everyday", "conclusion"]) {
-    // Lesson content is validated by its substantive explanation, activity/reasoning and application.
-    assert.ok(en.length > 1200, lesson.id + " must contain detailed explanatory content.");
-  }
+  assert.ok(en.split(/\s+/).filter(Boolean).length >= 260, lesson.id + " needs a full English explanation, not a line-count-only lesson.");
+  assert.ok(te.split(/\s+/).filter(Boolean).length >= 170, lesson.id + " needs a full natural Telugu explanation.");
 }
 assert.match(worker, /at least 260 meaningful words and Telugu body at least 170 meaningful words/);
 assert.match(worker, /NOT a line-count exercise/);
