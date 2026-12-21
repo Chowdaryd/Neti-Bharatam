@@ -2319,7 +2319,7 @@ async function maintainEducationCategoryQueue(env,category,targetCount=7) {
     bank_error:bankError,
     generation:generatedResult,
     generation_error:generationError,
-    bank_exhausted:queued<targetCount&&!bankError&&!bankResult?.backfill_in_progress,
+    bank_exhausted:queued<targetCount&&!bankError&&!bankResult?.backfill_in_progress&&!generationError,
     backfill_in_progress:Boolean(bankResult?.backfill_in_progress)
   };
 }
