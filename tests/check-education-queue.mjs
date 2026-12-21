@@ -40,3 +40,30 @@ for (const lesson of expandedScienceLessons) {
 assert.match(worker, /at least 260 meaningful words and Telugu body at least 170 meaningful words/);
 assert.match(worker, /NOT a line-count exercise/);
 assert.match(worker, /Telugu must be fluent, natural educational Telugu/);
+
+function educationTitlesTooSimilarForTest(left,right) {
+  const stop=new Set(["and","the","a","an","in","of","with","using","how","why","to","for","quick","simple"]);
+  const words=value=>new Set(String(value||"").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").split(/\s+/).filter(x=>x.length>2&&!stop.has(x)));
+  const a=words(left),b=words(right);
+  if(a.size<2||b.size<2)return false;
+  let overlap=0;for(const word of a)if(b.has(word))overlap++;
+  return overlap>=2&&overlap/Math.min(a.size,b.size)>=0.6;
+}
+const mathsBank = JSON.parse(readFileSync(new URL("../maths/queue-bank.json", import.meta.url), "utf8"));
+assert.ok(mathsBank.lessons.length >= 12, "Maths bank must contain enough distinct lessons to replenish the queue.");
+const topicKeys = mathsBank.lessons.map(x => x.topic_key);
+assert.ok(topicKeys.every(x => typeof x === "string" && x.trim()), "Every Maths lesson must have a canonical topic_key.");
+assert.equal(new Set(topicKeys).size, topicKeys.length, "Maths bank topic keys must be unique.");
+for (let i = 0; i < mathsBank.lessons.length; i++) {
+  const lesson = mathsBank.lessons[i];
+  assert.ok(lesson.body_en.length >= 14 && lesson.body_te.length >= 14, lesson.id + " must have complete bilingual lesson content.");
+  for (let j = i + 1; j < mathsBank.lessons.length; j++) {
+    assert.ok(!educationTitlesTooSimilarForTest(lesson.title_en, mathsBank.lessons[j].title_en),
+      "Maths bank contains near-duplicate lesson titles: " + lesson.title_en + " / " + mathsBank.lessons[j].title_en);
+  }
+}
+assert.match(worker, /educationContentAlreadyUsed\(env,\[\["topic",topicKey\]/, "Curated Maths lessons must check canonical topic keys before insertion.");
+assert.match(worker, /\[\["topic",item\.topic_key\]\]/, "Generated Maths lessons must reserve canonical topic keys.");
+
+assert.match(worker, /"ratio in everyday comparisons":"ratio and direct proportion"/, "Curriculum aliases must map to the canonical bank topic to prevent renamed repeats.");
+assert.match(worker, /"probability and data interpretation":"basic probability sample space"/, "Probability curriculum variants must share one canonical topic key.");

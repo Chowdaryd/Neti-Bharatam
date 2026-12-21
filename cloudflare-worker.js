@@ -2135,7 +2135,9 @@ async function ensureEducationQueueFromGitHubBank(env,category,targetCount=7) {
       const enWords=bodyEn.split(/\s+/).filter(Boolean).length,teWords=bodyTe.split(/\s+/).filter(Boolean).length;
       if(bodyEn.split(/\r?\n/).filter(Boolean).length<8||bodyTe.split(/\r?\n/).filter(Boolean).length<8||enWords<260||teWords<170){skippedQuality++;continue;}
     }
-    const used=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
+    const topicKey=String(item.topic_key||"").trim().toLocaleLowerCase().normalize("NFKC");
+    if(category==="maths"&&!topicKey){skippedQuality++;continue;}
+    const used=await educationContentAlreadyUsed(env,[["topic",topicKey],["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
     if(used){skippedDuplicates++;continue;}
     acceptedBankTitles.push(titleEn);
     let date=nextDate,slotFound=false;
@@ -2147,7 +2149,7 @@ async function ensureEducationQueueFromGitHubBank(env,category,targetCount=7) {
       date=datePlusDays(date,1);
     }
     if(!slotFound){skippedSlots++;break;}
-    const reserved=await reserveEducationContent(env,category,"queue",0,[["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
+    const reserved=await reserveEducationContent(env,category,"queue",0,[...(category==="maths"?[["topic",topicKey]]:[]),["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
     if(!reserved){skippedDuplicates++;continue;}
     const inserted=await env.DB.prepare(
       "INSERT OR IGNORE INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,status) VALUES (?,?,?,?,?,?,'queued')"
@@ -2173,7 +2175,7 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
     ...(queuedRows.results||[]).slice(0,20).flatMap(x=>[x.title_en,x.title_te,String(x.body_en||"").slice(0,180),String(x.body_te||"").slice(0,180)])
   ].concat((Array.isArray(extraAvoid)?extraAvoid:[]).map(x=>String(x||"").slice(0,240))).filter(Boolean);
   const p=indiaClockParts(new Date(date+"T12:00:00Z"));
-  let topic="";
+  let topic="",topicIdentity="";
   if(category==="stories") {
     const theme=STORY_THEMES[p.weekday]||"A meaningful traditional Indian mythology episode, clearly identified as mythology.";
     const subject=chooseStorySubject(date,p.weekday)||"A fresh episode from the Ramayana, Mahabharata or a Purana, with a clear challenge and thoughtful resolution.";
@@ -2182,6 +2184,24 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
     const dayNumber=Math.floor(Date.parse(date+"T00:00:00Z")/86400000);
     const grade=6+((dayNumber%5)+5)%5;
     const topics=EDUCATION_CURRICULUM_TOPICS[category][grade];
+    topicIdentity=String(topics[((dayNumber%topics.length)+topics.length)%topics.length]).toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+    if(category==="maths") {
+      const topicAliases={
+        "integers and number line operations":"integer addition subtraction number line",
+        "ratio in everyday comparisons":"ratio and direct proportion",
+        "comparing quantities percentages and profit loss":"percentage decomposition",
+        "simple linear equations":"linear equations balance method",
+        "linear equations in one variable":"linear equations balance method",
+        "squares square roots and patterns":"square numbers and square patterns",
+        "squares square roots and exponents":"square numbers and square patterns",
+        "lines angles and triangle properties":"angle pairs lines and transversals",
+        "data handling and averages":"mean median mode data summary",
+        "mensuration of 2d and 3d shapes":"area of composite shapes",
+        "statistics and probability foundations":"basic probability sample space",
+        "probability and data interpretation":"basic probability sample space"
+      };
+      topicIdentity=topicAliases[topicIdentity]||topicIdentity;
+    }
     topic="Target class: "+grade+" (Classes 6–10). Primary curriculum: a balanced combination of NCERT and Indian State Board learning objectives. Exact topic: "+topics[((dayNumber%topics.length)+topics.length)%topics.length]+
       "\nUse original explanations and examples; do not copy textbook passages, exercise questions, diagrams or distinctive wording. Keep the concept appropriate to the selected class and consistent with standard school-level science/mathematics. Choose a genuinely new angle not already covered by the existing bank or published content. Science must use established facts, distinguish observation from explanation, never invent experiment results, and use only low-risk household activities; no flames, mains electricity, toxic substances or dangerous pressure. Maths must show every calculation, independently verify the final answer, preserve units, and never invent a shortcut or rule.";
   }
@@ -2246,14 +2266,14 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
   const enWordCount=enLines.join(" ").split(/\s+/).filter(Boolean).length;
   const teWordCount=teLines.join(" ").split(/\s+/).filter(Boolean).length;
   const contentTooShort=category==="science"?(enWordCount<260||teWordCount<170):false;
-  const duplicateTitle=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",enLines.join("\n")],["body",teLines.join("\n")]]);
+  const duplicateTitle=await educationContentAlreadyUsed(env,[...(category==="maths"?[["topic",topicIdentity]]:[]),["title",titleEn],["title",titleTe],["body",enLines.join("\n")],["body",teLines.join("\n")]]);
   if(!titleEn||!titleTe||titleEn.length>200||titleTe.length>200||
      enLines.length<min||enLines.length>max||teLines.length<min||teLines.length>max||
      contentTooShort||bodyEn.length>20000||bodyTe.length>24000||duplicateTitle) {
     const reason=duplicateTitle?"duplicate title detected: "+titleEn:contentTooShort?"Science lesson is too short (English words: "+enWordCount+", Telugu words: "+teWordCount+"); a complete explanation is required.":"content/length validation failed (English words: "+enWordCount+", Telugu words: "+teWordCount+").";
     throw new Error(category+" queue item "+date+" "+reason);
   }
-  return [{publish_date:date,title_en:titleEn,title_te:titleTe,body_en:enLines.join("\n"),body_te:teLines.join("\n")}];
+  return [{publish_date:date,title_en:titleEn,title_te:titleTe,body_en:enLines.join("\n"),body_te:teLines.join("\n"),topic_key:topicIdentity}];
 }
 async function ensureCategoryQueue(env, category, targetCount=7) {
   if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid queue category: "+category);
@@ -2279,7 +2299,7 @@ async function ensureCategoryQueue(env, category, targetCount=7) {
   const generated=await generateCategoryQueueBatch(env,category,[dates[0]]);
   let added=0;
   for(const item of generated){
-    const reserved=await reserveEducationContent(env,category,"queue",0,[["title",item.title_en],["title",item.title_te],["body",item.body_en],["body",item.body_te]]);
+    const reserved=await reserveEducationContent(env,category,"queue",0,[...(category==="maths"&&item.topic_key?[["topic",item.topic_key]]:[]),["title",item.title_en],["title",item.title_te],["body",item.body_en],["body",item.body_te]]);
     if(!reserved) continue;
     const result=await env.DB.prepare(
       "INSERT OR IGNORE INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,status) VALUES (?,?,?,?,?,?,'queued')"
