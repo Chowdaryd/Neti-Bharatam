@@ -2130,6 +2130,11 @@ async function ensureEducationQueueFromGitHubBank(env,category,targetCount=7) {
     const bodyTe=Array.isArray(item.body_te)?item.body_te.map(x=>String(x).trim()).filter(Boolean).join("\n"):String(item.body_te||"").trim();
     if(!titleEn||!titleTe||!bodyEn||!bodyTe) {skippedQuality++;continue;}
     if(bodyEn.split(/\r?\n/).filter(Boolean).length<minimumLines||bodyTe.split(/\r?\n/).filter(Boolean).length<minimumLines){skippedQuality++;continue;}
+    // The seven expanded Science lessons must meet a substantive article standard.
+    if(category==="science"&&/^science-(1[0-6])$/.test(String(item.id||""))) {
+      const enWords=bodyEn.split(/\s+/).filter(Boolean).length,teWords=bodyTe.split(/\s+/).filter(Boolean).length;
+      if(bodyEn.split(/\r?\n/).filter(Boolean).length<8||bodyTe.split(/\r?\n/).filter(Boolean).length<8||enWords<260||teWords<170){skippedQuality++;continue;}
+    }
     const used=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
     if(used){skippedDuplicates++;continue;}
     acceptedBankTitles.push(titleEn);
@@ -2181,10 +2186,10 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
       "\nUse original explanations and examples; do not copy textbook passages, exercise questions, diagrams or distinctive wording. Keep the concept appropriate to the selected class and consistent with standard school-level science/mathematics. Choose a genuinely new angle not already covered by the existing bank or published content. Science must use established facts, distinguish observation from explanation, never invent experiment results, and use only low-risk household activities; no flames, mains electricity, toxic substances or dangerous pressure. Maths must show every calculation, independently verify the final answer, preserve units, and never invent a shortcut or rule.";
   }
   const lineRule=category==="stories"
-    ?"Write 20–26 substantial English story lines and the same number of matching, natural Telugu lines for ages 10–15. This must be a complete story, not a summary: establish the setting and characters, create a specific problem or mystery, include meaningful dialogue, show at least two turning points, resolve the conflict clearly, and end with a thoughtful takeaway. Every line must move the plot forward; avoid filler, repeated morals and abrupt endings."
+    ?"Write a complete story in 20–26 substantial English sentences and an equivalent natural Telugu version. Establish setting and characters, create a specific problem, include meaningful dialogue and turning points, resolve the conflict clearly, and end with a thoughtful takeaway. No filler or abrupt ending."
     :category==="science"
-      ?"Write 14–18 clear English lines and matching natural Telugu lines. Cover: a curiosity hook, the scientific question, materials, a testable prediction, numbered-in-order safe procedure, what to observe, the scientific principle explaining the result, one real-life application and a safety note. Do not omit steps or invent results."
-      :"Write 14–18 clear English lines and matching natural Telugu lines. Teach one concept through a practical problem; show every calculation step, explain why the method works, include a shortcut only after the standard method, verify the answer by a second method or substitution, and finish with one practice question and its checked answer. Preserve all numbers and symbols in Telugu. Avoid concepts already covered by earlier bank entries, including renamed versions.";
+      ?"Write a complete, self-contained Science article for the selected class, NOT a short list of steps and NOT a line-count exercise. English body must contain at least 260 meaningful words and Telugu body at least 170 meaningful words. Use 8–10 substantial paragraphs in each language, with the same ideas and level of detail. Explain the concept accurately from first principles; define important scientific terms in student-friendly language; connect causes to effects; distinguish what students observe from the scientific explanation; and include a relevant everyday-life application. If an experiment is suitable, explain its purpose, materials, controlled conditions, safe step-by-step method, what to record, likely observations without pretending they are guaranteed, why those observations occur, limitations of the model and safety/cleanup. If no experiment is suitable, provide a clear worked example or real-world investigation instead. End with a concise conclusion and 2–3 learning points. Telugu must be fluent, natural educational Telugu—not a sentence-by-sentence literal translation—and must preserve all scientific meaning, cautions and examples. Never pad content to reach a length."
+      :"Write a clear, complete Maths lesson in 14–18 substantial English sentences and a matching natural Telugu version. Teach one concept through a practical problem; show every calculation step, explain why the method works, verify the answer by a second method or substitution, and finish with one practice question and its checked answer. Preserve all numbers and symbols in Telugu. Avoid concepts already covered by earlier bank entries, including renamed versions.";
   const prompt=[
     "Create one complete bilingual "+category+" lesson for Neti Bharatam, date "+date+".",
     topic,lineRule,
@@ -2237,13 +2242,16 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
     return lines;
   };
   const enLines=normalizeLines(bodyEn,"en"),teLines=normalizeLines(bodyTe,"te");
-  const min=category==="stories"?20:14,max=category==="stories"?26:18;
-  const duplicateTitle=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",enLines.join("\n")],["body",teLines.join("\n")]]);
+  const min=category==="stories"?20:category==="science"?8:14,max=category==="stories"?26:category==="science"?80:18;
+  const enWordCount=enLines.join(" ").split(/\\s+/).filter(Boolean).length;
+  const teWordCount=teLines.join(" ").split(/\\s+/).filter(Boolean).length;
+  const contentTooShort=category==="science"?(enWordCount<260||teWordCount<170):false;
+  const duplicateTitle=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",enLines.join("\\n")],["body",teLines.join("\\n")]]);
   if(!titleEn||!titleTe||titleEn.length>200||titleTe.length>200||
      enLines.length<min||enLines.length>max||teLines.length<min||teLines.length>max||
-     bodyEn.length>12000||bodyTe.length>16000||duplicateTitle) {
-    const reason=duplicateTitle?"duplicate title detected: "+titleEn:"line/length validation failed (English lines: "+enLines.length+", Telugu lines: "+teLines.length+")";
-    throw new Error(category+" queue item "+date+" "+reason+".");
+     contentTooShort||bodyEn.length>20000||bodyTe.length>24000||duplicateTitle) {
+    const reason=duplicateTitle?"duplicate title detected: "+titleEn:contentTooShort?"Science lesson is too short (English words: "+enWordCount+", Telugu words: "+teWordCount+"); a complete explanation is required.":"content/length validation failed (English words: "+enWordCount+", Telugu words: "+teWordCount+").";
+    throw new Error(category+" queue item "+date+" "+reason);
   }
   return [{publish_date:date,title_en:titleEn,title_te:titleTe,body_en:enLines.join("\n"),body_te:teLines.join("\n")}];
 }
