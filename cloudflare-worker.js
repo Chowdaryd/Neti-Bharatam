@@ -2359,11 +2359,10 @@ async function ensureAllCategoryQueues(env) {
   }
   return {success:queues.every(item=>!item.error&&!item.bank_error&&!item.backfill_in_progress&&Number(item.queued||0)>=7),queues};
 }
-async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
+export async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
   if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid queue category.");
-  const slug=(category==="stories"?"story-":category+"-")+publishDate;
-  const existing=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind(slug).first();
-  if(existing?.status==="published") return {published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category};
+  const day=await findEducationDayPost(env,category,publishDate);
+  if(day.published) return {published:false,already_published:true,post_id:day.published.id,publish_date:publishDate,category};
   // Do not make an existing queued story depend on queue refill or Workers AI availability.
   let queued=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
   if(!queued){
@@ -2728,30 +2727,60 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
  }
 
 // Publishes a queued story for its scheduled date without creating a duplicate post.
-async function publishQueuedStory(env, queueId = null, category = "stories", publishDateOverride = null) {
+// One Education post per category per India date. A post only counts for a
+// date if it was published on or after that date's midnight IST: an item that
+// Admin published early under a future date no longer blocks that day. When
+// such an early post holds the date's slug, the day's post uses "<slug>-r".
+// One indexed lookup of at most two rows, so no extra D1 cost.
+function educationSlug(category, dateKey) {
+  return (category === "stories" ? "story-" : category + "-") + dateKey;
+}
+function indiaDayStartUtc(dateKey) {
+  return new Date(dateKey + "T00:00:00+05:30").toISOString().slice(0, 19).replace("T", " ");
+}
+export async function findEducationDayPost(env, category, dateKey) {
+  const slug = educationSlug(category, dateKey), alt = slug + "-r";
+  const rows = (await env.DB.prepare("SELECT id, slug, status, created_at FROM posts WHERE slug IN (?, ?)").bind(slug, alt).all()).results || [];
+  const primary = rows.find(row => row.slug === slug), second = rows.find(row => row.slug === alt);
+  const dayStart = indiaDayStartUtc(dateKey);
+  const createdOnOrAfterDay = row => String(row?.created_at || "").replace("T", " ") >= dayStart;
+  if (primary?.status === "published" && createdOnOrAfterDay(primary)) return { published: primary, slug };
+  if (second?.status === "published") return { published: second, slug: alt };
+  // The date's slug belongs to a post published early (before this date).
+  if (primary?.status === "published") return { published: null, slug: alt, existing: second || null };
+  return { published: null, slug, existing: primary || null };
+}
+export async function publishQueuedStory(env, queueId = null, category = "stories", publishDateOverride = null, options = {}) {
   await ensureStoryQueueSchema(env);
   const row = queueId
     ? await env.DB.prepare("SELECT * FROM story_queue WHERE id = ? AND status = 'queued'").bind(queueId).first()
     : await env.DB.prepare("SELECT * FROM story_queue WHERE category = ? AND status = 'queued' ORDER BY publish_date ASC, id ASC LIMIT 1").bind(category).first();
   if (!row) return { published: false, reason: "No queued " + category + " topic is available" };
   const postCategory = QUEUE_CATEGORIES.includes(row.category) ? row.category : "stories";
-  const publishDate = /^\d{4}-\d{2}-\d{2}$/.test(String(publishDateOverride||"")) ? String(publishDateOverride) : row.publish_date;
-  const slug = (postCategory === "stories" ? "story-" : postCategory + "-") + publishDate;
+  // Manual Admin publishing always uses today's India date, never the queue
+  // item's future date, so it cannot take a future day's slot.
+  const manual = options?.manual === true;
+  const publishDate = manual ? indiaDateKey()
+    : /^\d{4}-\d{2}-\d{2}$/.test(String(publishDateOverride||"")) ? String(publishDateOverride) : row.publish_date;
   const title = "[[EN]]" + row.title_en + "[[TE]]" + row.title_te;
   const body = "[[EN]]\n" + row.body_en + "\n[[TE]]\n" + row.body_te;
-  const existing = await env.DB.prepare("SELECT id, status FROM posts WHERE slug = ? LIMIT 1").bind(slug).first();
-  if (existing?.status === "published") {
-    await env.DB.prepare("UPDATE story_queue SET status='published',post_id=?,published_at=COALESCE(published_at,CURRENT_TIMESTAMP) WHERE id=? AND status='queued'")
-      .bind(existing.id,row.id).run();
-    return { published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category:postCategory,queue_item_consumed:true };
+  const day = await findEducationDayPost(env, postCategory, publishDate);
+  let slug = day.slug, existing = day.existing, guardDate = publishDate;
+  if (day.published) {
+    // Today's post is already out: a manual publish becomes an extra post with
+    // its own slug; a scheduled run leaves the queue item untouched.
+    if (!manual) return { published:false,already_published:true,post_id:day.published.id,publish_date:publishDate,category:postCategory };
+    slug = educationSlug(postCategory, publishDate) + "-manual-" + row.id;
+    guardDate = publishDate + "-manual-" + row.id;
+    existing = null;
   }
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS category_publish_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))").run();
-  await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=? AND created_at < datetime('now','-15 minutes')").bind(postCategory,publishDate).run();
-  const guard = await env.DB.prepare("INSERT OR IGNORE INTO category_publish_guard (category,publish_date) VALUES (?,?)").bind(postCategory,publishDate).run();
+  await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=? AND created_at < datetime('now','-15 minutes')").bind(postCategory,guardDate).run();
+  const guard = await env.DB.prepare("INSERT OR IGNORE INTO category_publish_guard (category,publish_date) VALUES (?,?)").bind(postCategory,guardDate).run();
   if (Number(guard.meta?.changes||0)===0) return {published:false,already_publishing:true,reason:"A publish attempt for "+postCategory+" on "+publishDate+" is already in progress."};
   const claim = await env.DB.prepare("UPDATE story_queue SET status='publishing' WHERE id=? AND status='queued'").bind(row.id).run();
   if (Number(claim.meta?.changes||0)===0) {
-    await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=?").bind(postCategory,publishDate).run();
+    await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=?").bind(postCategory,guardDate).run();
     return {published:false,reason:"This queue item is already being published or has been consumed."};
   }
   try {
@@ -2781,10 +2810,10 @@ async function publishQueuedStory(env, queueId = null, category = "stories", pub
       console.error("Published Education post registry update failed; backfill will retry:",postId,error);
     }
     // Queue items are bilingual at source; no request-scoped translation call is needed.
-    return { published:true,id:row.id,post_id:postId,publish_date:publishDate,queued_for:row.publish_date,category:postCategory,title_en:row.title_en };
+    return { published:true,id:row.id,post_id:postId,slug,publish_date:publishDate,queued_for:row.publish_date,category:postCategory,title_en:row.title_en };
   } catch(error) {
     await env.DB.prepare("UPDATE story_queue SET status='queued' WHERE id=? AND status='publishing'").bind(row.id).run();
-    await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=?").bind(postCategory,publishDate).run();
+    await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=?").bind(postCategory,guardDate).run();
     throw error;
   }
 }
@@ -3338,8 +3367,8 @@ export default {
         ctx.waitUntil(runCronTask(env,cron,"Daily "+scheduledCategory+" publish",async()=>{
           await env.DB.prepare("CREATE TABLE IF NOT EXISTS category_schedule_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,started_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))").run();
           await env.DB.prepare("INSERT OR IGNORE INTO category_schedule_guard (category,publish_date) VALUES (?,?)").bind(scheduledCategory,publishDate).run();
-          const existing=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind((scheduledCategory==="stories"?"story-":scheduledCategory+"-")+publishDate).first();
-          if(existing?.status==="published") return {published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category:scheduledCategory};
+          const day=await findEducationDayPost(env,scheduledCategory,publishDate);
+          if(day.published) return {published:false,already_published:true,post_id:day.published.id,publish_date:publishDate,category:scheduledCategory};
           const state=await env.DB.prepare("SELECT attempts FROM category_schedule_guard WHERE category=? AND publish_date=?").bind(scheduledCategory,publishDate).first();
           const attempts=Number(state?.attempts||0);
           if(attempts>=4) return {published:false,skipped:true,reason:"Four publish attempts have already been used for "+scheduledCategory+" on "+publishDate};
@@ -3681,7 +3710,7 @@ export default {
         const storyPublishMatch = path.match(/^\/admin\/story-queue\/(\d+)\/publish$/);
         if (storyPublishMatch && method === "POST") {
           const queueRow=await env.DB.prepare("SELECT category FROM story_queue WHERE id=?").bind(Number(storyPublishMatch[1])).first();
-          const result = await publishQueuedStory(env, Number(storyPublishMatch[1]));
+          const result = await publishQueuedStory(env, Number(storyPublishMatch[1]), queueRow?.category || "stories", null, { manual: true });
           if (!result.published) return json({ error: result.reason || "Queued topic not found or already published." }, 404, allowedOrigin);
           try {
             result.replenishment=await maintainEducationCategoryQueue(env,queueRow?.category||"stories",7);
