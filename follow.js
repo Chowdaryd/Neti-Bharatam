@@ -9,6 +9,10 @@
   const sinceKey = "nb_follow_last_check_v2";
   const seenKey = "nb_follow_seen_notifications_v1";
   const recentKey = "nb_follow_recent_notifications_v1";
+  // The followed categories are remembered in this browser, so ordinary page
+  // views do not ask the API (and D1) again. Only this browser can change them.
+  const followCacheKey = "nb_follow_categories_v1";
+  const rememberFollow = list => { try { localStorage.setItem(followCacheKey, JSON.stringify(list)); } catch {} };
   const MAX_SEEN = 300;
   const MAX_RECENT = 30;
   let checkingNotifications = false;
@@ -129,8 +133,14 @@
   };
   async function loadFollow() {
     try {
-      const data = await api("/follow?browser_id="+encodeURIComponent(browserId));
-      const savedCategories = Array.isArray(data.categories) ? data.categories.filter(value => categories.some(([key]) => key === value)) : [];
+      let list = null;
+      try { const cached = JSON.parse(localStorage.getItem(followCacheKey) || "null"); if (Array.isArray(cached)) list = cached; } catch {}
+      if (!list) {
+        const data = await api("/follow?browser_id="+encodeURIComponent(browserId));
+        list = Array.isArray(data.categories) ? data.categories : [];
+        rememberFollow(list);
+      }
+      const savedCategories = list.filter(value => categories.some(([key]) => key === value));
       hasFollowCategories = savedCategories.length > 0;
       updateChecks(savedCategories);
       launch.textContent = hasFollowCategories ? t("following") : t("follow");
@@ -214,6 +224,7 @@
     try {
       await api("/follow",{method:"POST",body:JSON.stringify({browser_id:browserId,categories:values})});
       hasFollowCategories = values.length > 0;
+      rememberFollow(values);
       launch.textContent = t("following");
       await checkNotifications();
       setStatus("saved");
@@ -229,6 +240,7 @@
     try {
       await api("/follow?browser_id="+encodeURIComponent(browserId),{method:"DELETE"});
       hasFollowCategories = false;
+      rememberFollow([]);
       updateChecks([]); launch.textContent = t("follow");
       setStatus("unfollowed");
     } catch(error) { setStatus(error.message); }
