@@ -2972,6 +2972,7 @@ async function ensurePostTimestamps(env) {
 async function ensurePostTranslationsSchema(env) {
   await once("post_translations_v2_schema", () => env.DB.prepare("CREATE TABLE IF NOT EXISTS post_translations_v2 (post_id INTEGER NOT NULL, lang TEXT NOT NULL CHECK(lang IN ('en','te','hi')), title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', source_hash TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(post_id,lang))").run());
 }
+function isMarketTranslationPost(post) { return !!post && Number(post.id) > 0 && !!String(post.category || ""); }
 function splitPostTranslationSource(post) {
   const rawTitle=String(post?.title||""), rawBody=String(post?.body||"");
   const bilingualTitle=rawTitle.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
