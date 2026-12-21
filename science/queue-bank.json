@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Curated bilingual science lesson bank for Neti Bharatam ages 10–15. Complete, classroom-ready lessons with matching English and Telugu steps; replenishment does not call Workers AI.",
+  "description": "Curated bilingual Science lesson bank for ages 10–15. Lessons are complete, self-contained classroom articles with clear explanations, safe activities, observations, scientific reasoning, real-life applications and equivalent natural Telugu content.",
   "lessons": [
     {
       "id": "science-01",
@@ -339,6 +339,189 @@
         "ఇది న్యూటన్ యొక్క మూడవ చలన నియమానికి ఒక ఉదాహరణ, ఇది ప్రతి చర్యకు సమానమైన వ్యతిరేక ప్రతిచర్య ఉంటుందని చెబుతుంది.",
         "నిజ జీవితంలో, ఈ సూత్రం అంతరిక్షంలోకి ఎగిరిపోయే రాకెట్లలో ఉపయోగిస్తారు.",
         "ఎల్లప్పుడూ ప్రయోగాలను సురక్షితమైన, నియంత్రిత వాతావరణంలో నిర్వహించండి."
+      ]
+    },
+    {
+      "id": "science-10",
+      "title_en": "How Can Paper Separate the Colours in Ink?",
+      "title_te": "కాగితం సాయంతో సిరాలోని రంగులను ఎలా వేరు చేయవచ్చు?",
+      "body_en": [
+        "Many black and coloured marker inks look like one colour, but they may contain several different dyes mixed together. Paper chromatography is a simple method scientists use to separate some of those dyes and observe what a mixture contains.",
+        "The method works because the different dyes travel at different speeds when a liquid moves through paper. Some dyes dissolve more easily in the liquid, while others are attracted more strongly to the paper fibres. The movement depends on the dye, the paper and the solvent used.",
+        "You will need a strip of white coffee-filter paper or absorbent paper, a washable water-based marker, a pencil, a clear glass and a little water. Do not use permanent markers, unknown chemicals or alcohol-based solvents. Ask an adult to help if the paper needs cutting.",
+        "Draw a pencil line about two centimetres above the bottom edge of the paper. Put a small, dark dot of marker ink at the centre of that line and let it dry. Add a second tiny dot on the same spot if the first mark is very faint. Pencil is used because graphite does not dissolve and travel like many inks.",
+        "Pour a shallow layer of water into the glass. Stand the paper strip in the glass so that only its bottom edge touches the water. The ink dot must remain above the water level; if the dot is underwater, the ink may simply wash off into the glass. Keep the strip upright without letting it touch the sides.",
+        "Watch the water climb through the paper. After several minutes, coloured bands or spots may appear above the original ink dot. Remove the paper before the water reaches its top, mark the highest water level with pencil, and let the strip dry. Different marker colours may separate into different patterns.",
+        "The water is pulled through tiny spaces between paper fibres by capillary action. As it moves, it carries dissolved dyes with it. A dye that travels farther has moved more readily with the water under these conditions; a dye that stays lower may interact more strongly with the paper or dissolve less readily.",
+        "Compare two marker colours using separate strips and keep the paper type, water depth and starting position the same. Record the colours and their relative positions. Chromatography is used in laboratories to help analyse inks, food colours and other mixtures, although professional analysis uses carefully selected solvents and controlled procedures.",
+        "This classroom activity gives evidence that one visible ink colour can be a mixture. It does not identify every chemical in the ink, and the same colour pattern does not prove two inks are identical. Wash your hands after the activity, do not drink the water, and dispose of used paper in the bin."
+      ],
+      "body_te": [
+        "నలుపు లేదా ఇతర రంగుల మార్కర్ సిరా ఒకే రంగులా కనిపించినా, అందులో అనేక రంగు పదార్థాలు కలిసివుండవచ్చు. కాగిత క్రోమాటోగ్రఫీ అనే సరళమైన పద్ధతితో ఆ మిశ్రమంలోని కొన్ని రంగులను వేరు చేసి పరిశీలించవచ్చు.",
+        "ద్రవం కాగితంలోని సూక్ష్మ ఖాళీల గుండా పైకి కదులుతున్నప్పుడు, అందులో కరిగిన రంగు పదార్థాలు కూడా ప్రయాణిస్తాయి. కొన్ని రంగులు ద్రవంలో బాగా కరుగుతాయి; మరికొన్ని కాగితపు నారలతో ఎక్కువగా అంటిపడతాయి. అందువల్ల అవి ఒకే వేగంతో కదలవు.",
+        "ఈ ప్రయోగానికి తెల్లని కాఫీ ఫిల్టర్ కాగితం లేదా నీటిని పీల్చుకునే కాగితం, నీటితో చెరిగే మార్కర్, పెన్సిల్, పారదర్శక గ్లాసు, కొద్దిగా నీరు అవసరం. శాశ్వత మార్కర్లు, తెలియని రసాయనాలు లేదా ఆల్కహాల్ ద్రావకాలు వాడకండి. కాగితాన్ని కోయాల్సి వస్తే పెద్దవారి సహాయం తీసుకోండి.",
+        "కాగితం అడుగు అంచు నుంచి సుమారు రెండు సెంటీమీటర్ల ఎత్తులో పెన్సిల్‌తో గీత గీయండి. ఆ గీత మధ్యలో మార్కర్‌తో చిన్న ముదురు చుక్క పెట్టి ఆరనివ్వండి. చుక్క చాలా లేతగా ఉంటే అదే చోట మరో చిన్న చుక్క పెట్టవచ్చు. పెన్సిల్ వాడటానికి కారణం దానిలోని గ్రాఫైట్ నీటిలో సిరాలా కరిగి పైకి ప్రయాణించకపోవడమే.",
+        "గ్లాసులో కొద్దిగా నీరు పోయండి. కాగితం దిగువ అంచు మాత్రమే నీటిని తాకేలా నిలబెట్టండి. సిరా చుక్క నీటి మట్టానికి పైనే ఉండాలి. చుక్క నీటిలో మునిగితే సిరా గ్లాసులో కరిగిపోవచ్చు. కాగితం నిటారుగా ఉండేలా చూసుకోండి; గ్లాసు గోడలకు తగలకుండా ఉంచండి.",
+        "నీరు కాగితంలో పైకి ఎగబాకడాన్ని గమనించండి. కొన్ని నిమిషాల తర్వాత మొదటి సిరా చుక్క పైన వేర్వేరు రంగుల గీతలు లేదా మచ్చలు కనిపించవచ్చు. నీరు కాగితం పై అంచుకు చేరకముందే దాన్ని బయటకు తీయండి. నీరు చేరిన అత్యున్నత స్థాయిని పెన్సిల్‌తో గుర్తించి కాగితాన్ని ఆరనివ్వండి.",
+        "కాగితపు నారల మధ్య ఉన్న సూక్ష్మ ఖాళీల గుండా నీరు పైకి కదలడాన్ని కేశనాళిక చర్య అంటారు. నీరు కదులుతున్నప్పుడు అందులో కరిగిన రంగు పదార్థాలను కూడా తీసుకెళ్తుంది. కొన్ని రంగులు ఎక్కువ దూరం ప్రయాణిస్తాయి; మరికొన్ని కాగితంతో ఎక్కువగా పరస్పర చర్య చేయడం వల్ల తక్కువ దూరంలోనే ఉంటాయి.",
+        "వేర్వేరు మార్కర్ రంగులను వేర్వేరు కాగితపు పట్టీలతో పరీక్షించండి. ప్రతిసారి ఒకే రకమైన కాగితం, నీటి లోతు, ప్రారంభ చుక్క స్థానం ఉపయోగించండి. కనిపించిన రంగులు, వాటి స్థానాలను నమోదు చేయండి. ప్రయోగశాలల్లో సిరా, ఆహార రంగులు వంటి మిశ్రమాలను పరిశీలించడానికి క్రోమాటోగ్రఫీని ఉపయోగిస్తారు.",
+        "ఈ ప్రయోగం ఒకే రంగులా కనిపించే సిరాలో అనేక రంగు పదార్థాలు ఉండవచ్చని చూపిస్తుంది. అయితే ఇది సిరాలోని ప్రతి రసాయనాన్ని గుర్తించదు; ఒకే రంగుల నమూనా కనిపించిందని రెండు సిరాలు పూర్తిగా ఒకటేనని చెప్పలేం. పని పూర్తయ్యాక చేతులు కడుక్కోండి, నీటిని తాగకండి, వాడిన కాగితాన్ని చెత్తబుట్టలో వేయండి."
+      ]
+    },
+    {
+      "id": "science-11",
+      "title_en": "How Do Vibrations Make Sound?",
+      "title_te": "కంపనాల వల్ల శబ్దం ఎలా ఏర్పడుతుంది?",
+      "body_en": [
+        "Sound begins when an object vibrates. A vibration is a repeated back-and-forth movement. When a drum skin, guitar string or speaker surface vibrates, it makes nearby air particles move. Those movements travel through the air as a sound wave and can reach our ears.",
+        "You can investigate this using a wide bowl, plastic food wrap, a few grains of uncooked rice and a metal spoon. Stretch the plastic wrap tightly across the bowl opening so it forms a flat, drum-like surface. Ask an adult to help secure it and keep the bowl on a stable table.",
+        "Place a few grains of rice near the centre of the stretched wrap. Hold the spoon a short distance from the bowl and tap it gently against the side of the bowl or another metal spoon. Do not strike hard, and keep the spoon away from anyone's ears. Watch the rice carefully.",
+        "When sound reaches the stretched plastic, the air and the plastic surface vibrate. The moving surface can make the light rice grains jiggle or jump. The rice makes a vibration easier to see, even though the air movement itself is too small and fast for our eyes to follow.",
+        "Try making a quiet tap and then a slightly louder tap from the same distance. Observe whether the rice movement changes. A louder sound is usually associated with a larger vibration amplitude. Do not assume that every change in rice movement is caused only by loudness; the distance, position and tightness of the wrap also affect the result.",
+        "Next, gently touch the plastic wrap with one finger while a helper makes a soft sound. The rice movement may become smaller because your finger reduces the surface's freedom to vibrate. This is called damping. In musical instruments, players change how parts vibrate to control the sound.",
+        "Sound needs a material medium such as air, water or a solid through which to travel. It cannot travel through a perfect vacuum because there are no particles there to pass on the vibration. In the ear, sound waves make the eardrum vibrate; the hearing system converts these movements into signals the brain can interpret.",
+        "Record what happened when the sound was soft, louder and when the wrap was touched. The activity is a model, not a precise sound meter: rice movement does not measure sound level or frequency accurately. Keep the spoon taps gentle, avoid very loud sounds, and clean up the rice afterwards."
+      ],
+      "body_te": [
+        "ఒక వస్తువు కంపించినప్పుడు శబ్దం ఏర్పడుతుంది. కంపనం అంటే ఒక వస్తువు ముందుకు వెనుకకు పదేపదే కదలడం. డప్పు చర్మం, గిటార్ తీగ లేదా స్పీకర్ పలక కంపించినప్పుడు దాని చుట్టూ ఉన్న గాలి కణాలు కదులుతాయి. ఆ కదలికలు శబ్ద తరంగాలుగా గాలిలో ప్రయాణించి మన చెవులకు చేరుతాయి.",
+        "ఈ విషయాన్ని పరీక్షించడానికి వెడల్పైన గిన్నె, ఆహారాన్ని కప్పే పలుచని ప్లాస్టిక్ షీట్, వండని కొన్ని బియ్యం గింజలు, లోహపు చెంచా అవసరం. గిన్నె నోటిపై ప్లాస్టిక్‌ను బిగుతుగా పరచి చిన్న డప్పు ఉపరితలంలా చేయండి. దాన్ని బిగించడానికి పెద్దవారి సహాయం తీసుకుని గిన్నెను స్థిరమైన బల్లపై ఉంచండి.",
+        "ప్లాస్టిక్ మధ్యలో కొన్ని బియ్యం గింజలు పెట్టండి. చెంచాను గిన్నెకు కొద్దిగా దూరంలో ఉంచి, మరో చెంచాతో లేదా గిన్నె పక్కకు మెల్లగా తట్టండి. బలంగా కొట్టకండి; చెంచాను ఎవరి చెవుల దగ్గరా ఉంచకండి. బియ్యం గింజలు కదులుతున్నాయో జాగ్రత్తగా చూడండి.",
+        "శబ్దం వల్ల ప్లాస్టిక్ ఉపరితలం, దాని చుట్టూ ఉన్న గాలి కంపిస్తాయి. కదిలే ప్లాస్టిక్ తేలికైన బియ్యం గింజలను కదిలించవచ్చు లేదా పైకి ఎగరేయవచ్చు. గాలి కణాల కదలిక చాలా చిన్నదిగా, వేగంగా ఉండటం వల్ల మన కళ్లకు నేరుగా కనిపించదు; బియ్యం గింజలు ఆ కంపనాన్ని గమనించడానికి సహాయపడతాయి.",
+        "మొదట మెల్లగా తట్టి, తర్వాత అదే దూరం నుంచి కొంచెం గట్టిగా తట్టండి. బియ్యం కదలికలో మార్పు ఉందో గమనించండి. సాధారణంగా ఎక్కువ శబ్ద తీవ్రతకు పెద్ద కంపన పరిమాణం సంబంధం ఉంటుంది. అయితే బియ్యం కదలికపై శబ్దం బలం మాత్రమే కాదు; దూరం, తట్టిన స్థానం, ప్లాస్టిక్ బిగుతు కూడా ప్రభావం చూపుతాయి.",
+        "తర్వాత సహాయకుడు మెల్లగా శబ్దం చేస్తున్నప్పుడు ప్లాస్టిక్‌ను ఒక వేలితో సున్నితంగా తాకండి. మీ వేలు ఉపరితల కంపనాన్ని పరిమితం చేయడం వల్ల బియ్యం కదలిక తగ్గవచ్చు. కంపనాన్ని తగ్గించే ఈ ప్రభావాన్ని డ్యాంపింగ్ అంటారు. సంగీత వాయిద్యాల్లో కూడా కంపనాన్ని నియంత్రించడం ద్వారా శబ్దాన్ని మార్చుతారు.",
+        "శబ్దం గాలి, నీరు లేదా ఘన పదార్థం వంటి మాధ్యమం గుండా ప్రయాణిస్తుంది. సంపూర్ణ శూన్యంలో కణాలు లేకపోవడం వల్ల శబ్ద కంపనాన్ని ఒక చోటు నుంచి మరొక చోటుకు పంపే పదార్థం ఉండదు; అందువల్ల శబ్దం ప్రయాణించదు. మన చెవిలో శబ్ద తరంగాలు కర్ణభేరిని కంపింపజేస్తాయి; ఆ కదలికలను మెదడు అర్థం చేసుకునే సంకేతాలుగా వినికిడి వ్యవస్థ మారుస్తుంది.",
+        "మెల్లని శబ్దం, కొంచెం గట్టి శబ్దం, ప్లాస్టిక్‌ను తాకినప్పుడు వచ్చిన ఫలితాలను నమోదు చేయండి. ఇది శబ్దాన్ని ఖచ్చితంగా కొలిచే పరికరం కాదు; బియ్యం కదలికతో శబ్ద స్థాయి లేదా తరచుదనాన్ని ఖచ్చితంగా కొలవలేం. చెంచాతో మెల్లగా తట్టండి, పెద్ద శబ్దాలు చేయకండి, చివర్లో బియ్యాన్ని శుభ్రం చేయండి."
+      ]
+    },
+    {
+      "id": "science-12",
+      "title_en": "How Does Water Travel Up a Plant Stem?",
+      "title_te": "మొక్క కాండంలో నీరు పైకి ఎలా ప్రయాణిస్తుంది?",
+      "body_en": [
+        "Plants need water to stay firm, transport dissolved minerals and carry out photosynthesis in their leaves. Most water enters a plant through its roots, but many leaves are well above the soil. A network of tiny tubes inside the plant helps move water from the roots through the stem towards the leaves.",
+        "This activity uses celery because its pale stem makes coloured water easier to see. You need a fresh celery stalk with leaves, a clear glass, water, food colouring and a notebook. Food colouring is only a visual tracer for this experiment; it is not plant food.",
+        "Ask an adult to trim a small amount from the bottom of the celery stalk so that the water-conducting tissues are freshly exposed. Pour water into the glass until it is about one-third full, add a few drops of food colouring and stir. Place the celery upright in the coloured water, keeping the leaves above the water.",
+        "Before waiting, write down a prediction: where do you think the colour will appear first, and why? Look at the cut base and the leaf veins after one hour, several hours and the next day. Record the time and what you see. The colour may take time to become visible, depending on the stalk and room conditions.",
+        "You may notice coloured lines in the stem or small coloured areas in the leaf veins. The coloured water has moved through water-conducting tissue called xylem. Xylem consists of connected cells that form pathways from roots through stems to leaves. Water movement is supported by several processes, including evaporation from leaves, cohesion between water molecules and adhesion to the xylem walls.",
+        "When water evaporates from tiny openings in leaves, it helps pull more water upwards through the xylem. This process is called transpiration. The experiment shows the route taken by water, but the food colouring does not reproduce every detail of how a living plant transports water. It also does not show photosynthesis directly.",
+        "Compare a celery stalk placed in coloured water with another stalk kept in plain water, if you have enough materials. Keep both in the same place and use similar stalks. The coloured stalk may show visible dye pathways, while the plain-water stalk provides a comparison. Change only one condition at a time when you want a fair test.",
+        "Plants use water for photosynthesis, cooling and maintaining cell pressure that helps leaves and stems stay firm. Different plants transport water at different rates depending on species, temperature, humidity and water availability. Do not eat the celery after the activity; wash the glass and your hands when finished."
+      ],
+      "body_te": [
+        "మొక్కలు దృఢంగా ఉండటానికి, కరిగిన ఖనిజాలను తరలించడానికి, ఆకుల్లో కిరణజన్య సంయోగక్రియ జరపడానికి నీరు అవసరం. ఎక్కువ నీరు వేర్ల ద్వారా మొక్కలోకి ప్రవేశిస్తుంది. కానీ ఆకులు నేలపై చాలా ఎత్తులో ఉంటాయి. వేర్ల నుంచి కాండం గుండా ఆకుల వరకు నీటిని తీసుకెళ్లే సూక్ష్మ గొట్టాల వ్యవస్థ మొక్కలో ఉంటుంది.",
+        "సెలరీ కాండం లేత రంగులో ఉండటం వల్ల రంగు కలిపిన నీటి ప్రయాణాన్ని సులభంగా గమనించవచ్చు. ఈ ప్రయోగానికి ఆకులతో ఉన్న తాజా సెలరీ కాండం, పారదర్శక గ్లాసు, నీరు, ఆహార రంగు, నోట్‌బుక్ అవసరం. ఆహార రంగు నీటి మార్గాన్ని చూపించే సూచిక మాత్రమే; అది మొక్కకు ఆహారం కాదు.",
+        "కాండం అడుగు భాగాన్ని కొద్దిగా కత్తిరించి నీటిని తీసుకెళ్లే కణజాలం బయటపడేలా చేయడానికి పెద్దవారి సహాయం తీసుకోండి. గ్లాసులో మూడో వంతు వరకు నీరు పోసి కొన్ని చుక్కల ఆహార రంగు వేసి కలపండి. సెలరీ కాండాన్ని అందులో నిలువుగా ఉంచండి; ఆకులు నీటికి పైన ఉండాలి.",
+        "ప్రయోగం ప్రారంభించే ముందు ఒక అంచనాను రాయండి: రంగు మొదట ఎక్కడ కనిపిస్తుందని భావిస్తున్నారు? ఎందుకు? ఒక గంట తర్వాత, కొన్ని గంటల తర్వాత, మరుసటి రోజు కాండం అడుగు భాగం, ఆకుల నరాలను పరిశీలించండి. సమయంతో పాటు కనిపించిన మార్పులను నమోదు చేయండి. కాండం స్వభావం, గది పరిస్థితులపై ఆధారపడి రంగు కనిపించడానికి సమయం పట్టవచ్చు.",
+        "కాండంలో రంగు గీతలు లేదా ఆకుల నరాల్లో చిన్న రంగు మచ్చలు కనిపించవచ్చు. రంగు కలిసిన నీరు జైలమ్ అనే నీటిని రవాణా చేసే కణజాలం గుండా ప్రయాణించింది. జైలమ్‌లో అనుసంధానమైన కణాలు వేర్ల నుంచి కాండం గుండా ఆకుల వరకు నీరు వెళ్లే మార్గాలను ఏర్పరుస్తాయి. నీటి అణువుల మధ్య ఆకర్షణ, జైలమ్ గోడలకు అంటుకునే లక్షణం, ఆకుల నుంచి నీరు ఆవిరవడం వంటి ప్రక్రియలు నీటి కదలికకు తోడ్పడతాయి.",
+        "ఆకులలోని సూక్ష్మ రంధ్రాల ద్వారా నీరు ఆవిరైనప్పుడు, జైలమ్‌లో మరింత నీరు పైకి లాగబడుతుంది. దీనిని వాష్పోత్సర్జనం అంటారు. ఈ ప్రయోగం నీరు ప్రయాణించే మార్గాన్ని చూపుతుంది; అయితే ఆహార రంగు ఉన్న నీరు జీవ మొక్కలో జరిగే ప్రతి ప్రక్రియను పూర్తిగా చూపించదు. కిరణజన్య సంయోగక్రియను కూడా ఇది నేరుగా చూపదు.",
+        "సాధ్యమైతే ఒక సెలరీ కాండాన్ని రంగు నీటిలో, మరొకదాన్ని సాధారణ నీటిలో ఉంచి పోల్చండి. రెండింటినీ ఒకే ప్రదేశంలో ఉంచి, దాదాపు ఒకే పరిమాణం ఉన్న కాండాలను ఎంచుకోండి. రంగు నీటిలోని కాండంలో రంగు మార్గాలు కనిపించవచ్చు; సాధారణ నీటిలోని కాండం పోలిక కోసం ఉపయోగపడుతుంది. సరైన పరీక్ష కోసం ఒకేసారి ఒక పరిస్థితినే మార్చండి.",
+        "మొక్కలు కిరణజన్య సంయోగక్రియ, చల్లదనం, కణాల్లో ఒత్తిడిని నిలుపుకోవడానికి నీటిని ఉపయోగిస్తాయి. నీటి రవాణా వేగం మొక్క రకం, ఉష్ణోగ్రత, తేమ, నీటి లభ్యతపై ఆధారపడి మారుతుంది. ప్రయోగం తర్వాత సెలరీని తినకండి; గ్లాసును, చేతులను శుభ్రం చేసుకోండి."
+      ]
+    },
+    {
+      "id": "science-13",
+      "title_en": "Which Cover Keeps Ice from Melting Quickly?",
+      "title_te": "మంచు త్వరగా కరగకుండా ఏ కవచం సహాయపడుతుంది?",
+      "body_en": [
+        "An ice cube melts when it gains enough thermal energy from its warmer surroundings. Heat naturally moves from a warmer place to a cooler place. A material that slows this transfer is called an insulator. Insulation does not create cold; it slows the rate at which heat reaches the ice.",
+        "You can compare simple coverings using three similar ice cubes, three identical plates, a dry cotton cloth, paper and a timer. Ask an adult to prepare ice cubes of similar size. Work on a tray so that melting water does not make the floor slippery.",
+        "Put one ice cube uncovered on the first plate. Wrap the second cube loosely in the dry cloth and the third cube loosely in paper. Keep all three plates side by side in the same shaded room, away from sunlight, fans and heaters. Start the timer when all cubes are placed.",
+        "At regular intervals, such as every five minutes, observe the cubes without moving them more than necessary. Record the approximate size of each cube or take a photograph from the same angle. Also note the room conditions. Continue until the difference is clear or the cubes have mostly melted.",
+        "Compare the results rather than guessing which cover should win. A cloth may trap still air in its fibres and slow heat transfer. Paper can also trap air, while a thin covering may have little effect. The result depends on thickness, dryness, how tightly the material is wrapped and how much warm air can reach the ice.",
+        "Heat can reach the ice in more than one way. Conduction transfers energy through materials that touch; convection transfers energy through moving air or water; radiation transfers energy by electromagnetic waves. A cover can affect these processes differently. For a fair comparison, keep the ice size, plates, location and observation times as similar as possible.",
+        "Repeat the test on another day if possible. Change only one factor, such as the covering material, and keep the other conditions the same. If one cube melts more slowly, the result supports the idea that its covering reduced heat transfer in that setup; it does not prove that the material is always the best insulator in every situation.",
+        "Insulating materials are used in lunch bags, building walls, cool boxes and winter clothing to slow unwanted heat transfer. The same science helps keep hot objects warm as well as keeping cold objects cold. Do not eat the experimental ice, wipe up spills promptly and wash your hands after handling the materials."
+      ],
+      "body_te": [
+        "మంచు ముక్క చుట్టూ ఉన్న వాతావరణం దానికంటే వెచ్చగా ఉన్నప్పుడు, మంచు ఉష్ణశక్తిని గ్రహించి కరుగుతుంది. ఉష్ణం సాధారణంగా ఎక్కువ ఉష్ణోగ్రత ఉన్న ప్రాంతం నుంచి తక్కువ ఉష్ణోగ్రత ఉన్న ప్రాంతానికి ప్రయాణిస్తుంది. ఈ ఉష్ణ బదిలీని నెమ్మదింపజేసే పదార్థాన్ని ఉష్ణ నిరోధకం అంటారు. నిరోధకం చలిని సృష్టించదు; మంచుకు ఉష్ణం చేరే వేగాన్ని తగ్గిస్తుంది.",
+        "మూడు ఒకే పరిమాణానికి దగ్గరగా ఉన్న మంచు ముక్కలు, మూడు ఒకే రకమైన ప్లేట్లు, పొడి పత్తి గుడ్డ, కాగితం, సమయాన్ని కొలిచే పరికరం అవసరం. ఒకే పరిమాణంలో మంచు ముక్కలను సిద్ధం చేయడానికి పెద్దవారి సహాయం తీసుకోండి. కరిగిన నీరు నేలపై పడి జారకుండా ఉండేందుకు ట్రే మీద పని చేయండి.",
+        "మొదటి ప్లేటుపై ఒక మంచు ముక్కను కప్పకుండా ఉంచండి. రెండో ముక్కను పొడి గుడ్డతో వదులుగా చుట్టండి. మూడో ముక్కను కాగితంతో వదులుగా చుట్టండి. మూడు ప్లేట్లను ఒకే నీడ ఉన్న గదిలో పక్కపక్కన ఉంచండి. ఎండ, ఫ్యాన్, హీటర్‌కు దూరంగా ఉంచి, మూడు ముక్కలను పెట్టిన వెంటనే సమయాన్ని ప్రారంభించండి.",
+        "ప్రతి ఐదు నిమిషాలకు ఒకసారి మంచు ముక్కలను కదపకుండా గమనించండి. ప్రతి ముక్క పరిమాణాన్ని సుమారుగా నమోదు చేయండి లేదా ఒకే కోణం నుంచి ఫోటో తీయండి. గది పరిస్థితులను కూడా రాయండి. తేడా స్పష్టంగా కనిపించే వరకు లేదా మంచు ఎక్కువగా కరిగే వరకు పరిశీలన కొనసాగించండి.",
+        "ఏ కవచం ఉత్తమమో ముందుగానే ఊహించకుండా ఫలితాలను పోల్చండి. గుడ్డలోని నారల మధ్య చిక్కుకున్న గాలి ఉష్ణ బదిలీని తగ్గించవచ్చు. కాగితం కూడా కొంత గాలిని నిలుపుకోవచ్చు. అయితే పదార్థం మందం, పొడిగా ఉందా లేదా, ఎంత బిగుతుగా చుట్టారు, వెచ్చని గాలి ఎంతవరకు చేరుతుంది అనే అంశాలపై ఫలితం ఆధారపడి ఉంటుంది.",
+        "మంచుకు ఉష్ణం అనేక మార్గాల్లో చేరుతుంది. తాకుతున్న పదార్థాల ద్వారా ఉష్ణం ప్రయాణించడాన్ని వాహకత అంటారు. కదులుతున్న గాలి లేదా నీటి ద్వారా ఉష్ణం బదిలీ కావడాన్ని సంవహనం అంటారు. విద్యుదయస్కాంత తరంగాల ద్వారా ఉష్ణం చేరడాన్ని వికిరణం అంటారు. ఒక కవచం ఈ మూడు మార్గాలపై వేర్వేరు ప్రభావాలు చూపవచ్చు.",
+        "సాధ్యమైతే మరో రోజు ప్రయోగాన్ని మళ్లీ చేయండి. కవచ పదార్థాన్ని మాత్రమే మార్చి, మిగతా పరిస్థితులను ఒకేలా ఉంచండి. ఒక మంచు ముక్క నెమ్మదిగా కరిగితే, ఆ ప్రయోగ పరిస్థితుల్లో ఆ కవచం ఉష్ణ బదిలీని తగ్గించిందని చెప్పవచ్చు. ప్రతి పరిస్థితిలో అదే పదార్థం ఉత్తమ నిరోధకం అని మాత్రం నిర్ధారించలేం.",
+        "లంచ్ బ్యాగులు, భవనాల గోడలు, కూల్ బాక్సులు, చలికాలపు దుస్తుల్లో ఉష్ణ నిరోధక పదార్థాలు ఉపయోగిస్తారు. ఇవి చల్లని వస్తువులు చల్లగా ఉండటానికే కాకుండా వేడి వస్తువులు వేడిగా ఉండటానికీ సహాయపడతాయి. ప్రయోగంలో వాడిన మంచును తినకండి; చిందిన నీటిని వెంటనే తుడిచి చేతులు కడుక్కోండి."
+      ]
+    },
+    {
+      "id": "science-14",
+      "title_en": "How Does Plant Cover Protect Soil from Erosion?",
+      "title_te": "మొక్కల కవచం నేల కోతను ఎలా తగ్గిస్తుంది?",
+      "body_en": [
+        "Soil erosion is the removal of the top layer of soil by water, wind or other forces. The topsoil is especially valuable because it contains organic matter and nutrients that help plants grow. When heavy rain falls on bare ground, drops can loosen soil particles and flowing water can carry them away.",
+        "Plants help protect soil in several ways. Leaves and low-growing ground cover reduce the direct impact of raindrops. Stems slow water flowing across the surface. Roots hold soil particles together and create spaces that allow some water to soak into the ground instead of running away.",
+        "To model this, you need two shallow trays, equal amounts of soil, grass pieces or leaf litter, two collection bowls and a cup of water. Work outdoors or on a waterproof surface. Ask an adult to help arrange the trays and clean up afterwards.",
+        "Put the same depth and amount of soil in both trays. Leave the soil in the first tray bare. Cover the surface of the second tray with a similar layer of grass pieces or leaves. Raise one end of each tray by the same amount so both have an equal gentle slope. Place a bowl below the lower end of each tray.",
+        "Pour the same measured amount of water slowly and evenly over the upper end of each tray. Do not pour from a great height or use a strong stream, because that would make the test less controlled. Observe the water entering each bowl and the soil left in the trays.",
+        "Compare the collected water. Is one sample muddier or does it contain more visible soil? Did the bare tray lose more soil? Record what you see instead of writing what you expected to see. Repeat the test if possible, keeping the soil amount, slope, water volume and pouring speed the same.",
+        "The plant-covered tray may lose less soil because the cover softens the impact of water and slows surface flow. In real landscapes, roots also bind soil below the surface, while leaves and plant litter protect the top. The model uses loose cover and does not fully reproduce living roots, real rainfall or different soil types.",
+        "On hillsides, farms and riverbanks, vegetation can reduce erosion when combined with suitable land management. Farmers may use cover crops, contour planting, hedges or grass strips. However, plants alone cannot prevent every landslide or erosion event; slope, soil, rainfall intensity and drainage also matter.",
+        "The key idea is that plant cover protects soil by reducing the force of raindrops, slowing runoff and helping hold soil in place. Keep the test small, do not pour muddy water into drains, wash your hands after handling soil and return the soil to a garden area."
+      ],
+      "body_te": [
+        "నీరు, గాలి లేదా ఇతర శక్తుల వల్ల నేల పైపొర తొలగిపోవడాన్ని నేల కోత అంటారు. పైపొరలో మొక్కల పెరుగుదలకు అవసరమైన సేంద్రియ పదార్థాలు, పోషకాలు ఎక్కువగా ఉంటాయి. ఖాళీ నేలపై భారీ వర్షం పడినప్పుడు చినుకుల దెబ్బకు మట్టి కణాలు విడిపోతాయి; ప్రవహించే నీరు వాటిని కొట్టుకుపోతుంది.",
+        "మొక్కలు నేలను అనేక విధాలుగా కాపాడతాయి. ఆకులు, నేలపై పెరిగే చిన్న మొక్కలు వర్షపు చినుకుల నేర ప్రభావాన్ని తగ్గిస్తాయి. కాండాలు నేలపై ప్రవహించే నీటి వేగాన్ని తగ్గిస్తాయి. వేర్లు మట్టి కణాలను బిగించి ఉంచుతాయి. వాటి చుట్టూ ఏర్పడే ఖాళీల ద్వారా కొంత నీరు నేలలోకి ఇంకుతుంది.",
+        "ఈ విషయాన్ని నమూనాగా పరీక్షించడానికి రెండు వెడల్పాటి ట్రేలు, సమాన పరిమాణంలో మట్టి, గడ్డి ముక్కలు లేదా ఎండిన ఆకులు, నీటిని సేకరించే రెండు గిన్నెలు, ఒక కప్పు నీరు అవసరం. బయట లేదా నీరు చిందినా ఇబ్బంది లేని ప్రదేశంలో చేయండి. ట్రేలను అమర్చడానికి పెద్దవారి సహాయం తీసుకోండి.",
+        "రెండు ట్రేలలో ఒకే లోతు, పరిమాణంలో మట్టి వేయండి. మొదటి ట్రేలోని మట్టిని కప్పకుండా వదిలేయండి. రెండో ట్రే ఉపరితలంపై సమానంగా గడ్డి లేదా ఆకుల పొర పరచండి. రెండు ట్రేల ఒక చివరను ఒకే ఎత్తులో పైకి ఎత్తి, ఒకే స్వల్ప వాలు కల్పించండి. దిగువ చివర నుంచి బయటకు వచ్చే నీటిని సేకరించేందుకు గిన్నెలు పెట్టండి.",
+        "కొలిచిన ఒకే పరిమాణంలో నీటిని ప్రతి ట్రే పై భాగంలో నెమ్మదిగా, సమానంగా పోయండి. ఎక్కువ ఎత్తు నుంచి లేదా బలమైన ధారగా పోయకండి; అలా చేస్తే పరీక్షలో నియంత్రణ ఉండదు. ప్రతి గిన్నెలో చేరే నీటిని, ట్రేలో మిగిలిన మట్టిని గమనించండి.",
+        "సేకరించిన నీటిని పోల్చండి. ఏ గిన్నెలో నీరు ఎక్కువ మసకగా ఉంది? ఏదైనా నీటిలో ఎక్కువ మట్టి కనిపిస్తోందా? కప్పని ట్రే నుంచి ఎక్కువ మట్టి కొట్టుకుపోయిందా? మీరు ఊహించిన ఫలితాన్ని కాకుండా నిజంగా గమనించిన విషయాన్ని నమోదు చేయండి. సాధ్యమైతే మట్టి పరిమాణం, వాలు, నీటి పరిమాణం, పోసే వేగం ఒకేలా ఉంచి మళ్లీ పరీక్షించండి.",
+        "మొక్కల కవచం ఉన్న ట్రే నుంచి తక్కువ మట్టి కొట్టుకుపోవచ్చు. ఎందుకంటే ఆకులు, గడ్డి నీటి చినుకుల దెబ్బను తగ్గించి, ఉపరితల ప్రవాహాన్ని నెమ్మదింపజేస్తాయి. నిజమైన నేలలో వేర్లు లోపలి మట్టిని కూడా బిగించి ఉంచుతాయి. ఈ నమూనా జీవ వేర్లు, నిజమైన వర్షం, అన్ని రకాల నేల పరిస్థితులను పూర్తిగా చూపించదు.",
+        "కొండ వాలులు, పొలాలు, నదీ తీరాల్లో మొక్కల పెరుగుదల నేల కోతను తగ్గించడంలో సహాయపడుతుంది. రైతులు కవర్ పంటలు, వాలుకు అడ్డంగా వరుసల సాగు, పొదల కంచెలు, గడ్డి పట్టీలు ఉపయోగించవచ్చు. అయితే ప్రతి కొండచరియ విరిగిపడటాన్ని లేదా నేల కోతను మొక్కలు మాత్రమే ఆపలేవు; వాలు, నేల రకం, వర్ష తీవ్రత, నీటి పారుదల కూడా ముఖ్యం.",
+        "మొక్కల కవచం వర్షపు చినుకుల ప్రభావాన్ని తగ్గించి, నీటి ప్రవాహాన్ని నెమ్మదింపజేసి, మట్టిని ఒకచోట నిలిపి నేలను కాపాడుతుంది అనేదే ప్రధాన భావం. ప్రయోగాన్ని చిన్న స్థాయిలో చేయండి. బురద నీటిని కాలువల్లో పోయకండి. మట్టిని తాకిన తర్వాత చేతులు కడుక్కొని, మిగిలిన మట్టిని తోటలో వేయండి."
+      ]
+    },
+    {
+      "id": "science-15",
+      "title_en": "Can a Magnet Pull an Object Through Other Materials?",
+      "title_te": "ఇతర పదార్థాల గుండా అయస్కాంతం వస్తువును ఆకర్షించగలదా?",
+      "body_en": [
+        "A magnet can attract certain materials without touching them. The region around a magnet where magnetic forces can act is called its magnetic field. The field is invisible, but its effects can be observed when a magnet moves an iron or steel object.",
+        "For a safe test, use a small bar magnet, one steel paper clip, sheets of paper, thin cardboard and a thin plastic sheet. Keep small magnets and paper clips away from very young children because they can be swallowed. Do not place magnets near devices or cards that may be affected by magnets.",
+        "Put the paper clip on a flat table. Hold the magnet a short distance above it and move the magnet slowly. The clip may slide along beneath it. First try without any material between them so you know how the magnet behaves in the simplest condition.",
+        "Now place one sheet of paper between the magnet and the paper clip. Repeat the same movement while keeping the magnet at approximately the same distance. Try again with thin cardboard and then with the plastic sheet. Record whether the clip follows the magnet in each test.",
+        "Most thin paper, cardboard and plastic do not block the magnetic field completely, so the magnet may still attract the steel clip through them. The extra distance can make the attraction weaker. If the material is thicker or the magnet is farther away, the clip may stop moving.",
+        "The paper clip is attracted because it contains iron or steel, which are ferromagnetic materials. Not every metal is attracted strongly by an ordinary magnet; for example, aluminium and copper are not attracted in the same way. A magnet does not pull every object through every material.",
+        "For a fair comparison, use the same magnet, clip, movement and approximate spacing each time. Add only one layer at a time. You can test two sheets of paper after the single-sheet test, but do not change the magnet and the barrier thickness together. Record observations, including cases where the clip does not move.",
+        "This experiment demonstrates that magnetic effects can act across a gap and through many non-magnetic materials. It does not mean the magnet can attract every material or work equally well at any distance. Magnetic fields are used in electric motors, speakers, door catches, recycling equipment and medical imaging systems.",
+        "After the activity, return the magnet and paper clips to a safe place. Never swallow a magnet or put one in your mouth. If a small magnet is swallowed, it can cause a serious medical emergency and an adult must seek urgent medical help."
+      ],
+      "body_te": [
+        "అయస్కాంతం కొన్ని పదార్థాలను తాకకుండానే ఆకర్షించగలదు. అయస్కాంత బలం పనిచేసే దాని చుట్టూ ఉన్న ప్రాంతాన్ని అయస్కాంత క్షేత్రం అంటారు. అది కంటికి కనిపించదు. కానీ ఇనుము లేదా ఉక్కుతో చేసిన వస్తువును అయస్కాంతం కదిలించినప్పుడు దాని ప్రభావాన్ని గమనించవచ్చు.",
+        "ఈ పరీక్షకు చిన్న బార్ అయస్కాంతం, ఒక స్టీల్ పేపర్ క్లిప్, కాగితపు షీట్లు, పలుచని కార్డ్‌బోర్డ్, పలుచని ప్లాస్టిక్ షీట్ అవసరం. చిన్న అయస్కాంతాలు, పేపర్ క్లిప్‌లను చిన్నపిల్లలకు దూరంగా ఉంచండి; అవి మింగే ప్రమాదం ఉంది. అయస్కాంత ప్రభావానికి లోనయ్యే పరికరాలు లేదా కార్డుల దగ్గర అయస్కాంతాన్ని ఉంచకండి.",
+        "పేపర్ క్లిప్‌ను సమతలమైన బల్లపై ఉంచండి. దాని పైన కొద్దిగా ఎత్తులో అయస్కాంతాన్ని పట్టుకుని నెమ్మదిగా కదపండి. క్లిప్ కూడా దాని వెంట జారుతూ కదలవచ్చు. మొదట మధ్యలో ఏ పదార్థమూ లేకుండా పరీక్షించండి. అప్పుడు అయస్కాంతం సాధారణంగా ఎలా పనిచేస్తుందో తెలుస్తుంది.",
+        "ఇప్పుడు అయస్కాంతం, పేపర్ క్లిప్ మధ్య ఒక కాగితపు షీట్ ఉంచండి. అయస్కాంతాన్ని దాదాపు అదే దూరంలో ఉంచి మళ్లీ కదపండి. తర్వాత పలుచని కార్డ్‌బోర్డ్, ప్లాస్టిక్ షీట్‌తో పరీక్షించండి. ప్రతి పరీక్షలో క్లిప్ అయస్కాంతాన్ని అనుసరించిందా లేదా నమోదు చేయండి.",
+        "కాగితం, పలుచని కార్డ్‌బోర్డ్, ప్లాస్టిక్ అయస్కాంత క్షేత్రాన్ని పూర్తిగా అడ్డుకోవు. అందువల్ల వాటి గుండా కూడా అయస్కాంతం స్టీల్ క్లిప్‌ను ఆకర్షించవచ్చు. అయితే మధ్యలో పదార్థం ఉండటం వల్ల దూరం పెరిగి ఆకర్షణ బలం తగ్గవచ్చు. పదార్థం మరీ మందంగా ఉన్నా లేదా అయస్కాంతం మరీ దూరంగా ఉన్నా క్లిప్ కదలకపోవచ్చు.",
+        "పేపర్ క్లిప్‌లో ఇనుము లేదా ఉక్కు ఉండటం వల్ల అది అయస్కాంతానికి ఆకర్షితమవుతుంది. ఇవి ఫెరోమాగ్నెటిక్ పదార్థాలు. ప్రతి లోహం సాధారణ అయస్కాంతానికి బలంగా ఆకర్షితమవదు. ఉదాహరణకు అల్యూమినియం, రాగి ఇనుములా ప్రవర్తించవు. అయస్కాంతం ప్రతి వస్తువునూ, ప్రతి పదార్థం గుండా ఒకేలా ఆకర్షించదు.",
+        "సరైన పోలిక కోసం ప్రతిసారి అదే అయస్కాంతం, క్లిప్, కదలిక, దాదాపు ఒకే దూరం ఉపయోగించండి. ఒక్కోసారి ఒక పొర మాత్రమే జోడించండి. ఒక కాగితపు షీట్‌తో పరీక్షించిన తర్వాత రెండు షీట్లను పరీక్షించవచ్చు. అయస్కాంతం, మధ్యలోని పదార్థం మందం రెండింటినీ ఒకేసారి మార్చకండి. క్లిప్ కదలని సందర్భాలను కూడా నమోదు చేయండి.",
+        "అయస్కాంత ప్రభావం కొంత ఖాళీ దూరం మీదుగా, అయస్కాంతం కాని అనేక పదార్థాల గుండా పనిచేయగలదని ఈ ప్రయోగం చూపిస్తుంది. అయితే ప్రతి పదార్థాన్ని ఏ దూరంలోనైనా అయస్కాంతం ఆకర్షిస్తుందని దీని అర్థం కాదు. విద్యుత్ మోటార్లు, స్పీకర్లు, తలుపుల లాక్‌లు, రీసైక్లింగ్ యంత్రాలు, వైద్య చిత్రీకరణ పరికరాల్లో అయస్కాంత క్షేత్రాలను ఉపయోగిస్తారు.",
+        "ప్రయోగం తర్వాత అయస్కాంతం, పేపర్ క్లిప్‌లను సురక్షితమైన చోట పెట్టండి. అయస్కాంతాన్ని ఎప్పుడూ మింగకండి లేదా నోటిలో పెట్టకండి. చిన్న అయస్కాంతం మింగితే తీవ్రమైన వైద్య అత్యవసర పరిస్థితి ఏర్పడవచ్చు; వెంటనే పెద్దవారు అత్యవసర వైద్య సహాయం పొందాలి."
+      ]
+    },
+    {
+      "id": "science-16",
+      "title_en": "How Can a Bag Model the Water Cycle?",
+      "title_te": "సంచితో నీటి చక్రాన్ని ఎలా నమూనాగా చూపించవచ్చు?",
+      "body_en": [
+        "Earth's water is constantly moving between the oceans, land and atmosphere. The Sun provides energy that causes water at the surface to evaporate. Water vapour rises, cools and can condense into tiny droplets that form clouds. Water returns to the surface as precipitation, such as rain or snow, and the cycle continues.",
+        "A sealed clear bag attached to a bright window can model two important parts of this cycle: evaporation and condensation. You need a resealable transparent plastic bag, a small amount of water, a washable marker and tape. Ask an adult to help attach the bag securely and choose a safe window.",
+        "Pour a shallow amount of water into the bottom of the bag. Draw a line at the water level with the marker and seal the bag completely. Check that it does not leak. Tape it upright to the inside of a bright window where it receives light, but keep it away from hot surfaces and direct contact with heaters.",
+        "Before you wait, predict what you might see on the inside of the bag and explain why. Observe it after a few hours and again the next day. Look for tiny droplets on the inner surface above the water line. You may see droplets join together, grow larger and run down the plastic.",
+        "Light warms the water in the bag. Some liquid water changes into invisible water vapour; this change is called evaporation. When water vapour touches a cooler part of the bag, it loses energy and changes back into liquid droplets. This process is condensation. The droplets are visible, but water vapour itself is invisible.",
+        "As droplets become larger, gravity can pull them down the inside of the bag. This resembles part of how water droplets in clouds grow and eventually fall, although the bag does not reproduce cloud formation, wind, changing air pressure or real rainfall. The model shows only selected stages of the water cycle.",
+        "Try placing a second sealed bag in a less sunny location, keeping the amount of water and bag type the same. Compare the number or size of visible droplets after the same amount of time. The warmer location may show faster evaporation, but room temperature, sunlight and the bag's surface temperature all influence the result.",
+        "In nature, water evaporates from oceans, lakes, rivers and wet soil; plants also release water vapour through transpiration. Water vapour condenses in the atmosphere and returns as precipitation. Some water flows into rivers and oceans, while some soaks into the ground and becomes groundwater.",
+        "Write a short record with your prediction, observations and explanation. Do not open or drink the water in the bag. Remove the bag with adult help, wipe any condensation from the window and reuse or recycle the plastic appropriately. The main lesson is that water changes state and moves through a continuous cycle powered largely by the Sun and gravity."
+      ],
+      "body_te": [
+        "భూమిపై ఉన్న నీరు సముద్రాలు, నేల, వాతావరణం మధ్య నిరంతరం ప్రయాణిస్తుంది. సూర్యుడి శక్తి వల్ల ఉపరితలంలోని నీరు ఆవిరవుతుంది. నీటి ఆవిరి పైకి వెళ్లి చల్లబడినప్పుడు చిన్న నీటి బిందువులుగా ఘనీభవించి మేఘాలు ఏర్పడటానికి సహాయపడుతుంది. వర్షం లేదా మంచు రూపంలో నీరు మళ్లీ భూమిపైకి చేరుతుంది. ఈ చక్రం కొనసాగుతూనే ఉంటుంది.",
+        "వెలుతురు వచ్చే కిటికీకి పారదర్శకంగా మూసే సంచిని అంటించి, నీటి చక్రంలోని రెండు ముఖ్య దశలైన ఆవిరీభవనం, ఘనీభవనాన్ని నమూనాగా చూపించవచ్చు. దీనికి మూసే పారదర్శక ప్లాస్టిక్ సంచి, కొద్దిగా నీరు, తుడిచేయగల మార్కర్, టేప్ అవసరం. సంచిని సురక్షితంగా అంటించేందుకు పెద్దవారి సహాయం తీసుకోండి.",
+        "సంచి అడుగు భాగంలో కొద్దిగా నీరు పోయండి. నీటి మట్టం వద్ద మార్కర్‌తో గీత గీయండి. సంచిని పూర్తిగా మూసి, నీరు బయటకు రావడం లేదని చూసుకోండి. వెలుతురు వచ్చే కిటికీ లోపలి వైపున నిలువుగా టేప్‌తో అంటించండి. వేడిగా ఉండే ఉపరితలాలు, హీటర్లకు దూరంగా ఉంచండి.",
+        "కొంతసేపు వేచి ఉండే ముందు సంచి లోపలి భాగంలో ఏమి కనిపించవచ్చో అంచనా వేసి, ఎందుకు అలా అనుకుంటున్నారో రాయండి. కొన్ని గంటల తర్వాత, మరుసటి రోజు మళ్లీ గమనించండి. నీటి మట్టానికి పైన సంచి లోపలి గోడపై చిన్న బిందువులు ఏర్పడ్డాయా చూడండి. అవి కలసి పెద్దవై ప్లాస్టిక్‌పై కిందికి జారవచ్చు.",
+        "వెలుతురు సంచిలోని నీటిని వేడిచేస్తుంది. ద్రవరూపంలోని నీటిలో కొంత భాగం కనిపించని నీటి ఆవిరిగా మారుతుంది. దీనిని ఆవిరీభవనం అంటారు. నీటి ఆవిరి సంచిలోని చల్లని భాగాన్ని తాకినప్పుడు శక్తిని కోల్పోయి మళ్లీ ద్రవ బిందువులుగా మారుతుంది. ఈ మార్పును ఘనీభవనం అంటారు. బిందువులు కనిపిస్తాయి; నీటి ఆవిరి మాత్రం కంటికి కనిపించదు.",
+        "బిందువులు పెద్దవైనప్పుడు గురుత్వాకర్షణ వల్ల సంచి లోపలి గోడపై కిందికి జారవచ్చు. మేఘాల్లో నీటి బిందువులు పెరిగి చివరకు వర్షంగా పడే ప్రక్రియలోని కొంత భాగాన్ని ఇది పోలి ఉంటుంది. అయితే సంచి నమూనా మేఘాల ఏర్పాటును, గాలిని, వాయు పీడన మార్పులను లేదా నిజమైన వర్షాన్ని పూర్తిగా చూపించదు.",
+        "రెండో సంచిలో అదే పరిమాణం నీరు వేసి, తక్కువ ఎండ వచ్చే ప్రదేశంలో ఉంచండి. సంచి రకం, నీటి పరిమాణం ఒకేలా ఉంచి, ఒకే సమయం తర్వాత రెండు సంచులను పోల్చండి. ఎక్కువ వెలుతురు ఉన్న చోట ఆవిరీభవనం వేగంగా జరగవచ్చు. అయితే గది ఉష్ణోగ్రత, సూర్యకాంతి, సంచి ఉపరితల ఉష్ణోగ్రత కూడా ఫలితాన్ని ప్రభావితం చేస్తాయి.",
+        "ప్రకృతిలో సముద్రాలు, సరస్సులు, నదులు, తడి నేల నుంచి నీరు ఆవిరవుతుంది. మొక్కలు కూడా వాష్పోత్సర్జనం ద్వారా నీటి ఆవిరిని వాతావరణంలోకి విడుదల చేస్తాయి. వాతావరణంలోని ఆవిరి ఘనీభవించి వర్షం వంటి అవపాతంగా భూమికి తిరిగి వస్తుంది. కొంత నీరు నదుల ద్వారా సముద్రాలకు చేరుతుంది; మరికొంత నేలలోకి ఇంకి భూగర్భ జలంగా మారుతుంది.",
+        "మీ అంచనా, పరిశీలనలు, వాటికి శాస్త్రీయ వివరణను చిన్న నివేదికగా రాయండి. సంచిని తెరవకండి; అందులోని నీటిని తాగకండి. పెద్దవారి సహాయంతో సంచిని తీసి, కిటికీపై ఉన్న తేమను తుడవండి. ప్లాస్టిక్‌ను తగిన విధంగా మళ్లీ వాడండి లేదా రీసైకిల్ చేయండి. నీరు స్థితిని మార్చుకుంటూ సూర్యుడి శక్తి, గురుత్వాకర్షణ ప్రభావంతో నిరంతర చక్రంలో ప్రయాణిస్తుందనేదే ప్రధాన పాఠం."
       ]
     }
   ]
