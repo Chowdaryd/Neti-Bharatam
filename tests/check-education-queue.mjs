@@ -64,3 +64,6 @@ for (let i = 0; i < mathsBank.lessons.length; i++) {
 }
 assert.match(worker, /educationContentAlreadyUsed\(env,\[\["topic",topicKey\]/, "Curated Maths lessons must check canonical topic keys before insertion.");
 assert.match(worker, /\[\["topic",item\.topic_key\]\]/, "Generated Maths lessons must reserve canonical topic keys.");
+
+assert.match(worker, /"ratio in everyday comparisons":"ratio and direct proportion"/, "Curriculum aliases must map to the canonical bank topic to prevent renamed repeats.");
+assert.match(worker, /"probability and data interpretation":"basic probability sample space"/, "Probability curriculum variants must share one canonical topic key.");
