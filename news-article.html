@@ -153,19 +153,18 @@ html.nb-news-embed .news-reader-body th,html.nb-news-embed .news-reader-body td{
  function renderActiveArticle(){
   if(!activePost)return;
   const lang=document.documentElement.lang||"en";
-  const shownTitle=lang==="hi"?activePost.title_hi:lang==="te"?activePost.title_te:activePost.title;
-  const shownBody=lang==="hi"?activePost.body_hi:lang==="te"?activePost.body_te:activePost.body;
-  const titleText=shownTitle|| (lang==="hi"?"अनुवाद तैयार किया जा रहा है।":lang==="te"?"అనువాదం సిద్ధమవుతోంది.":"Translation is being prepared.");
+  const shownTitle=lang==="hi"?activePost.title_hi:lang==="te"?activePost.title_te:(activePost.title_en||activePost.title);
+  const shownBody=lang==="hi"?activePost.body_hi:lang==="te"?activePost.body_te:(activePost.body_en||activePost.body);
+  const titleText=shownTitle&&shownBody?shownTitle:(lang==="hi"?"अनुवाद उपलब्ध नहीं है":lang==="te"?"అనువాదం అందుబాటులో లేదు":"Translation unavailable");
   title.textContent=titleText;document.title=titleText+" | Neti Bharatam";updateArticleSeo(activePost,titleText);
   meta.textContent=(lang==="te"?"ప్రచురణ: ":lang==="hi"?"प्रकाशित: ":"Published: ")+dateText(activePost.created_at);
   body.replaceChildren();
   if(shownBody)renderBody(shownBody);
-  else{const notice=document.createElement("p");notice.textContent=lang==="hi"?"पूरा अनुवाद अभी उपलब्ध नहीं है। मूल लेख को उसके स्थान पर नहीं दिखाया गया है।":lang==="te"?"పూర్తి అనువాదం ఇంకా అందుబాటులో లేదు. అసలు కథనాన్ని బదులుగా చూపించడం లేదు.":"The complete translation is not available yet; the original article is not being substituted.";body.append(notice);}
-  activeFollowups.forEach(item=>{
-   const h=document.createElement("h2");h.textContent=(lang==="hi"?item.title_hi:lang==="te"?item.title_te:item.title)||"Follow-up update";h.style.marginTop="28px";body.append(h);
-   const followBody=lang==="hi"?item.body_hi:lang==="te"?item.body_te:item.body;
+  else{const notice=document.createElement("p");notice.textContent=lang==="hi"?"पूरा अनुवाद तैयार होने तक यह लेख नहीं दिखाया जाएगा।":lang==="te"?"పూర్తి అనువాదం సిద్ధమయ్యే వరకు ఈ కథనాన్ని చూపించము.":"This article is hidden until its complete translation is ready.";body.append(notice);}
+  activeFollowups.forEach(item=>{if(lang!=="en"&&!(item["title_"+lang]&&item["body_"+lang]))return;
+   const h=document.createElement("h2");h.textContent=(lang==="hi"?item.title_hi:lang==="te"?item.title_te:(item.title_en||item.title))||"Follow-up update";h.style.marginTop="28px";body.append(h);
+   const followBody=lang==="hi"?item.body_hi:lang==="te"?item.body_te:(item.body_en||item.body);
    if(followBody)renderBody(followBody);
-   else{const notice=document.createElement("p");notice.textContent=lang==="hi"?"अनुवाद तैयार किया जा रहा है।":lang==="te"?"అనువాదం సిద్ధమవుతోంది.":"Translation is being prepared.";body.append(notice);}
   });
  }
  let articleLoadSequence=0;
