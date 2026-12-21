@@ -19,6 +19,8 @@ jobs:
         run: npm run test:pnl
       - name: Verify Stocks-only 50-share points and P&L extraction
         run: npm run test:stocks
+      - name: Verify Yahoo Finance NSE stock refresh schedule and quote validation
+        run: npm run test:stock-yahoo
       - name: Verify latest follow-up thread thumbnail Total P&L
         run: npm run test:thread-pnl
       - name: Verify D1 read throttling guards
