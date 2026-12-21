@@ -2184,7 +2184,7 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
     const dayNumber=Math.floor(Date.parse(date+"T00:00:00Z")/86400000);
     const grade=6+((dayNumber%5)+5)%5;
     const topics=EDUCATION_CURRICULUM_TOPICS[category][grade];
-    topicIdentity=String(topics[((dayNumber%topics.length)+topics.length)%topics.length]).toLocaleLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+    topicIdentity=String(topics[((dayNumber%topics.length)+topics.length)%topics.length]).toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
     topic="Target class: "+grade+" (Classes 6–10). Primary curriculum: a balanced combination of NCERT and Indian State Board learning objectives. Exact topic: "+topics[((dayNumber%topics.length)+topics.length)%topics.length]+
       "\nUse original explanations and examples; do not copy textbook passages, exercise questions, diagrams or distinctive wording. Keep the concept appropriate to the selected class and consistent with standard school-level science/mathematics. Choose a genuinely new angle not already covered by the existing bank or published content. Science must use established facts, distinguish observation from explanation, never invent experiment results, and use only low-risk household activities; no flames, mains electricity, toxic substances or dangerous pressure. Maths must show every calculation, independently verify the final answer, preserve units, and never invent a shortcut or rule.";
   }
