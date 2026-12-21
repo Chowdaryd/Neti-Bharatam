@@ -2243,10 +2243,10 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
   };
   const enLines=normalizeLines(bodyEn,"en"),teLines=normalizeLines(bodyTe,"te");
   const min=category==="stories"?20:category==="science"?8:14,max=category==="stories"?26:category==="science"?80:18;
-  const enWordCount=enLines.join(" ").split(/\\s+/).filter(Boolean).length;
-  const teWordCount=teLines.join(" ").split(/\\s+/).filter(Boolean).length;
+  const enWordCount=enLines.join(" ").split(/\s+/).filter(Boolean).length;
+  const teWordCount=teLines.join(" ").split(/\s+/).filter(Boolean).length;
   const contentTooShort=category==="science"?(enWordCount<260||teWordCount<170):false;
-  const duplicateTitle=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",enLines.join("\\n")],["body",teLines.join("\\n")]]);
+  const duplicateTitle=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",enLines.join("\n")],["body",teLines.join("\n")]]);
   if(!titleEn||!titleTe||titleEn.length>200||titleTe.length>200||
      enLines.length<min||enLines.length>max||teLines.length<min||teLines.length>max||
      contentTooShort||bodyEn.length>20000||bodyTe.length>24000||duplicateTitle) {
