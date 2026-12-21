@@ -2198,16 +2198,16 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
     "TITLE_EN: short English title",
     "TITLE_TE: short natural Telugu title",
     "BODY_EN:",
-    "English line 1",
-    "English line 2",
+    "English paragraph 1",
+    "English paragraph 2",
     "...",
     "END_BODY_EN",
     "BODY_TE:",
-    "తెలుగు లైన్ 1",
-    "తెలుగు లైన్ 2",
+    "తెలుగు పేరా 1",
+    "తెలుగు పేరా 2",
     "...",
     "END_BODY_TE",
-    "Keep each line short. Do not include marker names inside the lesson."
+    "Write readable paragraphs separated by blank lines; do not split the lesson into artificially short lines. Do not include marker names inside the lesson."
   ].join("\n");
   if(!env.AI||typeof env.AI.run!=="function") throw new Error("Workers AI binding AI is missing.");
   const ai=await env.AI.run(AI_MODEL,{
@@ -2215,7 +2215,7 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
       {role:"system",content:"Follow the exact plain-text marker format requested. Do not return JSON or commentary. Complete every section and every end marker."},
       {role:"user",content:prompt}
     ],
-    max_tokens:category==="stories"?4800:3200,
+    max_tokens:category==="stories"?4800:category==="science"?5200:3200,
     temperature:0.2
   });
   let raw=ai;
