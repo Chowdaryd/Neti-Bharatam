@@ -23,6 +23,7 @@ assert.doesNotMatch(worker, /translate\.googleapis\.com/);
 assert.match(worker, /row.source_hash!==expectedHashes.get/);
 assert.match(worker, /post_translations_v2/);
 assert.match(worker, /function splitPostTranslationSource/);
+assert.match(worker, /function isMarketTranslationPost/);
 assert.match(worker, /translation_source_lang/);
 assert.doesNotMatch(worker, /translateAndSavePost\(env,\s*post,\s*\[requestedLanguage\]\)/);
 assert.doesNotMatch(worker, /translateAndSavePost\(env,\s*item,\s*\[requestedLanguage\]\)/);
