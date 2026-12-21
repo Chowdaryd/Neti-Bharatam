@@ -2185,6 +2185,21 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
     const grade=6+((dayNumber%5)+5)%5;
     const topics=EDUCATION_CURRICULUM_TOPICS[category][grade];
     topicIdentity=String(topics[((dayNumber%topics.length)+topics.length)%topics.length]).toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+    if(category==="maths") {
+      const topicAliases={
+        "integers and number line operations":"integer addition subtraction number line",
+        "ratio in everyday comparisons":"ratio and direct proportion",
+        "comparing quantities percentages and profit loss":"percentage decomposition",
+        "simple linear equations":"linear equations balance method",
+        "squares square roots and patterns":"square numbers and square patterns",
+        "lines angles and triangle properties":"angle pairs lines and transversals",
+        "data handling and averages":"mean median mode data summary",
+        "mensuration of 2d and 3d shapes":"area of composite shapes",
+        "statistics and probability foundations":"basic probability sample space",
+        "probability and data interpretation":"basic probability sample space"
+      };
+      topicIdentity=topicAliases[topicIdentity]||topicIdentity;
+    }
     topic="Target class: "+grade+" (Classes 6–10). Primary curriculum: a balanced combination of NCERT and Indian State Board learning objectives. Exact topic: "+topics[((dayNumber%topics.length)+topics.length)%topics.length]+
       "\nUse original explanations and examples; do not copy textbook passages, exercise questions, diagrams or distinctive wording. Keep the concept appropriate to the selected class and consistent with standard school-level science/mathematics. Choose a genuinely new angle not already covered by the existing bank or published content. Science must use established facts, distinguish observation from explanation, never invent experiment results, and use only low-risk household activities; no flames, mains electricity, toxic substances or dangerous pressure. Maths must show every calculation, independently verify the final answer, preserve units, and never invent a shortcut or rule.";
   }
