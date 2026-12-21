@@ -857,3 +857,43 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
     padding: 12px 10px;
   }
 }
+
+
+/* Compact visitor-safety note placed in the reserved space beneath Trading Performance. */
+.digital-performance .visitor-note{
+  display:flex;
+  align-items:flex-start;
+  gap:12px;
+  width:100%;
+  box-sizing:border-box;
+  margin:22px 0 0;
+  padding:13px 17px;
+  border:1px solid #c8ddce;
+  border-left:5px solid #21834b;
+  border-radius:10px;
+  background:linear-gradient(110deg,#eaf5ed 0%,#fff 82%);
+  box-shadow:0 3px 12px rgba(22,54,37,.07);
+}
+.digital-performance .visitor-note-icon{
+  flex:0 0 38px;
+  width:38px;
+  height:38px;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:#d8eddf;
+  font-size:21px;
+}
+.digital-performance .visitor-note-content{min-width:0}
+.digital-performance .visitor-note h2{margin:0 0 4px;color:#123d32;font-size:16px;font-weight:800;line-height:1.25}
+.digital-performance .visitor-note p{margin:0 0 5px;color:#344b3e;font-size:12px;line-height:1.45}
+.digital-performance .visitor-note strong{display:block;margin-bottom:4px;color:#176b45;font-size:13px;font-weight:800;line-height:1.35}
+.digital-performance .visitor-note small{display:block;color:#53665b;font-size:10px;line-height:1.4}
+@media(max-width:760px){
+  .digital-performance .visitor-note{gap:10px;margin-top:16px;padding:12px}
+  .digital-performance .visitor-note-icon{flex-basis:34px;width:34px;height:34px;font-size:19px}
+  .digital-performance .visitor-note h2{font-size:15px}
+  .digital-performance .visitor-note p{font-size:12px}
+  .digital-performance .visitor-note strong{font-size:12px}
+  .digital-performance .visitor-note small{font-size:10px}
+}
