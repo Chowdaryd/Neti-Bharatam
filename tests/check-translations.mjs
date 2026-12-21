@@ -11,8 +11,11 @@ const postBrowser = read("post-browser.js");
 const ticker = read("ticker.js");
 const homepage = read("script.js");
 
-assert.match(worker, /const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v5"/);
+assert.match(worker, /const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v6"/);
 assert.match(worker, /env\.AI\.run\(AI_MODEL/);
+assert.match(worker, /async function translatePublishedNewsPost/);
+assert.match(worker, /translatePublishedNewsPost\(env, \{ id: Number\(postResult\.meta\.last_row_id\)/);
+assert.match(worker, /translatePublishedNewsPost\(env, \{ id: postId, title: headline, body: fullBody/);
 assert.match(worker, /Translate meaning and context, not individual words/);
 assert.match(worker, /Never summarize, shorten, omit, reorder/);
 assert.match(worker, /ZXQPH/);
