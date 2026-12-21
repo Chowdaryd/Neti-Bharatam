@@ -67,4 +67,9 @@ assert.match(posts, /fetchAndRenderPosts\(lastPostsData\)/);
 assert.match(posts, /commentsCache\.get\(post\.slug\)/);
 assert.match(ticker, /addEventListener\("nb:languagechange", switchLanguage\)/);
 assert.match(read("stories.html"), /new MutationObserver\(\(\)=>load\(true\)\)/);
+// Missing translations fall back to English with a note, instead of an empty page.
+assert.match(news, /const availablePosts=allPosts;/);
+assert.match(news, /else renderBody\(p\.body_en\|\|p\.body,body\)/);
+assert.match(posts, /return String\(post\[field\+"_hi"\]\|\|""\)\|\|english;/);
+assert.match(posts, /if\(translationMissing\(post\)\)/);
 console.log("Contextual translation, language reload, and full-article checks passed.");
