@@ -25,6 +25,8 @@ jobs:
         run: npm run test:thread-pnl
       - name: Verify D1 read throttling guards
         run: npm run test:d1-reads
+      - name: Verify junk query parameters cannot bypass the API cache
+        run: npm run test:cache-keys
       - name: Verify contextual Hindi and Telugu translations
         run: npm run test:translations
       - name: Verify Education curriculum and automatic queue replenishment
