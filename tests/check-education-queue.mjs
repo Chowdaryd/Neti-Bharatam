@@ -43,7 +43,7 @@ assert.match(worker, /Telugu must be fluent, natural educational Telugu/);
 
 function educationTitlesTooSimilarForTest(left,right) {
   const stop=new Set(["and","the","a","an","in","of","with","using","how","why","to","for","quick","simple"]);
-  const words=value=>new Set(String(value||"").toLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu," ").split(/\\s+/).filter(x=>x.length>2&&!stop.has(x)));
+  const words=value=>new Set(String(value||"").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").split(/\s+/).filter(x=>x.length>2&&!stop.has(x)));
   const a=words(left),b=words(right);
   if(a.size<2||b.size<2)return false;
   let overlap=0;for(const word of a)if(b.has(word))overlap++;
