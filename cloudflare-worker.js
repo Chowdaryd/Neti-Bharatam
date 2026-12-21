@@ -41,7 +41,8 @@ async function ensureCommentIndexes(env) {
   if (!commentIndexesPromise) {
     commentIndexesPromise = (async () => {
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_comments_post_status_created ON comments(post_id, status, created_at)").run();
-      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_slug_status ON posts(slug, status)").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_slug_status ON posts(slug, status);
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_stock_live ON posts(category,status,trade_status,parent_post_id)").run()").run();
     })().catch(error => { commentIndexesPromise = null; throw error; });
   }
   await commentIndexesPromise;
@@ -1740,13 +1741,13 @@ export async function extractStockCurrentPriceFromUrl(env, imageUrl) {
 
 async function getStockThreadRoot(env, postId) {
   return await env.DB.prepare(`
-    WITH RECURSIVE ancestors(id,parent_post_id,category,body,stock_entry_price,stock_current_price,stock_quantity) AS (
-      SELECT id,parent_post_id,category,body,stock_entry_price,stock_current_price,stock_quantity FROM posts WHERE id=?
+    WITH RECURSIVE ancestors(id,parent_post_id,category,body,stock_entry_price,stock_current_price,stock_quantity,stock_symbol) AS (
+      SELECT id,parent_post_id,category,body,stock_entry_price,stock_current_price,stock_quantity,stock_symbol FROM posts WHERE id=?
       UNION
-      SELECT p.id,p.parent_post_id,p.category,p.body,p.stock_entry_price,p.stock_current_price,p.stock_quantity
+      SELECT p.id,p.parent_post_id,p.category,p.body,p.stock_entry_price,p.stock_current_price,p.stock_quantity,p.stock_symbol
       FROM posts p JOIN ancestors a ON p.id=a.parent_post_id
     )
-    SELECT id,category,body,stock_entry_price,stock_current_price,stock_quantity FROM ancestors
+    SELECT id,category,body,stock_entry_price,stock_current_price,stock_quantity,stock_symbol FROM ancestors
     WHERE parent_post_id IS NULL LIMIT 1
   `).bind(Number(postId)).first();
 }
@@ -1766,6 +1767,58 @@ async function getLatestStockThreadScreenshotBody(env, rootId) {
     ORDER BY p.created_at DESC, p.id DESC LIMIT 1
   `).bind(Number(rootId)).first();
   return row?.body || null;
+}
+
+
+export function normalizeNseStockSymbol(value) {
+  const raw = String(value || "").trim().toUpperCase().replace(/\.NS$/i, "");
+  if (!raw) return null;
+  return /^[A-Z0-9][A-Z0-9&.-]{0,29}$/.test(raw) ? raw : null;
+}
+export function isNseMarketWindow(clock) {
+  if (!clock || !["Mon", "Tue", "Wed", "Thu", "Fri"].includes(String(clock.weekday || ""))) return false;
+  const minutes = Number(clock.hour) * 60 + Number(clock.minute);
+  return Number.isFinite(minutes) && minutes >= 555 && minutes <= 930;
+}
+export function parseYahooNseChartQuote(payload, expectedSymbol, nowSeconds = Math.floor(Date.now() / 1000)) {
+  const result = payload?.chart?.result?.[0], meta = result?.meta;
+  if (!result || payload?.chart?.error || String(meta?.currency || "").toUpperCase() !== "INR") return null;
+  if (String(meta?.symbol || "").toUpperCase() !== String(expectedSymbol || "").toUpperCase()) return null;
+  const price = Number(meta?.regularMarketPrice), stamp = Number(meta?.regularMarketTime);
+  if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(stamp)) return null;
+  if (stamp > nowSeconds + 120 || nowSeconds - stamp > 20 * 60) return null;
+  return { price: Math.round(price * 100) / 100, timestamp: stamp, symbol: String(meta.symbol) };
+}
+async function fetchYahooNseQuote(symbol) {
+  const yahooSymbol = symbol + ".NS";
+  const url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(yahooSymbol) + "?range=1d&interval=1m&includePrePost=false";
+  const response = await fetch(url, { headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; NetiBharatam/1.0; +https://neti-bharatam.pages.dev)" }, cf: { cacheTtl: 0, cacheEverything: false } });
+  if (!response.ok) throw new Error("Yahoo Finance returned HTTP " + response.status + " for " + yahooSymbol);
+  const quote = parseYahooNseChartQuote(await response.json(), yahooSymbol);
+  if (!quote) throw new Error("Yahoo Finance returned a missing, stale, or invalid INR quote for " + yahooSymbol);
+  return quote;
+}
+export async function refreshOpenStockTradesFromYahoo(env) {
+  await ensureTradeStatusSchema(env);
+  const selected = await env.DB.prepare("SELECT id,stock_entry_price,stock_current_price,stock_quantity,stock_symbol FROM posts WHERE category='stocks' AND status='published' AND lower(COALESCE(trade_status,''))='active' AND parent_post_id IS NULL AND stock_symbol IS NOT NULL AND TRIM(stock_symbol)<>'' AND stock_entry_price>0 ORDER BY id LIMIT 100").all();
+  const trades = selected.results || [], quotes = new Map();
+  let updated = 0, unchanged = 0, failed = 0;
+  for (const trade of trades) {
+    const symbol = normalizeNseStockSymbol(trade.stock_symbol);
+    if (!symbol) { failed++; continue; }
+    let quote = quotes.get(symbol);
+    if (quote === undefined) {
+      try { quote = await fetchYahooNseQuote(symbol); }
+      catch (error) { quote = null; console.warn("Yahoo Finance stock quote failed for " + symbol + ":", error?.message || error); }
+      quotes.set(symbol, quote);
+    }
+    if (!quote) { failed++; continue; }
+    const performance = calculateStockPerformance(Number(trade.stock_entry_price), quote.price, normalizeStockQuantity(trade.stock_quantity) ?? STOCK_TRADE_QUANTITY);
+    if (!performance) { failed++; continue; }
+    const result = await env.DB.prepare("UPDATE posts SET stock_current_price=?,stock_points=?,stock_pnl_amount=?,stock_change_percent=?,trade_display_value=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND category='stocks' AND status='published' AND lower(COALESCE(trade_status,''))='active' AND (stock_current_price IS NULL OR ABS(stock_current_price-?)>0.000001)").bind(performance.current_price,performance.points,performance.pnl_amount,performance.change_percent,performance.points,Number(trade.id),performance.current_price).run();
+    if (Number(result?.meta?.changes || 0) > 0) updated++; else unchanged++;
+  }
+  return { scanned: trades.length, updated, unchanged, failed, symbols: quotes.size };
 }
 
 export async function updateStockThreadPerformance(env, rootId, entryPrice, currentPrice, quantity) {
@@ -1793,11 +1846,17 @@ async function processStockTradePost(env, { postId, parentId = null, body, isFol
   // screenshot as the fallback.
   const savedEntryPrice = Number(root.stock_entry_price);
   let entryPrice = Number.isFinite(savedEntryPrice) && savedEntryPrice > 0 && !(refreshEntry && !isFollowup) ? savedEntryPrice : null;
-  if (entryPrice === null) entryPrice = (await resolveStockEntryPriceFromRoot(env, root, extractStockCurrentPriceFromUrl))?.value ?? null;
+  if (entryPrice === null) entryPrice = root?.stock_symbol ? parseExplicitStockEntryPrice(root?.body) : (await resolveStockEntryPriceFromRoot(env, root, extractStockCurrentPriceFromUrl))?.value ?? null;
   if (!Number.isFinite(entryPrice) || entryPrice <= 0) return { status: "entry_price_unconfirmed", performance: null };
 
-  // Always OCR the newest published screenshot in the complete thread. Never
-  // reuse a stale stored current price when a newer screenshot exists.
+  // A saved NSE symbol opts this trade into Yahoo Finance and bypasses screenshot OCR.
+  if (root.stock_symbol) {
+    const savedCurrent = Number(root.stock_current_price);
+    const currentPrice = Number.isFinite(savedCurrent) && savedCurrent > 0 ? savedCurrent : entryPrice;
+    const performance = await updateStockThreadPerformance(env, rootId, entryPrice, currentPrice, shares);
+    return performance ? { status: "captured", performance, source: "yahoo_finance" } : { status: "thread_not_updated", performance: null };
+  }
+  // Legacy screenshot OCR remains available for Stocks threads without an NSE symbol.
   // An admin-typed current price wins; the screenshot read is skipped then.
   // Next, the marker label that Admin cropped from the latest screenshot.
   const markerPrice = manualCurrentPrice === null && markerImage ? await readStockPriceFromMarkerImage(env, markerImage) : null;
@@ -2954,7 +3013,7 @@ async function ensureTradeStatusSchema(env){
     tradeStatusSchemaPromise=(async()=>{
       const info=await env.DB.prepare("PRAGMA table_info(posts)").all();
       const names=new Set((info.results||[]).map(c=>String(c.name).toLowerCase()));
-      for(const [name,type] of [["trade_status","TEXT"],["trade_started_on","TEXT"],["trade_closed_on","TEXT"],["trade_display_value","REAL"],["stock_entry_price","REAL"],["stock_current_price","REAL"],["stock_points","REAL"],["stock_pnl_amount","REAL"],["stock_change_percent","REAL"],["stock_quantity","INTEGER"]]){
+      for(const [name,type] of [["trade_status","TEXT"],["trade_started_on","TEXT"],["trade_closed_on","TEXT"],["trade_display_value","REAL"],["stock_entry_price","REAL"],["stock_current_price","REAL"],["stock_points","REAL"],["stock_pnl_amount","REAL"],["stock_change_percent","REAL"],["stock_quantity","INTEGER"],["stock_symbol","TEXT"]]){
         if(!names.has(name)){
           try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN "+name+" "+type).run();}
           catch(error){
@@ -3121,6 +3180,9 @@ export default {
     }
     if (fiveMinuteTick) {
       ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
+      if (isNseMarketWindow(clock)) {
+        ctx.waitUntil(runCronTask(env, cron, "Stocks Yahoo Finance live P&L refresh", () => refreshOpenStockTradesFromYahoo(env)));
+      }
     }
 
     // Automatically publish the reviewed weekly quiz at 8:00 PM IST on Sunday.
@@ -3674,7 +3736,7 @@ export default {
           return json({success:true,translated,failed,after_id:lastId,remaining:Number(remaining?.total||0)},200,allowedOrigin);
         }
                 // ADMIN POSTS: create, edit, and delete posts and their continuation chains.
-        if (path === "/admin/posts" && method === "GET") {await ensurePostIndexes(env);await ensureTradeStatusSchema(env);const result=await env.DB.prepare("SELECT id,slug,title,body,category,status,trade_status,trade_started_on,trade_closed_on,trade_display_value,stock_entry_price,stock_current_price,stock_points,stock_pnl_amount,stock_change_percent,stock_quantity,parent_post_id,created_at,updated_at FROM posts ORDER BY created_at DESC").all();return json({posts:result.results||[]},200,allowedOrigin);}
+        if (path === "/admin/posts" && method === "GET") {await ensurePostIndexes(env);await ensureTradeStatusSchema(env);const result=await env.DB.prepare("SELECT id,slug,title,body,category,status,trade_status,trade_started_on,trade_closed_on,trade_display_value,stock_entry_price,stock_current_price,stock_points,stock_pnl_amount,stock_change_percent,stock_quantity,stock_symbol,parent_post_id,created_at,updated_at FROM posts ORDER BY created_at DESC").all();return json({posts:result.results||[]},200,allowedOrigin);}
 
         if (path === "/admin/posts" && method === "POST") {
           await ensureTradeStatusSchema(env);
@@ -3690,7 +3752,7 @@ export default {
           if (data?.parent_post_id && !parentId) return json({ error: "Invalid follow-up post selection" }, 400, allowedOrigin);
           let finalTradeStatus=tradeStatus;if(parentId){const parent=await env.DB.prepare("SELECT id,trade_status FROM posts WHERE id=?").bind(parentId).first();if(!parent)return json({error:"Parent post not found"},404,allowedOrigin);if(finalTradeStatus===null)finalTradeStatus=parent.trade_status||null;}
           const pnlExtraction=status==="published"?await extractPublishedActiveTradeTotalPnl(env,{status,category,tradeStatus:finalTradeStatus,body}):{value:null,status:"not_eligible"};
-          const displayCategory=MARKET_TRADE_CATEGORIES.has(category);const rawDisplayValue=data?.trade_display_value;const manualDisplayValue=displayCategory&&category!=="stocks"&&rawDisplayValue!==null&&rawDisplayValue!==undefined&&rawDisplayValue!==""&&Number.isFinite(Number(rawDisplayValue))?Number(rawDisplayValue):null;const displayValue=pnlExtraction.value!==null?pnlExtraction.value:manualDisplayValue;const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,trade_status,trade_display_value,parent_post_id,created_at) VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(slug,title,body,category,status,finalTradeStatus,displayValue,parentId).run();const stockExtraction=status==="published"&&category==="stocks"?await processStockTradePost(env,{postId:result.meta.last_row_id,parentId,body,isFollowup:Boolean(parentId),refreshEntry:!parentId,quantity:data?.stock_quantity,currentPriceOverride:data?.stock_current_price_override,markerImage:data?.stock_price_marker_image}):{status:"not_eligible",performance:null};if(status==="published"&&parentId&&displayValue!==null&&category!=="stocks")await updateThreadThumbnailPnl(env,parentId,displayValue);if(status==="published"&&finalTradeStatus)await setTradeStatusForThread(env,parentId||result.meta.last_row_id,finalTradeStatus);if(status==="published")await recordPublishedEducationPost(env,{id:result.meta.last_row_id,title,body,category,status});const translation=status==="published"?await translateAndSavePost(env,{id:result.meta.last_row_id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id:result.meta.last_row_id,slug,category,status,trade_status:finalTradeStatus,trade_display_value:stockExtraction.performance?.points??displayValue,stock_extraction:stockExtraction.status,stock_performance:stockExtraction.performance,pnl_extraction:pnlExtraction.status,translation},201,allowedOrigin);
+          const displayCategory=MARKET_TRADE_CATEGORIES.has(category);const rawDisplayValue=data?.trade_display_value;const manualDisplayValue=displayCategory&&category!=="stocks"&&rawDisplayValue!==null&&rawDisplayValue!==undefined&&rawDisplayValue!==""&&Number.isFinite(Number(rawDisplayValue))?Number(rawDisplayValue):null;const displayValue=pnlExtraction.value!==null?pnlExtraction.value:manualDisplayValue;const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,trade_status,trade_display_value,parent_post_id,created_at) VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(slug,title,body,category,status,finalTradeStatus,displayValue,parentId).run();if(category==="stocks"){const stockSymbol=normalizeNseStockSymbol(data?.stock_symbol);if(stockSymbol){const rootForSymbol=await getStockThreadRoot(env,parentId||result.meta.last_row_id);await env.DB.prepare("UPDATE posts SET stock_symbol=? WHERE id=? AND category='stocks'").bind(stockSymbol,Number(rootForSymbol?.id||result.meta.last_row_id)).run();}}const stockExtraction=status==="published"&&category==="stocks"?await processStockTradePost(env,{postId:result.meta.last_row_id,parentId,body,isFollowup:Boolean(parentId),refreshEntry:!parentId,quantity:data?.stock_quantity,currentPriceOverride:data?.stock_current_price_override,markerImage:data?.stock_price_marker_image}):{status:"not_eligible",performance:null};if(status==="published"&&parentId&&displayValue!==null&&category!=="stocks")await updateThreadThumbnailPnl(env,parentId,displayValue);if(status==="published"&&finalTradeStatus)await setTradeStatusForThread(env,parentId||result.meta.last_row_id,finalTradeStatus);if(status==="published")await recordPublishedEducationPost(env,{id:result.meta.last_row_id,title,body,category,status});const translation=status==="published"?await translateAndSavePost(env,{id:result.meta.last_row_id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id:result.meta.last_row_id,slug,category,status,trade_status:finalTradeStatus,trade_display_value:stockExtraction.performance?.points??displayValue,stock_extraction:stockExtraction.status,stock_performance:stockExtraction.performance,pnl_extraction:pnlExtraction.status,translation},201,allowedOrigin);
         }
 
         // ADMIN STOCK P&L RECALCULATION: refresh one existing Stocks thread without
@@ -3763,7 +3825,7 @@ export default {
             const parentId = data?.parent_post_id ? getId(data.parent_post_id) : null;
             if (!title || !body || !slug || !validCategory(category)) return json({ error: "Title, body, slug and valid category are required" }, 400, allowedOrigin);
             if (parentId === id) return json({ error: "A post cannot be its own follow-up" }, 400, allowedOrigin);
-            const existingPost=await env.DB.prepare("SELECT status,category,trade_status,body FROM posts WHERE id=?").bind(id).first();if(!existingPost)return json({error:"Post not found"},404,allowedOrigin);const screenshotChanged=latestTradeScreenshotUrl(body)!==latestTradeScreenshotUrl(existingPost.body);const normalizedTradeStatus=String(tradeStatus||"").toLowerCase();const previousTradeStatus=String(existingPost.trade_status||"").toLowerCase();const tradeBecameActive=normalizedTradeStatus==="active"&&previousTradeStatus!=="active";const indexTradeBecameClosed=["nifty","sensex","bank-nifty"].includes(category)&&normalizedTradeStatus==="trade_closed"&&previousTradeStatus!=="trade_closed";const categoryChanged=String(existingPost.category||"")!==category;const stockBodyChanged=category==="stocks"&&body!==existingPost.body;const isPublishEvent=status==="published"&&(existingPost.status!=="published"||screenshotChanged||tradeBecameActive||indexTradeBecameClosed||categoryChanged||stockBodyChanged);const pnlExtraction=isPublishEvent?await extractPublishedActiveTradeTotalPnl(env,{status,category,tradeStatus,body}):{value:null,status:"not_eligible"};const displayCategory=MARKET_TRADE_CATEGORIES.has(category);const rawDisplayValue=data?.trade_display_value;const manualDisplayValue=displayCategory&&category!=="stocks"&&rawDisplayValue!==null&&rawDisplayValue!==undefined&&rawDisplayValue!==""&&Number.isFinite(Number(rawDisplayValue))?Number(rawDisplayValue):null;const displayValue=pnlExtraction.value!==null?pnlExtraction.value:manualDisplayValue;await env.DB.prepare("UPDATE posts SET slug=?,title=?,body=?,category=?,status=?,trade_display_value=CASE WHEN category='stocks' AND ?='stocks' THEN trade_display_value ELSE ? END,parent_post_id=?,created_at=CASE WHEN COALESCE(status,'')!='published' AND ?='published' THEN CURRENT_TIMESTAMP ELSE created_at END,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(slug,title,body,category,status,category,displayValue,parentId,status,id).run();let stockExtraction={status:"not_eligible",performance:null};if(status==="published"){if(category==="stocks"){try{await recordPublishedEducationPost(env,{id,title,body,category,status});}catch(error){console.error("Stocks post-save education indexing failed:",error);}try{if(tradeStatus||existingPost.trade_status||MARKET_TRADE_CATEGORIES.has(category)||MARKET_TRADE_CATEGORIES.has(existingPost.category))await setTradeStatusForThread(env,id,tradeStatus);}catch(error){console.error("Stocks post-save trade-status update failed:",error);}try{stockExtraction=await processStockTradePost(env,{postId:id,parentId,body,isFollowup:Boolean(parentId),refreshEntry:isPublishEvent,quantity:data?.stock_quantity,currentPriceOverride:data?.stock_current_price_override,markerImage:data?.stock_price_marker_image});}catch(error){console.error("Stocks post-save P&L processing failed:",error);stockExtraction={status:"processing_failed",performance:null};}}else{await recordPublishedEducationPost(env,{id,title,body,category,status});if(tradeStatus||existingPost.trade_status||MARKET_TRADE_CATEGORIES.has(category)||MARKET_TRADE_CATEGORIES.has(existingPost.category))await setTradeStatusForThread(env,id,tradeStatus);if(parentId&&displayValue!==null)await updateThreadThumbnailPnl(env,parentId,displayValue);}}const tradeDates=displayCategory?await env.DB.prepare("SELECT trade_started_on,trade_closed_on FROM posts WHERE id=?").bind(id).first():null;const translation=status==="published"?await translateAndSavePost(env,{id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id,slug,category,status,trade_status:tradeStatus,trade_display_value:stockExtraction.performance?.points??displayValue,stock_extraction:stockExtraction.status,stock_performance:stockExtraction.performance,pnl_extraction:pnlExtraction.status,trade_started_on:tradeDates?.trade_started_on||null,trade_closed_on:tradeDates?.trade_closed_on||null,translation},200,allowedOrigin);
+            const existingPost=await env.DB.prepare("SELECT status,category,trade_status,body,stock_symbol FROM posts WHERE id=?").bind(id).first();if(!existingPost)return json({error:"Post not found"},404,allowedOrigin);const screenshotChanged=latestTradeScreenshotUrl(body)!==latestTradeScreenshotUrl(existingPost.body);const normalizedTradeStatus=String(tradeStatus||"").toLowerCase();const previousTradeStatus=String(existingPost.trade_status||"").toLowerCase();const tradeBecameActive=normalizedTradeStatus==="active"&&previousTradeStatus!=="active";const indexTradeBecameClosed=["nifty","sensex","bank-nifty"].includes(category)&&normalizedTradeStatus==="trade_closed"&&previousTradeStatus!=="trade_closed";const categoryChanged=String(existingPost.category||"")!==category;const stockBodyChanged=category==="stocks"&&body!==existingPost.body;const isPublishEvent=status==="published"&&(existingPost.status!=="published"||screenshotChanged||tradeBecameActive||indexTradeBecameClosed||categoryChanged||stockBodyChanged);const pnlExtraction=isPublishEvent?await extractPublishedActiveTradeTotalPnl(env,{status,category,tradeStatus,body}):{value:null,status:"not_eligible"};const displayCategory=MARKET_TRADE_CATEGORIES.has(category);const rawDisplayValue=data?.trade_display_value;const manualDisplayValue=displayCategory&&category!=="stocks"&&rawDisplayValue!==null&&rawDisplayValue!==undefined&&rawDisplayValue!==""&&Number.isFinite(Number(rawDisplayValue))?Number(rawDisplayValue):null;const displayValue=pnlExtraction.value!==null?pnlExtraction.value:manualDisplayValue;await env.DB.prepare("UPDATE posts SET slug=?,title=?,body=?,category=?,status=?,trade_display_value=CASE WHEN category='stocks' AND ?='stocks' THEN trade_display_value ELSE ? END,parent_post_id=?,created_at=CASE WHEN COALESCE(status,'')!='published' AND ?='published' THEN CURRENT_TIMESTAMP ELSE created_at END,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(slug,title,body,category,status,category,displayValue,parentId,status,id).run();if(category==="stocks"){const stockSymbol=normalizeNseStockSymbol(data?.stock_symbol);const rootForSymbol=await getStockThreadRoot(env,parentId||id);await env.DB.prepare("UPDATE posts SET stock_symbol=? WHERE id=? AND category='stocks'").bind(stockSymbol,Number(rootForSymbol?.id||id)).run();}let stockExtraction={status:"not_eligible",performance:null};if(status==="published"){if(category==="stocks"){try{await recordPublishedEducationPost(env,{id,title,body,category,status});}catch(error){console.error("Stocks post-save education indexing failed:",error);}try{if(tradeStatus||existingPost.trade_status||MARKET_TRADE_CATEGORIES.has(category)||MARKET_TRADE_CATEGORIES.has(existingPost.category))await setTradeStatusForThread(env,id,tradeStatus);}catch(error){console.error("Stocks post-save trade-status update failed:",error);}try{stockExtraction=await processStockTradePost(env,{postId:id,parentId,body,isFollowup:Boolean(parentId),refreshEntry:isPublishEvent,quantity:data?.stock_quantity,currentPriceOverride:data?.stock_current_price_override,markerImage:data?.stock_price_marker_image});}catch(error){console.error("Stocks post-save P&L processing failed:",error);stockExtraction={status:"processing_failed",performance:null};}}else{await recordPublishedEducationPost(env,{id,title,body,category,status});if(tradeStatus||existingPost.trade_status||MARKET_TRADE_CATEGORIES.has(category)||MARKET_TRADE_CATEGORIES.has(existingPost.category))await setTradeStatusForThread(env,id,tradeStatus);if(parentId&&displayValue!==null)await updateThreadThumbnailPnl(env,parentId,displayValue);}}const tradeDates=displayCategory?await env.DB.prepare("SELECT trade_started_on,trade_closed_on FROM posts WHERE id=?").bind(id).first():null;const translation=status==="published"?await translateAndSavePost(env,{id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id,slug,category,status,trade_status:tradeStatus,trade_display_value:stockExtraction.performance?.points??displayValue,stock_extraction:stockExtraction.status,stock_performance:stockExtraction.performance,pnl_extraction:pnlExtraction.status,trade_started_on:tradeDates?.trade_started_on||null,trade_closed_on:tradeDates?.trade_closed_on||null,translation},200,allowedOrigin);
           }
           if (method === "DELETE") {
             const data = await readJson(request);
