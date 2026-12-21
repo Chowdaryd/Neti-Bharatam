@@ -174,7 +174,7 @@
   renderPagination();
  };
  try{
-  const response=await fetch(NB_API+"/posts?category=news&lang="+encodeURIComponent(lang()),{cache:"no-store"});if(!response.ok)throw new Error("News list request failed");const data=await response.json();posts=sortPosts(Array.isArray(data.posts)?data.posts:[]);filteredPosts=posts.slice();renderList();renderPagination();
+  const response=await fetch(NB_API+"/posts?category=news&lang="+encodeURIComponent(lang()),{cache:"no-store"});if(!response.ok)throw new Error("News list request failed");const data=await response.json();const allPosts=sortPosts(Array.isArray(data.posts)?data.posts:[]);const selectedLang=lang(),field=selectedLang==="hi"?"hi":selectedLang==="te"?"te":"en";const availablePosts=field==="en"?allPosts:allPosts.filter(item=>item["title_"+field]&&item["body_"+field]);const pendingCount=allPosts.length-availablePosts.length;posts=availablePosts;filteredPosts=posts.slice();renderList();renderPagination();if(pendingCount){const notice=document.createElement("p");notice.className="news-translation-status";notice.textContent=label(pendingCount+" articles are waiting for a complete translation and are temporarily hidden.",pendingCount+" వార్తలకు పూర్తి అనువాదం సిద్ధమవుతోంది; అప్పటివరకు వాటిని దాచాం.",pendingCount+" समाचारों का पूरा अनुवाद तैयार हो रहा है; तब तक उन्हें छिपाया गया है।");root.prepend(notice);}
   if(posts.length){const wanted=decodeURIComponent(location.hash.slice(1));const first=posts.find(p=>p.slug===wanted)||posts[0];await showArticle(first);}
   searchInput.addEventListener("input",applySearch);
   document.addEventListener("nb:languagechange",()=>{reloadNewsForLanguage();});
