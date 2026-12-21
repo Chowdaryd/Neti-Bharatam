@@ -2059,6 +2059,25 @@ const MATHS_QUEUE_TOPICS = [
   "Ratio and proportion using everyday examples",
   "Square numbers and quick patterns"
 ];
+
+// Class-wise curriculum map: original lessons align to NCERT and State Board
+// learning objectives for Classes 6–10; textbook wording and exercises are not copied.
+const EDUCATION_CURRICULUM_TOPICS = {
+  science: {
+    6:["components of food and balanced nutrition","sorting materials by observable properties","separation of substances in everyday mixtures","measurement of length and types of motion","shadows, pinhole cameras and straight-line travel of light","water cycle and responsible water use"],
+    7:["nutrition in plants and photosynthesis","heat transfer and temperature","acids, bases and indicators using safe household examples","physical and chemical changes","weather, climate and adaptation","electric circuits using low-voltage cells and bulbs"],
+    8:["microorganisms and useful applications","force, pressure and friction","sound production and vibration","cell structure and functions","reproduction in plants","light, reflection and visual perception"],
+    9:["matter and changes of state","atoms, molecules and conservation of mass","cell organelles and tissues","motion represented with distance-time graphs","Newton's laws using safe everyday examples","sound waves and their properties"],
+    10:["balancing chemical equations and types of reactions","acids, bases, salts and pH in daily life","life processes: nutrition and respiration","electric current, resistance and circuit calculations","reflection and refraction of light","heredity and variation"]
+  },
+  maths: {
+    6:["integers and number-line operations","fractions and decimal operations","ratio in everyday comparisons","basic algebra using variables","angles and elementary geometric constructions","perimeter and area of common shapes"],
+    7:["rational numbers and operations","simple linear equations","comparing quantities, percentages and profit-loss","lines, angles and triangle properties","fractions, decimals and rational-number applications","data handling and averages"],
+    8:["linear equations in one variable","squares, square roots and patterns","cubes, cube roots and exponents","algebraic expressions and factorisation","quadrilaterals and properties of polygons","mensuration of 2D and 3D shapes"],
+    9:["polynomials and factorisation","coordinate geometry and plotting points","linear equations in two variables","congruence and similarity foundations in triangles","surface areas and volumes","statistics and probability foundations"],
+    10:["quadratic equations and their roots","arithmetic progressions","similar triangles and proportionality","coordinate geometry and distance formula","trigonometric ratios and applications","probability and data interpretation"]
+  }
+};
 // Advance the cross-category duplicate index in a bounded number of small batches.
 // This keeps queue replenishment moving without scanning the entire post history in one request.
 async function advanceEducationDuplicateRegistry(env,maxBatches=5) {
@@ -2155,10 +2174,11 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
     const subject=chooseStorySubject(date,p.weekday)||"A fresh episode from the Ramayana, Mahabharata or a Purana, with a clear challenge and thoughtful resolution.";
     topic="Theme: "+theme+"\nExact subject: "+subject+"\nTreat mythology as traditional narrative; historical claims must be well-established. Avoid generic tree/forest fables.";
   } else {
-    const topics=category==="science"?SCIENCE_QUEUE_TOPICS:MATHS_QUEUE_TOPICS;
     const dayNumber=Math.floor(Date.parse(date+"T00:00:00Z")/86400000);
-    topic="Exact topic: "+topics[((dayNumber%topics.length)+topics.length)%topics.length]+
-      "\nScience/Maths audience: ages 10–15. Choose a genuinely new concept, not a renamed version of an existing bank or published topic. Explain clearly with practical steps and an accurate example. Science must use established textbook-level facts, distinguish observation from explanation, never invent results, and use only low-risk household activities; no flames, mains electricity, toxic substances or dangerous pressure. Maths must show each calculation, independently verify the final answer, preserve units, and never invent a shortcut or rule.";
+    const grade=6+((dayNumber%5)+5)%5;
+    const topics=EDUCATION_CURRICULUM_TOPICS[category][grade];
+    topic="Target class: "+grade+" (Classes 6–10). Primary curriculum: a balanced combination of NCERT and Indian State Board learning objectives. Exact topic: "+topics[((dayNumber%topics.length)+topics.length)%topics.length]+
+      "\nUse original explanations and examples; do not copy textbook passages, exercise questions, diagrams or distinctive wording. Keep the concept appropriate to the selected class and consistent with standard school-level science/mathematics. Choose a genuinely new angle not already covered by the existing bank or published content. Science must use established facts, distinguish observation from explanation, never invent experiment results, and use only low-risk household activities; no flames, mains electricity, toxic substances or dangerous pressure. Maths must show every calculation, independently verify the final answer, preserve units, and never invent a shortcut or rule.";
   }
   const lineRule=category==="stories"
     ?"Write 20–26 substantial English story lines and the same number of matching, natural Telugu lines for ages 10–15. This must be a complete story, not a summary: establish the setting and characters, create a specific problem or mystery, include meaningful dialogue, show at least two turning points, resolve the conflict clearly, and end with a thoughtful takeaway. Every line must move the plot forward; avoid filler, repeated morals and abrupt endings."
@@ -2241,7 +2261,8 @@ async function ensureCategoryQueue(env, category, targetCount=7) {
   const dates=[];
   for(let guard=0;dates.length<missing&&guard<45;guard++){
     const existing=await env.DB.prepare("SELECT id,status FROM story_queue WHERE category=? AND publish_date=?").bind(category,nextDate).first();
-    const published=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind(category+"-"+nextDate).first();
+    const publishedSlug=(category==="stories"?"story-":category+"-")+nextDate;
+    const published=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind(publishedSlug).first();
     if(!existing&&published?.status!=="published") dates.push(nextDate);
     nextDate=datePlusDays(nextDate,1);
   }
@@ -2274,14 +2295,30 @@ async function maintainEducationCategoryQueue(env,category,targetCount=7) {
   let bankResult=null,bankError=null;
   try { bankResult=await ensureEducationQueueFromGitHubBank(env,category,targetCount); }
   catch(error) { bankError=error?.message||String(error); }
-  const finalRow=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category=? AND status='queued'").bind(category).first();
-  const queued=Number(finalRow?.total||0);
+  let finalRow=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category=? AND status='queued'").bind(category).first();
+  let queued=Number(finalRow?.total||0);
+  let generatedResult=null, generationError=null;
+  // If the curated GitHub seed bank is exhausted or unavailable, create one
+  // original, curriculum-aligned lesson with the existing free Workers AI binding.
+  // One generated item per category per trigger keeps AI use bounded.
+  if(queued<targetCount&&!bankResult?.backfill_in_progress) {
+    try {
+      generatedResult=await ensureCategoryQueue(env,category,targetCount);
+    } catch(error) {
+      generationError=error?.message||String(error);
+      console.error("Education queue AI replenishment failed:",category,generationError);
+    }
+    finalRow=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category=? AND status='queued'").bind(category).first();
+    queued=Number(finalRow?.total||0);
+  }
   return {
     category,
     queued,
-    added:Number(bankResult?.added||0),
+    added:Number(bankResult?.added||0)+Number(generatedResult?.added||0),
     bank:bankResult,
     bank_error:bankError,
+    generation:generatedResult,
+    generation_error:generationError,
     bank_exhausted:queued<targetCount&&!bankError&&!bankResult?.backfill_in_progress,
     backfill_in_progress:Boolean(bankResult?.backfill_in_progress)
   };
@@ -2311,8 +2348,17 @@ async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
     queued=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
   }
   const result=await publishQueuedStory(env,queued?.id||null,category,publishDate);
-  // Queue replenishment is handled once in the evening maintenance window
-  // for all three Education categories, not immediately after each publish.
+  // Check and refill this category immediately after its daily publication.
+  // A normal seven-item queue consumes one item and adds one replacement;
+  // the 9:55 PM sweep remains as a bounded recovery check for failed runs.
+  if(result?.published) {
+    try {
+      const refill=await maintainEducationCategoryQueue(env,category,7);
+      if(Number(refill.queued||0)<7) console.warn("Education queue remains below seven after refill:",category,refill);
+    } catch(error) {
+      console.error("Immediate Education queue refill failed:",category,error?.message||String(error));
+    }
+  }
   return result;
 }
 
@@ -2693,6 +2739,14 @@ async function publishQueuedStory(env, queueId = null, category = "stories", pub
     }
     await env.DB.prepare("UPDATE story_queue SET status='published',post_id=?,published_at=CURRENT_TIMESTAMP WHERE id=? AND status='publishing'")
       .bind(postId,row.id).run();
+    // Generate both persistent Telugu and Hindi translations immediately after
+    // publication. The scheduled translation backfill remains the retry path.
+    try {
+      const translation=await translateAndSavePost(env,{id:postId,title,body,category:postCategory,status:"published"});
+      if(!translation?.success) console.warn("Education translation will be retried by the translation backfill:",postId,translation?.error||"translation incomplete");
+    } catch(error) {
+      console.error("Education translation failed; scheduled backfill will retry:",postId,error?.message||String(error));
+    }
     try {
       await recordPublishedEducationPost(env,{id:postId,title,body,category:postCategory,status:"published"});
     } catch(error) {
