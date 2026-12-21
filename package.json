@@ -16,6 +16,7 @@
     "test:stock-yahoo": "node tests/check-stock-yahoo-cron.mjs",
     "test:thread-pnl": "node tests/check-thread-thumbnail-pnl.mjs",
     "test:d1-reads": "node tests/check-d1-read-guards.mjs",
+    "test:news-sources": "node --no-warnings tests/check-news-sources.mjs",
     "test:translations": "node tests/check-translations.mjs",
     "test:trade-performance": "node tests/check-trade-performance.mjs"
   },

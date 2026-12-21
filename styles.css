@@ -897,3 +897,7 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
   .digital-performance .visitor-note strong{font-size:12px}
   .digital-performance .visitor-note small{font-size:10px}
 }
+
+/* News source credit beside the publish date. */
+.news-source-credit a{color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.news-source-credit a:hover,.news-source-credit a:focus-visible{text-decoration-thickness:2px}

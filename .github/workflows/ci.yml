@@ -25,6 +25,8 @@ jobs:
         run: npm run test:thread-pnl
       - name: Verify D1 read throttling guards
         run: npm run test:d1-reads
+      - name: Verify news articles credit their original publishers
+        run: npm run test:news-sources
       - name: Verify contextual Hindi and Telugu translations
         run: npm run test:translations
       - name: Verify Education curriculum and automatic queue replenishment
