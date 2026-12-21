@@ -97,7 +97,7 @@ body { margin: 0; color: var(--ink); background: #fff; font-family: Arial, Helve
 .home-announcement strong{font-size:17px;font-weight:900;overflow-wrap:anywhere;white-space:pre-wrap;animation:none}
 @keyframes nb-announcement-blink{to{visibility:hidden}}
 @media(max-width:700px){.home-news-heading{flex-wrap:wrap}.home-announcement{order:3;flex-basis:100%;max-width:none;padding:13px 15px;font-size:15px}.home-announcement strong{font-size:16px}.news-refresh{margin-left:auto}}
-@media(prefers-reduced-motion:reduce){.home-announcement-label{animation:none}}
+@media(prefers-reduced-motion:reduce){.home-announcement-label{animation:nb-announcement-blink 1s steps(2,start) infinite}}
 .breaking-news{display:flex;align-items:center;gap:13px;margin:0 0 14px;padding:13px 15px;border:1px solid #f1d2bc;border-left:5px solid var(--orange);border-radius:8px;background:#fff8f2}
 .breaking-label{flex:0 0 auto;padding:6px 9px;border-radius:4px;background:var(--orange);color:#fff;font-size:11px;font-weight:800;letter-spacing:.35px}
 .breaking-content{display:grid;gap:5px;min-width:0}
