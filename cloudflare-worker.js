@@ -23,37 +23,6 @@ function json(data, status = 200, origin = SITE_ORIGIN) {
   if (origin) headers["Access-Control-Allow-Origin"] = origin;
   return new Response(JSON.stringify(data), { status, headers });
 }
-// Every news item names and links the publisher it came from. The source
-// columns are read in the same article query, so this adds no D1 reads.
-const NEWS_SOURCE_NAMES = {
-  "bloomberg.com":"Bloomberg","wsj.com":"The Wall Street Journal","cnbc.com":"CNBC","ft.com":"Financial Times",
-  "moneycontrol.com":"Moneycontrol","ndtvprofit.com":"NDTV Profit","business-standard.com":"Business Standard",
-  "coindesk.com":"CoinDesk","cointelegraph.com":"Cointelegraph","kitco.com":"Kitco","bbc.co.uk":"BBC News","bbc.com":"BBC News",
-  "dw.com":"DW","aljazeera.com":"Al Jazeera","reuters.com":"Reuters","apnews.com":"AP News","livemint.com":"Mint",
-  "economictimes.indiatimes.com":"The Economic Times","thehindu.com":"The Hindu","hindustantimes.com":"Hindustan Times",
-  "pib.gov.in":"Press Information Bureau (PIB)","dol.gov":"U.S. Department of Labor"
-};
-function newsSourceName(host) {
-  const clean = String(host || "").toLowerCase().replace(/^www\./, "");
-  const known = Object.keys(NEWS_SOURCE_NAMES).find(domain => clean === domain || clean.endsWith("." + domain));
-  return known ? NEWS_SOURCE_NAMES[known] : clean;
-}
-function withNewsSources(post) {
-  const { pib_source_url, global_source_urls, us_jobs_report, ...rest } = post || {};
-  let urls = [];
-  if (pib_source_url) urls = [pib_source_url];
-  else if (global_source_urls) { try { urls = JSON.parse(global_source_urls); } catch { urls = []; } }
-  else if (us_jobs_report) urls = ["https://oui.doleta.gov/unemploy/claims.asp"];
-  const sources = [];
-  for (const value of Array.isArray(urls) ? urls : []) {
-    let link; try { link = new URL(String(value)); } catch { continue; }
-    if (!["http:", "https:"].includes(link.protocol)) continue;
-    const name = newsSourceName(link.hostname);
-    if (name && !sources.some(item => item.name === name)) sources.push({ name, url: link.toString() });
-    if (sources.length >= 3) break;
-  }
-  return { ...rest, sources };
-}
 async function readPublicCache(request) {
   try { return await caches.default.match(request); } catch { return null; }
 }
@@ -557,6 +526,37 @@ async function ensurePibNewsSchema(env) {
     body_te TEXT DEFAULT '',
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
   )`).run();
+}
+// Every news item names and links the publisher it came from. The source
+// columns are read in the same article query, so this adds no D1 reads.
+const NEWS_SOURCE_NAMES = {
+  "bloomberg.com":"Bloomberg","wsj.com":"The Wall Street Journal","cnbc.com":"CNBC","ft.com":"Financial Times",
+  "moneycontrol.com":"Moneycontrol","ndtvprofit.com":"NDTV Profit","business-standard.com":"Business Standard",
+  "coindesk.com":"CoinDesk","cointelegraph.com":"Cointelegraph","kitco.com":"Kitco","bbc.co.uk":"BBC News","bbc.com":"BBC News",
+  "dw.com":"DW","aljazeera.com":"Al Jazeera","reuters.com":"Reuters","apnews.com":"AP News","livemint.com":"Mint",
+  "economictimes.indiatimes.com":"The Economic Times","thehindu.com":"The Hindu","hindustantimes.com":"Hindustan Times",
+  "pib.gov.in":"Press Information Bureau (PIB)","dol.gov":"U.S. Department of Labor"
+};
+function newsSourceName(host) {
+  const clean = String(host || "").toLowerCase().replace(/^www\./, "");
+  const known = Object.keys(NEWS_SOURCE_NAMES).find(domain => clean === domain || clean.endsWith("." + domain));
+  return known ? NEWS_SOURCE_NAMES[known] : clean;
+}
+function withNewsSources(post) {
+  const { pib_source_url, global_source_urls, us_jobs_report, ...rest } = post || {};
+  let urls = [];
+  if (pib_source_url) urls = [pib_source_url];
+  else if (global_source_urls) { try { urls = JSON.parse(global_source_urls); } catch { urls = []; } }
+  else if (us_jobs_report) urls = ["https://oui.doleta.gov/unemploy/claims.asp"];
+  const sources = [];
+  for (const value of Array.isArray(urls) ? urls : []) {
+    let link; try { link = new URL(String(value)); } catch { continue; }
+    if (!["http:", "https:"].includes(link.protocol)) continue;
+    const name = newsSourceName(link.hostname);
+    if (name && !sources.some(item => item.name === name)) sources.push({ name, url: link.toString() });
+    if (sources.length >= 3) break;
+  }
+  return { ...rest, sources };
 }
 function normalizeNewsTitle(value) {
   return String(value || "").normalize("NFKC").toLowerCase()
