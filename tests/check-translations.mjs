@@ -35,7 +35,7 @@ assert.match(news, /renderBody\(translatedBody,body\)/);
 assert.match(news, /availablePosts/);
 assert.doesNotMatch(news, /post\.title_hi\|\|"अनुवाद तैयार किया जा रहा है/);
 assert.match(article, /const shownBody=lang==="hi"\?activePost\.body_hi/);
-assert.match(article, /The complete translation is not available yet/);
+assert.match(article, /This article is hidden until its complete translation is ready/);
 assert.match(posts, /&lang="\+encodeURIComponent\(document\.documentElement\.lang\|\|"en"\)/);
 assert.doesNotMatch(posts, /अनुवाद तैयार किया जा रहा है।/);
 assert.doesNotMatch(posts, /అనువాదం సిద్ధమవుతోంది\./);
