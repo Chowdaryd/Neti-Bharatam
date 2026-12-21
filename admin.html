@@ -344,6 +344,10 @@ async function uploadImages(){
 }
 const DEFAULT_POST_DISCLAIMER="Disclaimer: For educational purposes only. Not investment advice.";
 function withDefaultDisclaimer(body){const text=String(body||"").trim();return /Disclaimer:\s*For educational purposes only\.\s*Not investment advice\.?/i.test(text)?text:text+"\n\n"+DEFAULT_POST_DISCLAIMER;}
+function resolveTradeDisplayValue(rawValue, existingValue) {
+ const entered=String(rawValue??"").trim();
+ return entered===""?(existingValue??null):Number(entered);
+}
 async function savePost(forceDraft=false){
  const existing=editingId?cachedPosts.find(p=>Number(p.id)===Number(editingId)):null;
  const selectedParentId=Number($("parentPost").value)||null;
@@ -354,7 +358,7 @@ async function savePost(forceDraft=false){
  if(forceDraft){
   if(!title||!rawBody){message("postMessage","Please enter post content before saving a draft. Your live trade has not been changed.");return;}
   const rawDisplayValue=$("tradeDisplayValue").value.trim();
-  const parsedDisplayValue=rawDisplayValue===""?(existing?.trade_display_value??null):Number(rawDisplayValue);
+  const parsedDisplayValue=resolveTradeDisplayValue(rawDisplayValue,existing?.trade_display_value);
   if(rawDisplayValue!==""&&!Number.isFinite(parsedDisplayValue)){message("postMessage","Please enter a valid thumbnail performance value.");return;}
   const editingPublished=!!existing&&existing.status==="published";
   const draftParentId=editingPublished?existing.id:(existing?.parent_post_id||selectedParentId||null);
@@ -373,8 +377,11 @@ async function savePost(forceDraft=false){
   return;
  }
  if(selectedParent&&!enteredBody){
+  const manualValue=$("tradeDisplayValue").value.trim();
+  const nextDisplayValue=resolveTradeDisplayValue(manualValue,selectedParent.trade_display_value);
+  if(manualValue!==""&&!Number.isFinite(nextDisplayValue)){message("postMessage","Please enter a valid thumbnail performance value.");return;}
   $("savePostButton").disabled=true;
-  try{await api("/admin/posts/"+selectedParent.id,{method:"PUT",body:JSON.stringify({title:selectedParent.title,body:selectedParent.body,slug:selectedParent.slug,category:selectedParent.category||"nifty",status:selectedParent.status,trade_status:$("tradeStatus").value,parent_post_id:selectedParent.parent_post_id||null,trade_display_value:$("tradeDisplayValue").value.trim()===""?(selectedParent.trade_display_value??null):Number($("tradeDisplayValue").value),stock_quantity:(selectedParent.category==="stocks"&&Number.isInteger(readStockQuantity()))?readStockQuantity():null})});const manualValue=$("tradeDisplayValue").value.trim();message("postMessage","Trade status updated for the selected post and its entire follow-up thread."+(manualValue!==""?" Manual Total P&L ₹"+Number(manualValue).toLocaleString("en-IN")+" was saved to the thread thumbnail.":""));resetEditor();await loadPosts();}
+  try{await api("/admin/posts/"+selectedParent.id,{method:"PUT",body:JSON.stringify({title:selectedParent.title,body:selectedParent.body,slug:selectedParent.slug,category:selectedParent.category||"nifty",status:selectedParent.status,trade_status:$("tradeStatus").value,parent_post_id:selectedParent.parent_post_id||null,trade_display_value:nextDisplayValue,stock_quantity:(selectedParent.category==="stocks"&&Number.isInteger(readStockQuantity()))?readStockQuantity():null})});message("postMessage","Trade status updated for the selected post and its entire follow-up thread."+(manualValue!==""?" Manual Total P&L ₹"+nextDisplayValue.toLocaleString("en-IN")+" was saved to the thread thumbnail.":""));resetEditor();await loadPosts();}
   catch(e){message("postMessage",e.message);}
   finally{$("savePostButton").disabled=false;}
   return;
@@ -384,7 +391,7 @@ async function savePost(forceDraft=false){
  if(!editingId&&(!title||!enteredBody)){message("postMessage","Please enter both title and content for a new post.");return;}
  if(editingId&&(!existing||!title||!rawBody)){message("postMessage","Could not load the existing post content. Please refresh Posts and try again.");return;}
  const rawDisplayValue=$("tradeDisplayValue").value.trim();
- const parsedDisplayValue=rawDisplayValue===""?null:Number(rawDisplayValue);
+ const parsedDisplayValue=resolveTradeDisplayValue(rawDisplayValue,existing?.trade_display_value);
  if(rawDisplayValue!==""&&!Number.isFinite(parsedDisplayValue)){message("postMessage","Please enter a valid thumbnail performance value.");return;}
  const stockQuantity=readStockQuantity();if(Number.isNaN(stockQuantity)){message("postMessage","Please enter a whole number of shares (1 or more).");return;}const stockCurrentPrice=readStockCurrentPrice();if(Number.isNaN(stockCurrentPrice)){message("postMessage","Please enter a valid current price, or leave it blank.");return;}
  const payload={title,body,slug,category:$("postCategory").value,status:"published",trade_status:$("tradeStatus").value,parent_post_id:$("parentPost").value||null,trade_display_value:parsedDisplayValue,stock_quantity:stockQuantity,stock_symbol:$("postCategory").value==="stocks"?$("stockSymbol").value.trim().toUpperCase():null,stock_current_price_override:stockCurrentPrice};

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import { runInNewContext } from "node:vm";
 
 const worker = readFileSync(new URL("../cloudflare-worker.js", import.meta.url), "utf8");
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -53,3 +54,14 @@ assert.match(admin, /Active\/Running or Trade closed market post is published/, 
 assert.match(admin, /If there is no screenshot or Total P&L cannot be confirmed, enter the amount here manually/, "Admin must explicitly support manual Total P&L entry when no screenshot is available.");
 assert.match(admin, /Manual Total P&L .* was saved to the thread thumbnail/, "Admin must confirm manual thumbnail P&L updates.");
 console.log("Admin supports manual thread-thumbnail Total P&L entry when screenshot evidence is unavailable.");
+
+const pnlResolverSource = admin.match(/function resolveTradeDisplayValue\(rawValue, existingValue\) \{[\s\S]*?\n\}/)?.[0];
+assert.ok(pnlResolverSource, "Admin must use one shared helper to preserve existing Total P&L values.");
+const resolveTradeDisplayValue = runInNewContext(pnlResolverSource + "\nresolveTradeDisplayValue");
+assert.equal(resolveTradeDisplayValue("", 17000), 17000, "A blank field during a normal edit must retain the existing booked P&L.");
+assert.equal(resolveTradeDisplayValue("18000", 17000), 18000, "An explicitly entered P&L must replace the previous value.");
+assert.equal(resolveTradeDisplayValue("", null), null, "A new trade with no P&L must remain unset.");
+assert.match(admin, /const nextDisplayValue=resolveTradeDisplayValue\(manualValue,selectedParent\.trade_display_value\)/, "Status-only updates must preserve the selected thread's existing P&L.");
+assert.match(admin, /const parsedDisplayValue=resolveTradeDisplayValue\(rawDisplayValue,existing\?\.trade_display_value\)/, "Normal edits must preserve the existing P&L when the field is blank.");
+assert.match(admin, /manualValue!==""&&!Number\.isFinite\(nextDisplayValue\)/, "Status-only updates must reject invalid manual P&L instead of silently clearing it.");
+console.log("Blank P&L fields preserve existing booked values for normal edits, draft edits and status-only thread updates.");
