@@ -564,7 +564,7 @@ function htmlToPibText(html) {
   text = text.replace(/Read this release in:[\s\S]*$/i, "").trim();
   return text.slice(0, 50000);
 }
-const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v5";
+const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v6";
 async function translateTextToLanguage(value, targetLang, sourceLang = "en", env = null) {
   const input = String(value || "");
   if (!input.trim() || !["en", "te", "hi"].includes(targetLang)) return "";
@@ -725,6 +725,7 @@ async function syncPibNews(env) {
           await env.DB.prepare(
             "UPDATE pib_news_registry SET title_key = ?, title_te = ?, body_te = ?, updated_at = CURRENT_TIMESTAMP WHERE prid = ?"
           ).bind(titleKey, "", "", prid).run();
+          await translatePublishedNewsPost(env, { id: Number(existing.post_id), title: refreshed.title, body: refreshed.body, category: "news", status: "published" });
           updated++;
           if (inserted + updated >= 2) break;
         }
@@ -752,7 +753,10 @@ async function syncPibNews(env) {
       "INSERT INTO posts (slug, title, body, category, status, parent_post_id, created_at) VALUES (?, ?, ?, 'news', 'published', NULL, CURRENT_TIMESTAMP)"
     ).bind(slug, article.title, article.body).run();
     await env.DB.prepare(
-      "INSERT INTO pib_news_registry (prid, canonical_url, title_key, post_id, title_te, body_te) VALUES (?, ?, ?, ?, ?, ?)"    ).bind(prid, canonicalUrl, titleKey, postResult.meta.last_row_id, "", "").run();    inserted++;
+      "INSERT INTO pib_news_registry (prid, canonical_url, title_key, post_id, title_te, body_te) VALUES (?, ?, ?, ?, ?, ?)"
+    ).bind(prid, canonicalUrl, titleKey, postResult.meta.last_row_id, "", "").run();
+    await translatePublishedNewsPost(env, { id: Number(postResult.meta.last_row_id), title: article.title, body: article.body, category: "news", status: "published" });
+    inserted++;
     // Process at most two successful releases per 15-minute run to balance freshness and free CPU limits.
     if (inserted + updated >= 2) break;
   }
@@ -970,6 +974,7 @@ async function syncGlobalNews(env) {
         .bind(storyKey,postId,JSON.stringify([item.url]),JSON.stringify([item.domain]),"","").run();
       existingTitles.push(headline);
       seenUrls.add(item.url);
+      await translatePublishedNewsPost(env, { id: postId, title: headline, body: summary, category: "news", status: "published" });
       directPublished++;
     }
     return {status:"rss_direct",source:"rss",checked:raw.length,new_candidates:articles.length,published:directPublished,skipped:directSkipped,reason:"Free-AI daily limit reached; published RSS briefs without AI",completed_at:new Date().toISOString()};
@@ -1003,6 +1008,7 @@ async function syncGlobalNews(env) {
     // This prevents a second AI result in the SAME sync run from publishing the same event again.
     recent.results.push({title:headline});
     for (const source of selected) seenUrls.add(source.url);
+    await translatePublishedNewsPost(env, { id: postId, title: headline, body: fullBody, category: "news", status: "published" });
     published++;
   }
   return {status:sourceMode==="rss"?"rss_fallback":"ok",source:sourceMode,feeds_ok:fallbackInfo?.feeds_ok,checked:raw.length,new_candidates:articles.length,published,skipped,completed_at:new Date().toISOString()};
@@ -1126,7 +1132,7 @@ async function syncUSJobsData(env) {
     await env.DB.prepare("UPDATE us_jobs_sync_state SET last_attempt_at=?,last_success_at=?,last_error=NULL WHERE id=1").bind(checkedAt,checkedAt).run();
     return {status:"ok",published:0,updated:0,report_month:monthKey,reason:"BLS figures unchanged"};
   }
-  const titleTe = "", bodyTe = ""; // The versioned post translation pipeline handles Telugu and Hindi on demand.
+  const titleTe = "", bodyTe = ""; // Persisted translations are generated immediately after publication.
   let postId;
   if (existing) {
     postId = Number(existing.post_id);
@@ -1138,6 +1144,7 @@ async function syncUSJobsData(env) {
     postId = Number(inserted.meta.last_row_id);
     await env.DB.prepare("INSERT INTO us_jobs_news_registry (report_month,post_id,data_signature,title_te,body_te) VALUES (?,?,?,?,?)").bind(monthKey,postId,signature,titleTe,bodyTe).run();
   }
+  await translatePublishedNewsPost(env, { id: postId, title, body, category: "news", status: "published" });
   const checkedAt = new Date().toISOString();
   await env.DB.prepare("UPDATE us_jobs_sync_state SET last_attempt_at=?,last_success_at=?,last_error=NULL WHERE id=1").bind(checkedAt,checkedAt).run();
   return {status:"ok",published:existing?0:1,updated:existing?1:0,report_month:monthKey,post_id:postId,source:"US Bureau of Labor Statistics"};
@@ -3018,6 +3025,13 @@ async function attachPostTranslations(env,input) {
 function translationNumericTokens(value){return String(value||"").match(/(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?/g)||[];}
 function translationUrls(value){return String(value||"").match(/https?:\/\/[^\s)]+/g)||[];}
 function translationSymbols(value){return String(value||"").match(/\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\b/gi)||[];}
+// News publishers call this before a newly published article is exposed in the
+// public feed. Failed translations are retried by the bounded scheduled backfill.
+async function translatePublishedNewsPost(env,post) {
+  const result=await translateAndSavePost(env,post,["te","hi"]);
+  if(!result?.success) console.warn("Published News translation deferred to bounded backfill:",Number(post?.id),result?.error||"translation incomplete");
+  return result;
+}
 async function translateAndSavePost(env,post,requestedLanguages=["te","hi"]) {
   try{
     if(!post?.id||!post.title||!post.body)return {success:false,error:"Post content is incomplete"};
