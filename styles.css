@@ -93,11 +93,11 @@ body { margin: 0; color: var(--ink); background: #fff; font-family: Arial, Helve
 .news-refresh:disabled{opacity:.6;cursor:wait}
 .home-announcement{display:flex;align-items:center;gap:14px;flex:1 1 100%;width:100%;min-width:0;max-width:none;order:3;padding:15px 20px;border:1px solid #f0c36d;border-left:6px solid var(--orange);border-radius:8px;background:#fff8e8;color:#68420d;font-size:16px;font-weight:800;line-height:1.55}
 .home-announcement[hidden]{display:none}
-.home-announcement-label{flex:0 0 auto;padding:4px 7px;border-radius:4px;background:var(--orange);color:#fff;font-size:10px;font-weight:900;letter-spacing:.4px;animation:nb-announcement-blink 1.15s steps(2,start) infinite}
+.home-announcement-label{flex:0 0 auto;padding:4px 7px;border-radius:4px;background:var(--orange);color:#fff;font-size:10px;font-weight:900;letter-spacing:.4px;animation:nb-announcement-blink 1s steps(2,end) infinite!important}
 .home-announcement strong{font-size:17px;font-weight:900;overflow-wrap:anywhere;white-space:pre-wrap;animation:none}
-@keyframes nb-announcement-blink{to{visibility:hidden}}
+@keyframes nb-announcement-blink{0%,49%{opacity:1}50%,100%{opacity:.12}}
 @media(max-width:700px){.home-news-heading{flex-wrap:wrap}.home-announcement{order:3;flex-basis:100%;max-width:none;padding:13px 15px;font-size:15px}.home-announcement strong{font-size:16px}.news-refresh{margin-left:auto}}
-@media(prefers-reduced-motion:reduce){.home-announcement-label{animation:nb-announcement-blink 1s steps(2,start) infinite}}
+@media(prefers-reduced-motion:reduce){.home-announcement-label{animation:nb-announcement-blink 1s steps(2,end) infinite!important}}
 .breaking-news{display:flex;align-items:center;gap:13px;margin:0 0 14px;padding:13px 15px;border:1px solid #f1d2bc;border-left:5px solid var(--orange);border-radius:8px;background:#fff8f2}
 .breaking-label{flex:0 0 auto;padding:6px 9px;border-radius:4px;background:var(--orange);color:#fff;font-size:11px;font-weight:800;letter-spacing:.35px}
 .breaking-content{display:grid;gap:5px;min-width:0}
@@ -563,7 +563,7 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
 
 /* Homepage dashboard: announcement first, performance, then market data. */
 .home-announcement{box-sizing:border-box;width:min(1320px,92%);margin:18px auto 20px;order:initial;flex:initial;max-width:1320px;animation:none}
-.home-announcement-label{animation:nb-announcement-blink 1s steps(2,start) infinite}
+.home-announcement-label{animation:nb-announcement-blink 1s steps(2,end) infinite!important}
 .home-dashboard{width:min(1320px,100%);margin:0 auto;padding:0 clamp(16px,4vw,60px) 22px}
 .dashboard-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:0 0 14px;padding:0 0 12px;border-bottom:2px solid #348361}
 .dashboard-section-heading h1,.dashboard-section-heading h2{margin:0;color:#176344;font:600 clamp(23px,2.6vw,32px) Georgia,'Times New Roman',serif}
