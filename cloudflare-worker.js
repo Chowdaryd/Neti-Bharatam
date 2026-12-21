@@ -4111,7 +4111,7 @@ export default {
         const wantsShape = url.searchParams.has("view") || url.searchParams.has("limit");
         const shapeFeed = (list) => {
           let shaped = Array.isArray(list) ? list : [];
-          if (url.searchParams.get("view") === "headlines") shaped = shaped.map(({ body, body_te, body_hi, ...rest }) => rest);
+          if (url.searchParams.get("view") === "headlines") shaped = shaped.map(({ body, body_te, body_hi, body_en, ...rest }) => rest);
           const limit = Number(url.searchParams.get("limit"));
           if (Number.isInteger(limit) && limit > 0) shaped = shaped.slice(0, Math.min(limit, 200));
           return shaped;
