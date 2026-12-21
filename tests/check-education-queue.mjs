@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const worker = readFileSync(new URL("../cloudflare-worker.js", import.meta.url), "utf8");
+const admin = readFileSync(new URL("../admin.html", import.meta.url), "utf8");
+const scienceBank = JSON.parse(readFileSync(new URL("../science/queue-bank.json", import.meta.url), "utf8"));
 
 assert.match(worker, /const EDUCATION_CURRICULUM_TOPICS = \{/);
 for (const grade of [6,7,8,9,10]) {
@@ -18,3 +20,11 @@ assert.match(worker, /\{minute:5,category:"stories"\}[\s\S]*?\{minute:20,categor
 assert.match(worker, /Number\(clock\.hour\) === 21 && minute === 55/, "The 9:55 PM recovery maintenance window must remain unchanged.");
 
 console.log("Education curriculum, immediate queue refill, multilingual translation and publishing schedule checks passed.");
+
+assert.match(worker, /bank_exhausted:queued<targetCount&&!bankError&&!bankResult\?\.backfill_in_progress&&!generationError/, "A failed AI fallback must not be mislabeled as simple seed-bank exhaustion.");
+assert.match(admin, /if\(q\.generation_error\)notes\.push\("Free Workers AI fallback failed: "\+q\.generation_error\)/, "Admin must display the actual free AI fallback error.");
+assert.ok(scienceBank.lessons.length >= 14, "Science seed bank must retain at least fourteen bilingual lessons.");
+for (const lesson of scienceBank.lessons) {
+  assert.ok(Array.isArray(lesson.body_en) && lesson.body_en.length >= 14, lesson.id + " needs a complete English lesson.");
+  assert.ok(Array.isArray(lesson.body_te) && lesson.body_te.length >= 14, lesson.id + " needs a complete Telugu lesson.");
+}
