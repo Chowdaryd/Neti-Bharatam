@@ -13,6 +13,7 @@
     "test:routes": "node --no-warnings tests/check-routes.mjs",
     "test:pnl": "node tests/check-total-pnl.mjs",
     "test:stocks": "node tests/check-stocks-pnl.mjs",
+    "test:live-stocks": "node --no-warnings tests/check-live-stock-prices.mjs",
     "test:thread-pnl": "node tests/check-thread-thumbnail-pnl.mjs",
     "test:d1-reads": "node tests/check-d1-read-guards.mjs",
     "test:translations": "node tests/check-translations.mjs",
