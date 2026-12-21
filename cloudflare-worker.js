@@ -41,8 +41,7 @@ async function ensureCommentIndexes(env) {
   if (!commentIndexesPromise) {
     commentIndexesPromise = (async () => {
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_comments_post_status_created ON comments(post_id, status, created_at)").run();
-      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_slug_status ON posts(slug, status);
-      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_stock_live ON posts(category,status,trade_status,parent_post_id)").run()").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_slug_status ON posts(slug, status)").run();
     })().catch(error => { commentIndexesPromise = null; throw error; });
   }
   await commentIndexesPromise;
@@ -3058,6 +3057,7 @@ async function ensurePostIndexes(env) {
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_status_created ON posts(status, created_at DESC)").run();
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_parent_status_activity ON posts(parent_post_id, status, updated_at DESC, created_at DESC)").run();
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_slug_status ON posts(slug, status)").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_stock_live ON posts(category,status,trade_status,parent_post_id)").run();
     })().catch(error => {
       postIndexesPromise = null;
       throw error;
