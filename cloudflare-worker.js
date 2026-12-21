@@ -1852,7 +1852,7 @@ async function processStockTradePost(env, { postId, parentId = null, body, isFol
   // A saved NSE symbol opts this trade into Yahoo Finance and bypasses screenshot OCR.
   if (root.stock_symbol) {
     const savedCurrent = Number(root.stock_current_price);
-    const currentPrice = Number.isFinite(savedCurrent) && savedCurrent > 0 ? savedCurrent : entryPrice;
+    const currentPrice = manualCurrentPrice ?? (Number.isFinite(savedCurrent) && savedCurrent > 0 ? savedCurrent : entryPrice);
     const performance = await updateStockThreadPerformance(env, rootId, entryPrice, currentPrice, shares);
     return performance ? { status: "captured", performance, source: "yahoo_finance" } : { status: "thread_not_updated", performance: null };
   }

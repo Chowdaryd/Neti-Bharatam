@@ -360,7 +360,7 @@ async function savePost(forceDraft=false){
   const draftParentId=editingPublished?existing.id:(existing?.parent_post_id||selectedParentId||null);
   const baseSlug=$("postSlug").value.trim()||(existing?.slug||selectedParent?.slug||slugify(title));
   const draftSlug=existing&&existing.status==="draft"?baseSlug:slugify(baseSlug+"-draft-"+Date.now());
-  const payload={title,body:withDefaultDisclaimer(rawBody),slug:draftSlug,category:$("postCategory").value,status:"draft",trade_status:editingPublished?"":$("tradeStatus").value,parent_post_id:draftParentId,trade_display_value:parsedDisplayValue};
+  const payload={title,body:withDefaultDisclaimer(rawBody),slug:draftSlug,category:$("postCategory").value,status:"draft",trade_status:editingPublished?"":$("tradeStatus").value,parent_post_id:draftParentId,trade_display_value:parsedDisplayValue,stock_symbol:$("postCategory").value==="stocks"?$("stockSymbol").value.trim().toUpperCase():null};
   $("saveDraftButton").disabled=true;
   try{
    let saved;
