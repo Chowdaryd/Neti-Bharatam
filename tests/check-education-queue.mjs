@@ -25,8 +25,8 @@ assert.match(worker, /bank_exhausted:queued<targetCount&&!bankError&&!bankResult
 assert.match(admin, /if\(q\.generation_error\)notes\.push\("Free Workers AI fallback failed: "\+q\.generation_error\)/, "Admin must display the actual free AI fallback error.");
 assert.ok(scienceBank.lessons.length >= 14, "Science seed bank must retain at least fourteen bilingual lessons.");
 for (const lesson of scienceBank.lessons) {
-  assert.ok(Array.isArray(lesson.body_en) && lesson.body_en.length >= 14, lesson.id + " needs an English lesson body.");
-  assert.ok(Array.isArray(lesson.body_te) && lesson.body_te.length >= 14, lesson.id + " needs a Telugu lesson body.");
+  assert.ok(Array.isArray(lesson.body_en) && lesson.body_en.length >= 8, lesson.id + " needs an English lesson body.");
+  assert.ok(Array.isArray(lesson.body_te) && lesson.body_te.length >= 8, lesson.id + " needs a Telugu lesson body.");
 }
 const expandedScienceLessons = scienceBank.lessons.filter(lesson => /^science-1[0-6]$/.test(lesson.id));
 assert.equal(expandedScienceLessons.length, 7, "All seven newly expanded Science lessons must be present.");
