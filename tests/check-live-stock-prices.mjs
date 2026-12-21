@@ -37,19 +37,21 @@ assert.equal(pickNseSymbolFromSearch({ quotes: [{ symbol: "AAPL", quoteType: "EQ
 
 // --- Market hours (India time) ----------------------------------------------
 const ist = (iso) => new Date(iso + "+05:30");
-assert.equal(STOCK_LIVE_PRICE_INTERVAL_MINUTES, 5);
+assert.equal(STOCK_LIVE_PRICE_INTERVAL_MINUTES, 1, "approved interval: every minute during market hours");
 assert.equal(isNseMarketOpen(ist("2026-12-21T09:14:00")), false, "before open");
 assert.equal(isNseMarketOpen(ist("2026-12-21T09:15:00")), true, "Monday open");
 assert.equal(isNseMarketOpen(ist("2026-12-21T15:35:00")), true, "closing capture");
 assert.equal(isNseMarketOpen(ist("2026-12-21T15:36:00")), false, "after close");
 assert.equal(isNseMarketOpen(ist("2026-12-19T11:00:00")), false, "Saturday");
 assert.equal(isNseMarketOpen(ist("2026-12-20T11:00:00")), false, "Sunday");
-assert.equal(isStockLivePriceTick(ist("2026-12-21T10:05:00")), true);
-assert.equal(isStockLivePriceTick(ist("2026-12-21T10:06:00")), false);
+assert.equal(isStockLivePriceTick(ist("2026-12-21T10:05:00"), 5), true);
+assert.equal(isStockLivePriceTick(ist("2026-12-21T10:06:00"), 5), false);
+assert.equal(isStockLivePriceTick(ist("2026-12-21T10:06:00")), true);
+assert.equal(isStockLivePriceTick(ist("2026-12-19T10:06:00")), false, "never on Saturday");
 assert.equal(isStockLivePriceTick(ist("2026-12-21T10:06:00"), 1), true);
 let ticks = 0;
 for (let m = 0; m < 24 * 60; m++) if (isStockLivePriceTick(new Date(ist("2026-12-21T00:00:00").getTime() + m * 60000))) ticks++;
-assert.equal(ticks, 77, "77 five-minute checks per trading day (9:15 to 3:35)");
+assert.equal(ticks, 381, "381 one-minute checks per trading day (9:15 to 3:35)");
 
 // --- Price parsing ---------------------------------------------------------
 assert.equal(parseYahooChartPrice({ chart: { result: [{ meta: { currency: "INR", regularMarketPrice: 871.2 } }] } }), 871.2);

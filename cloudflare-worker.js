@@ -1697,7 +1697,7 @@ export async function extractStockCurrentPriceFromUrl(env, imageUrl) {
 // quote page is the fallback. Both are unofficial: when both fail, the last
 // saved P&L is simply left as it is.
 // ============================================================
-export const STOCK_LIVE_PRICE_INTERVAL_MINUTES = 5;
+export const STOCK_LIVE_PRICE_INTERVAL_MINUTES = 1;
 const STOCK_LIVE_PRICE_MAX_PER_RUN = 15;
 const STOCK_LIVE_PRICE_FETCH_TIMEOUT_MS = 6000;
 const STOCK_LIVE_PRICE_HEADERS = {
