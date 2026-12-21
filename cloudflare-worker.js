@@ -2120,7 +2120,7 @@ async function ensureEducationQueueFromGitHubBank(env,category,targetCount=7) {
   if(!registry.ready) return {category,queued:count,added:0,backfill_in_progress:true,backfill_phase:registry.phase};
   let nextDate=count?datePlusDays(queued.results[queued.results.length-1].publish_date,1):indiaDateKey();
   let added=0,skippedDuplicates=0,skippedQuality=0,skippedSlots=0;
-  const minimumLines=category==="stories"?16:14;
+  const minimumLines=category==="stories"?16:category==="science"?8:14;
   const acceptedBankTitles=[];
   for(const item of entries){
     if(acceptedBankTitles.some(title=>educationTitlesTooSimilar(title,item?.title_en))) {skippedDuplicates++;continue;}
