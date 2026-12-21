@@ -2353,7 +2353,7 @@ async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
   // the 9:55 PM sweep remains as a bounded recovery check for failed runs.
   if(result?.published) {
     try {
-      const refill=await maintainEducationCategoryQueue(env,category,7);
+      const refill=await ensureCategoryQueue(env,category,7);
       if(Number(refill.queued||0)<7) console.warn("Education queue remains below seven after refill:",category,refill);
     } catch(error) {
       console.error("Immediate Education queue refill failed:",category,error?.message||String(error));
