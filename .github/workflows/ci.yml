@@ -27,6 +27,8 @@ jobs:
         run: npm run test:d1-reads
       - name: Verify contextual Hindi and Telugu translations
         run: npm run test:translations
+      - name: Verify Education curriculum and automatic queue replenishment
+        run: node tests/check-education-queue.mjs
       - name: Verify digital trading performance dashboard
         run: npm run test:trade-performance
       - name: Install Playwright
