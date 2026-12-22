@@ -137,6 +137,9 @@ function addCommentTranslateControls(parent, originalText){
  });
  tools.append(select,button);parent.append(tools,result);
 }
+// Comments loaded on this page, by post slug, so the list rebuilt by a language
+// switch shows them without asking the API again. Cleared when the feed changes.
+const commentsCache=new Map();
 function addCommentsSection(article,post){
  const section=document.createElement("section");section.className="nb-comments";section.style.cssText="margin-top:20px;padding-top:14px;border-top:1px solid #d9e2dc";
  const heading=document.createElement("h4");heading.style.cssText="margin:0 0 12px;font-size:1.05rem";
@@ -160,7 +163,7 @@ function addCommentsSection(article,post){
  langObserver.observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  async function loadComments(){
   try{
-   const r=await fetch(COMMENTS_API+"?post="+encodeURIComponent(post.slug));if(!r.ok)throw new Error();const data=await r.json();const comments=data.comments||[];list.replaceChildren();count.textContent="("+comments.length+")";
+   let data=commentsCache.get(post.slug);if(!data){const r=await fetch(COMMENTS_API+"?post="+encodeURIComponent(post.slug));if(!r.ok)throw new Error();data=await r.json();commentsCache.set(post.slug,data);}const comments=data.comments||[];list.replaceChildren();count.textContent="("+comments.length+")";
    if(!comments.length){const empty=document.createElement("p");empty.textContent=document.documentElement.lang==="te"?"ఇంకా ఆమోదించిన వ్యాఖ్యలు లేవు.":document.documentElement.lang==="hi"?"अभी तक कोई स्वीकृत टिप्पणी नहीं है।":"No approved comments yet.";empty.style.color="#64746b";list.append(empty);}
    const childrenByParent=new Map();
    comments.forEach(comment=>{const parentId=Number(comment.parent_comment_id)||0;if(parentId){if(!childrenByParent.has(parentId))childrenByParent.set(parentId,[]);childrenByParent.get(parentId).push(comment);}});
@@ -200,10 +203,15 @@ function addCommentsSection(article,post){
 
 function localizedPostField(post,field){
  const lang=document.documentElement.lang||"en";
- if(lang==="hi")return String(post[field+"_hi"]||"");
- if(lang==="te")return String(post[field+"_te"]||"");
- return String(post[field+"_en"]||localizedStoryText(post[field]||""));
+ // Fall back to the English text when no complete stored translation exists,
+ // so a reader never gets an empty post. No AI or extra reads are used for this.
+ const english=String(post[field+"_en"]||englishStoryText(post[field]||""));
+ if(lang==="hi")return String(post[field+"_hi"]||"")||english;
+ if(lang==="te")return String(post[field+"_te"]||"")||english;
+ return english;
 }
+function englishStoryText(source){const value=String(source||"");const match=value.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);return match?match[1].trim():value;}
+function translationMissing(post){const lang=document.documentElement.lang||"en";return lang!=="en"&&!(post["title_"+lang]&&post["body_"+lang]);}
 function localizedStoryText(source){
  const value=String(source||"");
  const match=value.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
@@ -264,13 +272,21 @@ function renderBody(container,source,lightboxGroup){
   if(line){const p=document.createElement("p");appendPostInline(p,line);container.append(p);}i++;
  }
 }
-async function fetchAndRenderPosts(){
+// The feed response already holds every language, so a language switch re-renders
+// the last response instead of fetching it again (no extra Worker or D1 reads).
+let lastPostsData=null;
+async function fetchAndRenderPosts(storedData){
  try{
-  const response=await fetch(window.NB_API+"/posts?category="+encodeURIComponent(category)+"&lang="+encodeURIComponent(document.documentElement.lang||"en"));
-  if(!response.ok)throw new Error();
-  const data=await response.json(),posts=Array.isArray(data.posts)?data.posts:[];
+  let data=storedData;
+  if(!data){
+   const response=await fetch(window.NB_API+"/posts?category="+encodeURIComponent(category)+"&lang="+encodeURIComponent(document.documentElement.lang||"en"));
+   if(!response.ok)throw new Error();
+   data=await response.json();lastPostsData=data;
+  }
+  const posts=Array.isArray(data.posts)?data.posts:[];
   const signature=posts.map(x=>[x.id,x.parent_post_id||"",x.updated_at||x.created_at||"",x.title||"",x.body||"",x.title_te||"",x.body_te||"",x.title_hi||"",x.body_hi||"",x.trade_status||"",x.trade_display_value??"",x.stock_entry_price??"",x.stock_current_price??"",x.stock_points??"",x.stock_pnl_amount??"",x.stock_change_percent??"",x.stock_quantity??""].join("~")).join("|");
   if(root.dataset.postsSignature===signature)return;
+  if(!storedData)commentsCache.clear();
   root.dataset.postsSignature=signature;
   root.replaceChildren();
   if(!posts.length){const empty=document.createElement("div");empty.className="posts-message";empty.textContent=document.documentElement.lang==="te"?"ఇంకా అప్‌డేట్లు ప్రచురించలేదు.":document.documentElement.lang==="hi"?"अभी तक कोई अपडेट प्रकाशित नहीं हुआ है।":"No updates have been published yet.";root.append(empty);return;}
@@ -287,7 +303,7 @@ async function fetchAndRenderPosts(){
    const tag=document.createElement("div");tag.textContent=isContinuation?(document.documentElement.lang==="te"?"కొనసాగింపు • CONTINUED UPDATE":document.documentElement.lang==="hi"?"आगे का अपडेट":"CONTINUED UPDATE"):(document.documentElement.lang==="te"?"ప్రధాన అప్‌డేట్":document.documentElement.lang==="hi"?"मूल अपडेट":"ORIGINAL UPDATE");tag.style.cssText="display:inline-flex;align-items:center;font-size:.72rem;font-weight:800;letter-spacing:.07em;color:"+(isContinuation?"#92530b":"#176b45")+";background:"+(isContinuation?"#ffedcf":"#eaf4ed")+";padding:5px 9px;border-radius:20px;margin-bottom:8px";
 const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्रिय / जारी":document.documentElement.lang==="te"?"యాక్టివ్ / కొనసాగుతోంది":"ACTIVE / RUNNING",color:"#176b45",bg:"#e8f5ec",border:"#16834a"},target_hit_closed:{label:document.documentElement.lang==="hi"?"लक्ष्य प्राप्त • ट्रेड बंद":document.documentElement.lang==="te"?"టార్గెట్ చేరింది • ట్రేడ్ ముగిసింది":"TARGET HIT & TRADE CLOSED",color:"#855600",bg:"#fff4d6",border:"#d69a19"},stop_loss:{label:document.documentElement.lang==="hi"?"स्टॉप लॉस":document.documentElement.lang==="te"?"స్టాప్ లాస్":"STOP LOSS",color:"#a12e2e",bg:"#fdeaea",border:"#d34b4b"},trade_closed:{label:document.documentElement.lang==="hi"?"ट्रेड बंद":document.documentElement.lang==="te"?"ట్రేడ్ ముగిసింది":"TRADE CLOSED",color:"#475569",bg:"#eef1f4",border:"#64748b"},early_exit:{label:document.documentElement.lang==="hi"?"समय से पहले निकास":document.documentElement.lang==="te"?"ముందుగానే ఎగ్జిట్":"EXITED EARLY",color:"#8a4b0a",bg:"#fff0df",border:"#d18a32"},completed:{label:document.documentElement.lang==="hi"?"ट्रेड बंद":document.documentElement.lang==="te"?"ట్రేడ్ ముగిసింది":"TRADE CLOSED",color:"#475569",bg:"#eef1f4",border:"#64748b"},educational_chart:{label:document.documentElement.lang==="hi"?"शैक्षिक चार्ट":document.documentElement.lang==="te"?"విద్యా చార్ట్":"EDUCATIONAL CHART",color:"#234f91",bg:"#dceafe",border:"#477fc4"},market_view:{label:document.documentElement.lang==="hi"?"बाज़ार का नज़रिया":document.documentElement.lang==="te"?"మార్కెట్ వీక్షణ":"MARKET VIEW",color:"#59368a",bg:"#e8defa",border:"#8060b5"}};const trade=tradeStyles[post.trade_status];const titleLine=document.createElement("div");titleLine.style.cssText="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 7px";const h=document.createElement(isContinuation?"h4":"h3");h.textContent=localizedPostField(post,"title")||"Update";h.style.margin="0";titleLine.append(h);if(trade){const badge=document.createElement("span");badge.textContent=trade.label;badge.style.cssText="display:inline-flex;align-items:center;padding:4px 8px;border-radius:18px;font-size:.7rem;font-weight:800;color:"+trade.color+";background:"+trade.bg+";border-left:3px solid "+trade.border;titleLine.append(badge);}entry.append(titleLine);
    const date=document.createElement("div");date.className="post-date";date.dataset.createdAt=post.created_at||post.updated_at||"";if(post.updated_at&&post.created_at&&post.updated_at!==post.created_at)date.dataset.updatedAt=post.updated_at;date.style.cssText="font-size:.82rem;color:#68776f;margin:0 0 10px";
-   const body=document.createElement("div");body.className="post-body";renderBody(body,localizedPostField(post,"body"),article);
+   const body=document.createElement("div");body.className="post-body";if(translationMissing(post)){const note=document.createElement("p");note.className="nb-translation-note";note.textContent=document.documentElement.lang==="te"?"తెలుగు అనువాదం ఇంకా సిద్ధం కాలేదు; ఇంగ్లీష్‌లో చూపిస్తున్నాం.":"हिंदी अनुवाद अभी तैयार नहीं है; अंग्रेज़ी में दिखाया जा रहा है।";note.style.cssText="margin:0 0 10px;padding:7px 10px;border-radius:7px;background:#fff7e0;color:#6b5000;font-size:.88rem";body.append(note);}renderBody(body,localizedPostField(post,"body"),article);
    entry.append(tag,titleLine,date);const isTargetHitClosed=String(post.trade_status||"").toLowerCase()==="target_hit_closed";const tradeStartDate=post.trade_started_on||(isTargetHitClosed?(threadStartFallback||String(post.created_at||"").slice(0,10)):null);if(showTradeDates&&isTargetHitClosed&&(tradeStartDate||post.trade_closed_on)){const tradeDates=document.createElement("div");tradeDates.className="trade-date-details";tradeDates.style.cssText="font-size:.84rem;color:#46564c;margin:-4px 0 10px;display:grid;gap:4px";if(tradeStartDate){const started=document.createElement("div");started.dataset.tradeDateType="opened";started.textContent=(document.documentElement.lang==="te"?"ట్రేడ్ ప్రారంభ తేదీ: ":document.documentElement.lang==="hi"?"ट्रेड शुरू होने की तारीख: ":"Trade Opened / Started on: ")+formatTradeDate(tradeStartDate);tradeDates.append(started);}if(post.trade_closed_on){const closed=document.createElement("div");closed.dataset.tradeDateType="closed";closed.textContent=(document.documentElement.lang==="te"?"టార్గెట్ చేరి ట్రేడ్ ముగిసిన తేదీ: ":document.documentElement.lang==="hi"?"लक्ष्य प्राप्त होने और ट्रेड बंद होने की तारीख: ":"Target Hit and Trade closed on: ")+formatTradeDate(post.trade_closed_on);tradeDates.append(closed);}entry.append(tradeDates);}entry.append(body);
    if(["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"].includes(category)){
     const disclaimer=document.createElement("aside");disclaimer.className="post-market-disclaimer";disclaimer.setAttribute("aria-label","Market disclaimer");disclaimer.style.cssText="margin:18px 0 3px;padding:15px 17px;border:1px solid #d7e2d9;border-left:5px solid #c18a22;border-radius:9px;background:#f2f7f3;color:#263b2e;font-size:16px;font-weight:700;line-height:1.7";
@@ -367,7 +383,7 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
   if(location.hash&&!root.dataset.hashHandled){root.dataset.hashHandled="1";const target=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(target&&root.contains(target))setTimeout(()=>target.scrollIntoView({behavior:"smooth",block:"start"}),80);}
  }catch{if(!root.children.length)root.textContent="Updates are temporarily unavailable. Please try again later.";}
 }
-new MutationObserver(()=>{root.dataset.translationRunKey="";root.dataset.postsSignature="";fetchAndRenderPosts();}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+new MutationObserver(()=>{root.dataset.translationRunKey="";root.dataset.postsSignature="";fetchAndRenderPosts(lastPostsData);}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
 fetchAndRenderPosts();
 // Refresh category feeds every 20 minutes; edge caching reduces repeat D1 reads.
 let refreshTimer=setInterval(()=>{if(!document.hidden)fetchAndRenderPosts();},20*60*1000);

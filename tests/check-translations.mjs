@@ -59,4 +59,17 @@ assert.match(ticker, /अनुवाद तैयार किया जा र
 assert.match(homepage, /translateHomepageHeadlines\(data\.posts, requestedLanguage\)/);
 assert.match(homepage, /अनुवाद तैयार किया जा रहा है/);
 
+// Language switches re-render already-loaded data (every response holds all three
+// languages), so a click adds no Worker requests and no D1 reads.
+assert.match(news, /const articleCache=new Map\(\)/);
+assert.doesNotMatch(news.slice(news.indexOf("const reloadNewsForLanguage")), /^\s*const response=await fetch/m);
+assert.match(posts, /fetchAndRenderPosts\(lastPostsData\)/);
+assert.match(posts, /commentsCache\.get\(post\.slug\)/);
+assert.match(ticker, /addEventListener\("nb:languagechange", switchLanguage\)/);
+assert.match(read("stories.html"), /new MutationObserver\(\(\)=>load\(true\)\)/);
+// Missing translations fall back to English with a note, instead of an empty page.
+assert.match(news, /const availablePosts=allPosts;/);
+assert.match(news, /else renderBody\(p\.body_en\|\|p\.body,body\)/);
+assert.match(posts, /return String\(post\[field\+"_hi"\]\|\|""\)\|\|english;/);
+assert.match(posts, /if\(translationMissing\(post\)\)/);
 console.log("Contextual translation, language reload, and full-article checks passed.");
