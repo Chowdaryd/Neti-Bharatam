@@ -17,6 +17,8 @@ jobs:
         run: node --no-warnings tests/check-routes.mjs
       - name: Verify strict Total P&L screenshot evidence parsing
         run: npm run test:pnl
+      - name: Verify Admin-confirmed Total P&L
+        run: npm run test:confirmed-pnl
       - name: Verify Stocks-only 50-share points and P&L extraction
         run: npm run test:stocks
       - name: Verify Yahoo Finance NSE stock refresh schedule and quote validation
