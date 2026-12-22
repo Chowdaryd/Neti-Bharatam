@@ -23,6 +23,18 @@ function json(data, status = 200, origin = SITE_ORIGIN) {
   if (origin) headers["Access-Control-Allow-Origin"] = origin;
   return new Response(JSON.stringify(data), { status, headers });
 }
+// Public edge-cache keys are built only from the path and the query values a
+// route actually reads. Extra or reordered parameters (?x=random, &lang=,
+// &view=, &limit=) and trailing slashes all map to the same cached entry, so
+// they can never force a fresh D1 read.
+function publicCacheKey(url, path, keep = {}) {
+  const key = new URL(path, url.origin);
+  for (const [name, value] of Object.entries(keep)) {
+    if (value !== null && value !== undefined && value !== "") key.searchParams.set(name, String(value));
+  }
+  key.searchParams.sort();
+  return new Request(key.toString(), { method: "GET" });
+}
 async function readPublicCache(request) {
   try { return await caches.default.match(request); } catch { return null; }
 }
@@ -3372,11 +3384,12 @@ export default {
     if (path === "/announcement" && method === "GET") {
       try {
         if (!env.DB) return json({ error: "Announcement storage is unavailable" }, 503, allowedOrigin);
-        const cached = await readPublicCache(request);
+        const announcementCacheKey = publicCacheKey(url, "/announcement");
+        const cached = await readPublicCache(announcementCacheKey);
         if (cached) return cached;
         await ensureAnnouncementSchema(env);
         const announcement = await env.DB.prepare("SELECT message AS content, active, updated_at FROM site_announcements WHERE id=1 AND active=1").first();
-        return await writePublicCache(request, json({ announcement: announcement || null }, 200, allowedOrigin), 60);
+        return await writePublicCache(announcementCacheKey, json({ announcement: announcement || null }, 200, allowedOrigin), 60);
       } catch (error) {
         console.error("Homepage announcement read failed:", error);
         return json({ error: "Announcement is temporarily unavailable" }, 500, allowedOrigin);
@@ -3386,7 +3399,8 @@ export default {
     if (path === "/trade-performance" && method === "GET") {
       try {
         if (!env.DB) return json({ error: "Trade performance storage is unavailable" }, 503, allowedOrigin);
-        const cached = await readPublicCache(request);
+        const performanceCacheKey = publicCacheKey(url, "/trade-performance");
+        const cached = await readPublicCache(performanceCacheKey);
         if (cached) return cached;
         await ensureTradeStatusSchema(env);
         const result = await env.DB.prepare(
@@ -3425,7 +3439,7 @@ export default {
           else if (["trade_closed", "completed"].includes(status)) { add(item, "trade_closed"); add(totals, "trade_closed"); }
         }
         const payload = { categories: Object.values(categories), totals };
-        return await writePublicCache(request, json(payload, 200, allowedOrigin), 60);
+        return await writePublicCache(performanceCacheKey, json(payload, 200, allowedOrigin), 60);
       } catch (error) {
         console.error("Trade performance read failed:", error);
         return json({ error: "Trade performance is temporarily unavailable" }, 500, allowedOrigin);
@@ -3455,9 +3469,7 @@ export default {
     // PUBLIC NEWS: latest official PIB headlines. Cache the AI-translated
     // response at the edge so visitors do not trigger repeated model calls.
     if (path === "/news" && method === "GET") {
-      const newsCacheUrl = new URL(url.toString());
-      newsCacheUrl.searchParams.set("translation_version", TRANSLATION_ENGINE_VERSION);
-      const newsCacheKey = new Request(newsCacheUrl.toString(), { method: "GET" });
+      const newsCacheKey = publicCacheKey(url, "/news", { translation_version: TRANSLATION_ENGINE_VERSION });
       const cachedNews = await readPublicCache(newsCacheKey);
       if (cachedNews) return cachedNews;
       try {
@@ -4110,11 +4122,12 @@ export default {
       if (path === "/posts" && method === "GET") {
         // Every view of a feed (?view=headlines, ?limit=N) shares ONE cache entry,
         // so these options never add D1 reads: they are applied to the cached JSON.
-        const feedUrl = new URL(url.toString());
-        feedUrl.searchParams.delete("view");
-        feedUrl.searchParams.delete("limit");
-        feedUrl.searchParams.set("translation_version", TRANSLATION_ENGINE_VERSION);
-        const feedCacheKey = new Request(feedUrl.toString(), { method: "GET" });
+        // The feed is the same in every language (each post carries en/te/hi),
+        // so only the category and translation version are part of the key.
+        const feedCacheKey = publicCacheKey(url, "/posts", {
+          category: url.searchParams.get("category"),
+          translation_version: TRANSLATION_ENGINE_VERSION
+        });
         const wantsShape = url.searchParams.has("view") || url.searchParams.has("limit");
         const shapeFeed = (list) => {
           let shaped = Array.isArray(list) ? list : [];
@@ -4179,13 +4192,13 @@ export default {
       }
       // PUBLIC ARTICLE: one post plus its published continuation posts.
       if (path.startsWith("/posts/") && method === "GET") {
-        const articleCacheUrl = new URL(url.toString());
-        articleCacheUrl.searchParams.set("translation_version", TRANSLATION_ENGINE_VERSION);
-        const articleCacheKey = new Request(articleCacheUrl.toString(), { method: "GET" });
+        let slug;
+        try { slug = decodeURIComponent(path.slice(7)); }
+        catch { return json({ error: "Post not found" }, 404, allowedOrigin); }
+        const articleCacheKey = publicCacheKey(url, "/posts/" + encodeURIComponent(slug), { translation_version: TRANSLATION_ENGINE_VERSION });
         const cached = await readPublicCache(articleCacheKey);
         if (cached) return cached;
         await ensureTradeStatusSchema(env);
-        const slug = decodeURIComponent(path.slice(7));
         if (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-")) { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); await ensureUSJobsSchema(env); }
         let post = (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-"))
           ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te,u.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-" + NEWS_ARCHIVE_DAYS + " days')").bind(slug).first()
@@ -4300,16 +4313,17 @@ export default {
 
       // PUBLIC COMMENTS: visitors can read approved comments and submit new ones for review.
       if (path === "/comments" && method === "GET") {
-        const cached = await readPublicCache(request);
+        const slug = url.searchParams.get("post");
+        if (!slug) return json({ error: "Post slug is required" }, 400, allowedOrigin);
+        const commentsCacheKey = publicCacheKey(url, "/comments", { post: slug });
+        const cached = await readPublicCache(commentsCacheKey);
         if (cached) return cached;
         await ensureCommentIndexes(env);
         await ensureCommentThreadSchema(env);
-        const slug = url.searchParams.get("post");
-        if (!slug) return json({ error: "Post slug is required" }, 400, allowedOrigin);
         const result = await env.DB.prepare(
           "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.parent_comment_id, c.created_at FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.slug = ? AND p.status = 'published' AND c.status = 'approved' ORDER BY c.created_at ASC"
         ).bind(slug).all();
-        return await writePublicCache(request, json({ comments: result.results || [] }, 200, allowedOrigin), 60);
+        return await writePublicCache(commentsCacheKey, json({ comments: result.results || [] }, 200, allowedOrigin), 60);
       }
       if (path === "/comments" && method === "POST") {
         await ensureCommentThreadSchema(env);
@@ -4344,8 +4358,7 @@ export default {
         const status = commentNeedsModeration(name, comment) ? "pending" : "approved";
         const result = await env.DB.prepare("INSERT INTO comments (post_id, visitor_name, comment_text, status, parent_comment_id, auto_approved_at) VALUES (?, ?, ?, ?, ?, CASE WHEN ? = 'approved' THEN CURRENT_TIMESTAMP ELSE NULL END)").bind(post.id, name, comment, status, parentId, status).run();
         try {
-          const cacheKey = new Request(new URL("/comments?post=" + encodeURIComponent(slug), request.url).toString(), { method: "GET" });
-          await caches.default.delete(cacheKey);
+          await caches.default.delete(publicCacheKey(url, "/comments", { post: slug }));
         } catch {}
         return json({ success: true, status, message: status === "approved" ? "Comment published" : "Comment submitted for moderation", id: result.meta.last_row_id }, 201, allowedOrigin);
       }
