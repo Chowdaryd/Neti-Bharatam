@@ -4,7 +4,7 @@ Copies the **Total P&L** that Opstra shows for an open paper-trade strategy to t
 
 ## How it decides the thread
 - Underlying on the Opstra page (NIFTY, BANKNIFTY, SENSEX) picks the category.
-- The legs' expiry month (e.g. "25th Jan 23500 PE" → Jan) picks the open (Active) thread whose title names that month ("NIfty-January-OptionSelling"). If only one thread is open in that category, it is used.
+- The legs' expiry month (e.g. "25JAN2027 23500PE" → Jan) picks the open (Active) thread whose title names that month ("NIfty-January-OptionSelling"). If only one thread is open in that category, it is used.
 
 ## One-time setup
 1. Mamayya: add a Worker secret `OPSTRA_SYNC_KEY` (any long random text) in Cloudflare → Worker → Settings → Variables and Secrets.
@@ -12,9 +12,12 @@ Copies the **Total P&L** that Opstra shows for an open paper-trade strategy to t
 3. Open the extension's **Options**, paste the same sync key, Save.
 
 ## Daily use
-Keep the Opstra strategy page open in Chrome during market hours (Mon–Fri 9:15 AM–3:35 PM IST). Every minute the extension reads Total P&L and sends it only when it changed. Options shows the last result.
+Open the strategy in Opstra (Builder → your saved strategy, e.g. "Nifty-January") and leave that tab open in Chrome during market hours (Mon–Fri 9:15 AM–3:35 PM IST).
+
+Opstra's strategy page does not refresh its prices by itself, so the extension reloads that tab once a minute, reads Total P&L and sends it only when it changed. It never reloads while you are clicking or typing in the tab (it waits until 3 minutes after your last action), so editing a strategy is safe. Options shows the last result.
 
 ## Sleep, wake and login
-- After the laptop wakes up, or if Opstra's numbers stop changing for 15 minutes in market hours, the Opstra tab reloads itself (at most once every 15 minutes).
+- After the laptop wakes up, the next reload runs straight away and updates continue.
 - If Opstra's login has expired, a red notice appears on the Opstra page and the extension icon shows **LOG**. Log in and open the strategy again; updates resume automatically.
 - Closing the lid for a few minutes does not need a new login as long as Opstra's own login is still valid.
+- Opstra allows one login at a time. Run the extension on the computer that keeps Opstra open; if that computer is logged out because you signed in elsewhere, it shows the notice until you log in there again.

@@ -69,6 +69,49 @@ assert.deepEqual(JSON.parse(JSON.stringify(parseOpstraText(page))), { total_pnl:
 assert.equal(parseOpstraText(page.replace("+14,654", "−2,430")).total_pnl, -2430, "losses with a typographic minus are read");
 assert.equal(parseOpstraText(page.replace("Total P&L\n+14,654\n", "")).total_pnl, null, "the table header alone never gives a value");
 assert.equal(parseOpstraText("Opstra home page").underlying, null);
+// Text of the real Opstra strategy builder page (opstra.definedge.com, 22 Dec 2026).
+const builder = `arrow_drop_down
+Select Index/Stock
+Spot Price: 25384.55
+Futures Price: 25454
+Lot Size: 65
+IV: 13.26
+NIFTY IV Chart
+DTE: 34
+NOTES
+CLOSE STRATEGY
+SAVE STRATEGY
+Nifty-January
+Strategy Positions
+B
+2x 25JAN2027 23500PE - ₹ 53.4
+(-4511)
+S
+1x 25JAN2027 24800PE - ₹ 211.05
+(+7312.5)
+S
+1x 25JAN2027 27000CE - ₹ 159
+(+8040.5)
+Prob. of Profit
+69.53%
+Max. Profit
+₹ +37,606
+ (20.85%)
+Breakevens
+24811.0-27578.0
+Total PNL
+₹ +11,544 (6.40%)
+Net Credit
+₹ +30,293.25
+NIFTY
+SPOT
+21300
+25384.55
+Positional Delta: 44.38
+Total PNL: ₹ +11,544`;
+assert.deepEqual(JSON.parse(JSON.stringify(parseOpstraText(builder))), { total_pnl: 11544, underlying: "NIFTY", expiry_month: "Jan" });
+assert.equal(parseOpstraText(builder.replace("₹ +11,544 (6.40%)", "₹ -3,210.5 (-1.20%)").replace("Total PNL: ₹ +11,544", "")).total_pnl, -3210.5);
+assert.equal(parseOpstraText(builder.replaceAll("NIFTY", "BANKNIFTY")).underlying, "BANKNIFTY");
 const ist = iso => new Date(iso + "+05:30");
 assert.equal(nseMarketOpen(ist("2026-12-22T12:00:00")), true);
 assert.equal(nseMarketOpen(ist("2026-12-22T16:00:00")), false);

@@ -1,14 +1,20 @@
-// Every minute during NSE hours, read the open strategy's Total P&L and hand it
-// to the background worker. Only a changed value is sent to NetiBharatam.
-// After the laptop sleeps (or Opstra's numbers stop moving), the tab reloads
-// itself; if Opstra then asks to log in, a clear notice is shown.
+// Opstra's strategy page does not update its prices on its own; a page load
+// fetches fresh ones. So, on an open strategy during NSE hours, this script
+// reads Total P&L ~8 s after the page loads, sends it to NetiBharatam if it
+// changed, and reloads the page a minute later. It never reloads while you
+// are working in the tab (any click or key press in the last 3 minutes), and
+// stops reloading on any page without a strategy (login, home, other pages).
+// Sleep is handled by itself: after the laptop wakes, the pending reload runs.
 (function () {
   "use strict";
-  const TICK_MS = 60000;
-  const STALE_MS = 15 * 60000;      // numbers unchanged this long during market hours -> reload
-  const WAKE_GAP_MS = 3 * 60000;    // timers paused this long -> the laptop was asleep
-  const RELOAD_KEY = "nbOpstraLastReload";
-  let lastSent = "", lastValueKey = "", lastValueChangeAt = Date.now(), lastTickAt = Date.now();
+  const READ_DELAY_MS = 8000;
+  const RELOAD_EVERY_MS = 60000;
+  const QUIET_MS = 3 * 60000;
+  const SENT_KEY = "nbOpstraLastSent";
+  let lastInputAt = 0;
+  for (const type of ["keydown", "mousedown", "wheel", "touchstart"]) {
+    window.addEventListener(type, () => { lastInputAt = Date.now(); }, { capture: true, passive: true });
+  }
 
   function notice(text) {
     let box = document.getElementById("nb-opstra-notice");
@@ -21,44 +27,38 @@
     }
     box.textContent = text;
   }
-  function reloadOnce(reason) {
-    const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0);
-    if (Date.now() - last < STALE_MS) return;   // never more than one reload per 15 minutes
-    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
-    chrome.runtime.sendMessage({ type: "opstra-status", status: "reloading", reason }, () => void chrome.runtime.lastError);
-    location.reload();
+  function status(statusText) {
+    chrome.runtime.sendMessage({ type: "opstra-status", status: statusText }, () => void chrome.runtime.lastError);
   }
   function looksLoggedOut(text) {
-    return /\b(log\s?in|sign\s?in)\b/i.test(text) && /\b(password|otp|mobile|email|client\s?id)\b/i.test(text);
+    return /\b(log\s?in|sign\s?in)\b/i.test(text) && /\b(password|otp|mobile|email|ucc|client\s?id)\b/i.test(text);
+  }
+  function scheduleReload() {
+    setTimeout(function tryReload() {
+      if (!window.NBOpstra.nseMarketOpen()) return;
+      if (Date.now() - lastInputAt < QUIET_MS) { setTimeout(tryReload, 30000); return; }
+      location.reload();
+    }, RELOAD_EVERY_MS);
   }
   function check() {
-    const now = Date.now();
-    const slept = now - lastTickAt > WAKE_GAP_MS;
-    lastTickAt = now;
     if (!window.NBOpstra.nseMarketOpen()) return;
-    if (slept) { reloadOnce("woke from sleep"); return; }
     const text = document.body ? document.body.innerText : "";
     const reading = window.NBOpstra.parseOpstraText(text);
-    if (reading.total_pnl === null || !reading.underlying) {
-      if (looksLoggedOut(text)) {
+    if (reading.total_pnl === null || !reading.underlying || !reading.expiry_month) {
+      if (looksLoggedOut(text) || /sso\.|signin\./.test(location.hostname)) {
         notice("NetiBharatam: Opstra is logged out. Please log in and open the strategy so the live P&L keeps updating.");
-        chrome.runtime.sendMessage({ type: "opstra-status", status: "login_needed" }, () => void chrome.runtime.lastError);
+        status("login_needed");
       }
-      return;
+      return;   // not a strategy page: no reload loop
     }
     notice("");
+    scheduleReload();
     const valueKey = [reading.underlying, reading.expiry_month, reading.total_pnl].join("|");
-    if (valueKey !== lastValueKey) { lastValueKey = valueKey; lastValueChangeAt = now; }
-    else if (now - lastValueChangeAt > STALE_MS) { reloadOnce("numbers stopped changing"); return; }
-    if (valueKey === lastSent) return;
+    if (sessionStorage.getItem(SENT_KEY) === valueKey) return;
     chrome.runtime.sendMessage({ type: "opstra-pnl", reading }, response => {
       if (chrome.runtime.lastError) return;
-      if (response && response.ok) lastSent = valueKey;
+      if (response && response.ok) sessionStorage.setItem(SENT_KEY, valueKey);
     });
   }
-  setTimeout(check, 5000);
-  setInterval(check, TICK_MS);
-  // Waking the laptop or switching back to the tab checks straight away.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(check, 2000); });
-  window.addEventListener("online", () => setTimeout(check, 2000));
+  setTimeout(check, READ_DELAY_MS);
 })();

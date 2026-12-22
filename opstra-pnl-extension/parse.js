@@ -2,30 +2,37 @@
 // can be tested without a browser: parseOpstraText(document.body.innerText).
 (function (root) {
   "use strict";
-  const NUMBER = /^[+\-−–]?\s*₹?\s*[0-9][0-9,]*(?:\.\d+)?$/;
+  // A money value as Opstra prints it: "+14,654", "₹ +11,544 (6.40%)", "−2,430".
+  const VALUE = "[+\\-−–]?\\s*₹?\\s*[+\\-−–]?\\s*[0-9][0-9,]*(?:\\.\\d+)?";
+  const VALUE_LINE = new RegExp("^(" + VALUE + ")(?:\\s*\\([^)]*\\))?$");
+  const INLINE = new RegExp("^total\\s*(?:p\\s*&\\s*l|pnl)\\s*[:\\-]?\\s*(" + VALUE + ")(?:\\s*\\([^)]*\\))?$", "i");
+  const LABEL = /^total\s*(?:p\s*&\s*l|pnl)$/i;
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function toNumber(text) {
-    const clean = String(text).replace(/[₹,\s]/g, "").replace(/[−–]/g, "-");
-    const value = Number(clean);
-    return Number.isFinite(value) ? value : null;
+    const raw = String(text).replace(/[−–]/g, "-");
+    const negative = /-/.test(raw);
+    const value = Number(raw.replace(/[^0-9.]/g, ""));
+    return Number.isFinite(value) ? (negative ? -value : value) : null;
   }
   function parseOpstraText(text) {
     const lines = String(text || "").split(/\n+/).map(line => line.trim()).filter(Boolean);
-    // Summary bar: a line "Total P&L" followed by its value. The positions
-    // table header also says "Total P&L" but is followed by "Unbooked".
+    // Strategy summary: "Total PNL" (or "Total P&L") then its value, or both on
+    // one line. A table header "Total P&L" followed by "Unbooked" is skipped.
     let totalPnl = null;
-    for (let i = 0; i < lines.length - 1 && totalPnl === null; i++) {
-      if (/^total\s*p\s*&\s*l$/i.test(lines[i]) && NUMBER.test(lines[i + 1])) totalPnl = toNumber(lines[i + 1]);
-      else {
-        const inline = lines[i].match(/^total\s*p\s*&\s*l\s*[:\-]?\s*([+\-−–]?\s*₹?\s*[0-9][0-9,]*(?:\.\d+)?)$/i);
-        if (inline) totalPnl = toNumber(inline[1]);
+    for (let i = 0; i < lines.length && totalPnl === null; i++) {
+      const inline = lines[i].match(INLINE);
+      if (inline) totalPnl = toNumber(inline[1]);
+      else if (LABEL.test(lines[i]) && i + 1 < lines.length) {
+        const next = lines[i + 1].match(VALUE_LINE);
+        if (next) totalPnl = toNumber(next[1]);
       }
     }
     const joined = lines.join("\n");
-    const underlyingMatch = joined.match(/\b(BANKNIFTY|NIFTY|SENSEX)\b[\s\n]+[0-9][0-9,]*\.\d+/);
-    // Leg rows look like "25th Jan 23500 PE"; the most common month is the expiry.
+    const underlyingMatch = joined.match(/\b(BANKNIFTY|NIFTY|SENSEX)\b(?=\s+IV Chart|[\s\n]+[0-9][0-9,]*\.\d+)/);
+    // Leg rows: "25JAN2027 23500PE" (strategy builder) or "25th Jan 23500 PE"
+    // (drafts). The most common month is the expiry.
     const counts = {};
-    for (const m of joined.matchAll(/\b\d{1,2}\s*(?:st|nd|rd|th)?\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4,6}\s+(?:CE|PE)\b/gi)) {
+    for (const m of joined.matchAll(/\b\d{1,2}\s*(?:st|nd|rd|th)?\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s*(?:\d{4}|\d{2})?\s+\d{4,6}\s*(?:CE|PE)\b/gi)) {
       const month = MONTHS.find(x => x.toLowerCase() === m[1].slice(0, 3).toLowerCase());
       counts[month] = (counts[month] || 0) + 1;
     }
