@@ -21,3 +21,6 @@ Opstra's strategy page does not refresh its prices by itself, so the extension r
 - If Opstra's login has expired, a red notice appears on the Opstra page and the extension icon shows **LOG**. Log in and open the strategy again; updates resume automatically.
 - Closing the lid for a few minutes does not need a new login as long as Opstra's own login is still valid.
 - Opstra allows one login at a time. Run the extension on the computer that keeps Opstra open; if that computer is logged out because you signed in elsewhere, it shows the notice until you log in there again.
+
+## Two computers taking turns
+Install the extension on each computer and paste the **same** sync key in both. Whoever is logged in to Opstra with the strategy open sends the value; a logged-out computer never sends anything. If both happen to be open, they send the same Opstra number and the site only writes it once.

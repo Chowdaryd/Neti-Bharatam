@@ -11,6 +11,7 @@
   const RELOAD_EVERY_MS = 60000;
   const QUIET_MS = 3 * 60000;
   const SENT_KEY = "nbOpstraLastSent";
+  const RESEND_MS = 5 * 60000;
   let lastInputAt = 0;
   for (const type of ["keydown", "mousedown", "wheel", "touchstart"]) {
     window.addEventListener(type, () => { lastInputAt = Date.now(); }, { capture: true, passive: true });
@@ -31,7 +32,9 @@
     chrome.runtime.sendMessage({ type: "opstra-status", status: statusText }, () => void chrome.runtime.lastError);
   }
   function looksLoggedOut(text) {
-    return /\b(log\s?in|sign\s?in)\b/i.test(text) && /\b(password|otp|mobile|email|ucc|client\s?id)\b/i.test(text);
+    // Opstra's home page when logged out shows "LOGIN/SIGN UP" in the header.
+    return /login\s*\/\s*sign\s*up/i.test(text) ||
+      (/\b(log\s?in|sign\s?in)\b/i.test(text) && /\b(password|otp|mobile|email|ucc|client\s?id)\b/i.test(text));
   }
   function scheduleReload() {
     setTimeout(function tryReload() {
@@ -54,10 +57,14 @@
     notice("");
     scheduleReload();
     const valueKey = [reading.underlying, reading.expiry_month, reading.total_pnl].join("|");
-    if (sessionStorage.getItem(SENT_KEY) === valueKey) return;
+    // Skip a repeat only for 5 minutes. If two computers take turns, the
+    // other one may have sent a different value meanwhile, so the value is
+    // re-sent now and then (the Worker writes nothing when it is unchanged).
+    const last = JSON.parse(sessionStorage.getItem(SENT_KEY) || "{}");
+    if (last.key === valueKey && Date.now() - last.at < RESEND_MS) return;
     chrome.runtime.sendMessage({ type: "opstra-pnl", reading }, response => {
       if (chrome.runtime.lastError) return;
-      if (response && response.ok) sessionStorage.setItem(SENT_KEY, valueKey);
+      if (response && response.ok) sessionStorage.setItem(SENT_KEY, JSON.stringify({ key: valueKey, at: Date.now() }));
     });
   }
   setTimeout(check, READ_DELAY_MS);
