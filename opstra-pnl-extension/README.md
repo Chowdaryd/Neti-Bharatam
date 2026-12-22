@@ -13,3 +13,8 @@ Copies the **Total P&L** that Opstra shows for an open paper-trade strategy to t
 
 ## Daily use
 Keep the Opstra strategy page open in Chrome during market hours (Mon–Fri 9:15 AM–3:35 PM IST). Every minute the extension reads Total P&L and sends it only when it changed. Options shows the last result.
+
+## Sleep, wake and login
+- After the laptop wakes up, or if Opstra's numbers stop changing for 15 minutes in market hours, the Opstra tab reloads itself (at most once every 15 minutes).
+- If Opstra's login has expired, a red notice appears on the Opstra page and the extension icon shows **LOG**. Log in and open the strategy again; updates resume automatically.
+- Closing the lid for a few minutes does not need a new login as long as Opstra's own login is still valid.

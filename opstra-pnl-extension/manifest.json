@@ -7,6 +7,7 @@
   "host_permissions": ["https://netibharatam-api.vmadhu430.workers.dev/*"],
   "background": { "service_worker": "background.js" },
   "options_page": "options.html",
+  "action": { "default_title": "NetiBharatam Opstra Live P&L (open Options for status)" },
   "content_scripts": [
     {
       "matches": [
