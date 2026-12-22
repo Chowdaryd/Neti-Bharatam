@@ -12,6 +12,7 @@
     "db:migrate:local": "wrangler d1 migrations apply netibharatam-db --local",
     "test:routes": "node --no-warnings tests/check-routes.mjs",
     "test:pnl": "node tests/check-total-pnl.mjs",
+    "test:opstra-pnl": "node --no-warnings tests/check-opstra-live-pnl.mjs",
     "test:confirmed-pnl": "node --no-warnings tests/check-confirmed-total-pnl.mjs",
     "test:stocks": "node tests/check-stocks-pnl.mjs && node tests/check-stocks-price-sources.mjs",
     "test:stock-yahoo": "node tests/check-stock-yahoo-cron.mjs",

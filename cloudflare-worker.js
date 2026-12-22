@@ -1508,6 +1508,73 @@ async function extractPublishedActiveTradeTotalPnl(env, post) {
 }
 // A published follow-up's confirmed Total P&L becomes the thread thumbnail value.
 // Drafts and follow-ups without a confirmed value never call this helper.
+// ============================================================
+// OPSTRA LIVE TOTAL P&L
+// The NetiBharatam Opstra extension (opstra-pnl-extension/) runs in Chrome on
+// the PC that has the Opstra paper-trade strategy open. It reads Opstra's own
+// Total P&L number (no screenshots, no AI) and posts it here. The value goes to
+// the matching open thread's thumbnail. D1: the open-thread list is edge-cached
+// for 10 minutes; each post reads/updates one row and writes only on change.
+// ============================================================
+const OPSTRA_UNDERLYINGS = { NIFTY: "nifty", BANKNIFTY: "bank-nifty", SENSEX: "sensex" };
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+export function opstraCategory(underlying) {
+  return OPSTRA_UNDERLYINGS[String(underlying || "").toUpperCase().replace(/\s+/g, "")] || null;
+}
+// Thread titles name the expiry month ("NIfty-January-OptionSelling",
+// "Nifty-Feb-Option-Selling"); the strategy's legs give the month.
+export function pickOpstraThread(roots, expiryMonth) {
+  const list = Array.isArray(roots) ? roots : [];
+  const index = MONTHS.indexOf(String(expiryMonth || "").slice(0, 3).toLowerCase());
+  if (index >= 0) {
+    const pattern = new RegExp("(^|[^a-z])(" + MONTH_NAMES[index] + "|" + MONTHS[index] + ")([^a-z]|$)", "i");
+    const matches = list.filter(root => pattern.test(String(root.title || "")));
+    if (matches.length === 1) return matches[0];
+    if (matches.length > 1) return null;
+  }
+  return list.length === 1 ? list[0] : null;
+}
+export function parseOpstraPnlPayload(data) {
+  const category = opstraCategory(data?.underlying);
+  const value = Number(data?.total_pnl);
+  if (!category || !Number.isFinite(value) || Math.abs(value) > 100000000) return null;
+  const month = String(data?.expiry_month || "").slice(0, 3).toLowerCase();
+  return { category, value: Math.round(value * 100) / 100, expiryMonth: MONTHS.includes(month) ? month : null };
+}
+function sameSecret(a, b) {
+  const x = String(a || ""), y = String(b || "");
+  if (!x || !y || x.length !== y.length) return false;
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
+  return diff === 0;
+}
+async function openTradeRoots(env, category) {
+  const key = new Request("https://opstra-cache.netibharatam.internal/open-roots?category=" + encodeURIComponent(category));
+  const cached = await readPublicCache(key);
+  if (cached) return await cached.json();
+  const rows = await env.DB.prepare("SELECT id,title FROM posts WHERE category=? AND status='published' AND parent_post_id IS NULL AND lower(COALESCE(trade_status,''))='active' ORDER BY id DESC LIMIT 20").bind(category).all();
+  const roots = (rows.results || []).map(r => ({ id: Number(r.id), title: String(r.title || "") }));
+  await writePublicCache(key, new Response(JSON.stringify(roots), { headers: { "Content-Type": "application/json" } }), 600);
+  return roots;
+}
+export async function handleOpstraPnl(request, env) {
+  const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8" } });
+  if (request.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+  if (!env.OPSTRA_SYNC_KEY) return reply({ error: "Opstra sync is not configured. Add the OPSTRA_SYNC_KEY Worker secret." }, 503);
+  if (!sameSecret(request.headers.get("X-Opstra-Key"), env.OPSTRA_SYNC_KEY)) return reply({ error: "Invalid sync key" }, 401);
+  let data;
+  try { data = await request.json(); } catch { return reply({ error: "Invalid JSON" }, 400); }
+  const parsed = parseOpstraPnlPayload(data);
+  if (!parsed) return reply({ error: "underlying (NIFTY, BANKNIFTY or SENSEX) and a numeric total_pnl are required" }, 400);
+  const thread = pickOpstraThread(await openTradeRoots(env, parsed.category), parsed.expiryMonth);
+  if (!thread) return reply({ updated: false, status: "no_matching_open_thread", category: parsed.category, expiry_month: parsed.expiryMonth });
+  const result = await env.DB.prepare("UPDATE posts SET trade_display_value=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND category=? AND parent_post_id IS NULL AND lower(COALESCE(trade_status,''))='active' AND (trade_display_value IS NULL OR trade_display_value<>?)")
+    .bind(parsed.value, thread.id, parsed.category, parsed.value).run();
+  const changed = Number(result?.meta?.changes || 0) > 0;
+  return reply({ updated: changed, status: changed ? "updated" : "unchanged", thread_id: thread.id, thread_title: thread.title, total_pnl: parsed.value });
+}
+
 export async function updateThreadThumbnailPnl(env, postId, displayValue) {
   if (displayValue === null || displayValue === undefined || !Number.isFinite(Number(displayValue))) return null;
   const result = await env.DB.prepare(`
@@ -3421,6 +3488,8 @@ export default {
     }
   },
   async fetch(request, env) {
+    // The Opstra extension posts from Chrome with its own sync key, not from the site origin.
+    if (getPath(new URL(request.url)) === "/opstra/pnl") return await handleOpstraPnl(request, env);
     const origin = getOrigin(request);
     if (origin === "") return new Response("Origin not allowed", { status: 403 });
     const allowedOrigin = origin || SITE_ORIGIN;
