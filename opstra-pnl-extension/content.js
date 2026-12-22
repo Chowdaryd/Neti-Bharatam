@@ -5,6 +5,7 @@
 // are working in the tab (any click or key press in the last 3 minutes), and
 // stops reloading on any page without a strategy (login, home, other pages).
 // Sleep is handled by itself: after the laptop wakes, the pending reload runs.
+// The Options Portfolio page (one tab for all trades) is handled further down.
 (function () {
   "use strict";
   const READ_DELAY_MS = 8000;
@@ -96,6 +97,107 @@
     });
     document.documentElement.append(button);
   }
+
+  // ---- Options Portfolio page: one tab for every open trade ---------------
+  // Each collapsed row shows underlying, date, spot, strategy name, a green
+  // (open) or red (closed) dot and that trade's P&L. Only open rows are sent;
+  // the page's overall "Portfolio P&L" is never sent. Opstra's REFRESH button
+  // fetches fresh prices; reloading this page shows a blank page, so the tab is
+  // never reloaded here (a blank page goes via Home -> Portfolio instead).
+  const PORTFOLIO_SENT_KEY = "nbOpstraPortfolioSent";
+  const GO_PORTFOLIO_KEY = "nbOpstraGoPortfolio";
+  const onPortfolio = () => /\/strategy-builder\/portfolio\/?$/.test(location.pathname);
+  function portfolioRows() {
+    const seen = new Set(), rows = [];
+    for (const dot of document.querySelectorAll("i.fa-circle")) {
+      if (dot.offsetParent === null) continue;
+      let el = dot;
+      for (let k = 0; k < 8 && el; k++) {
+        el = el.parentElement;
+        if (el && /\d{1,2}-[A-Za-z]{3}-\d{4}/.test(el.innerText)) break;
+      }
+      if (!el || seen.has(el) || (el.innerText.match(/₹/g) || []).length !== 1) continue;
+      seen.add(el);
+      const reading = window.NBOpstra.parsePortfolioRowText(el.innerText);
+      if (reading) rows.push({ ...reading, open: /\bgreen-icon\b/.test(dot.className) });
+    }
+    return rows;
+  }
+  function sendReading(reading) {
+    return new Promise(resolve => chrome.runtime.sendMessage({ type: "opstra-pnl", reading }, response => {
+      if (chrome.runtime.lastError) resolve({ ok: false, error: chrome.runtime.lastError.message });
+      else resolve(response || { ok: false, error: "no answer" });
+    }));
+  }
+  async function sendPortfolio(force) {
+    const sent = JSON.parse(sessionStorage.getItem(PORTFOLIO_SENT_KEY) || "{}");
+    const results = [];
+    for (const row of portfolioRows()) {
+      if (!row.open) { results.push(row.name + ": closed, skipped"); continue; }
+      if (!row.expiry_month) { results.push(row.name + ": no month in the name, skipped"); continue; }
+      const valueKey = [row.underlying, row.expiry_month, row.total_pnl].join("|");
+      const last = sent[row.name];
+      if (!force && last && last.key === valueKey && Date.now() - last.at < RESEND_MS) continue;
+      const response = await sendReading({ underlying: row.underlying, expiry_month: row.expiry_month, total_pnl: row.total_pnl });
+      const data = response.data || {};
+      if (response.ok) sent[row.name] = { key: valueKey, at: Date.now() };
+      results.push(row.name + ": " + (response.ok && data.thread_title ? "₹" + row.total_pnl.toLocaleString("en-IN") + " → " + data.thread_title
+        : "not sent (" + (data.error || data.status || response.error || "error") + ")"));
+    }
+    sessionStorage.setItem(PORTFOLIO_SENT_KEY, JSON.stringify(sent));
+    return results;
+  }
+  function clickRefresh() {
+    const button = [...document.querySelectorAll("button")].find(b => b.innerText.trim().toUpperCase() === "REFRESH" && !b.disabled);
+    if (button) button.click();
+    return !!button;
+  }
+  async function portfolioTick() {
+    if (!onPortfolio() || !window.NBOpstra.nseMarketOpen()) return;
+    const text = document.body ? document.body.innerText : "";
+    if (!/Options Portfolio/i.test(text)) {
+      if (looksLoggedOut(text)) { notice("NetiBharatam: Opstra is logged out. Please log in and open Portfolio so the live P&L keeps updating."); status("login_needed"); return; }
+      // Opstra shows a blank page when /portfolio is loaded directly: go Home, then click Portfolio.
+      const last = Number(sessionStorage.getItem(GO_PORTFOLIO_KEY + "At") || 0);
+      if (Date.now() - last > 10 * 60000) {
+        sessionStorage.setItem(GO_PORTFOLIO_KEY, "1");
+        sessionStorage.setItem(GO_PORTFOLIO_KEY + "At", String(Date.now()));
+        location.assign("/");
+      }
+      return;
+    }
+    notice("");
+    if (Date.now() - lastInputAt >= QUIET_MS && clickRefresh()) await new Promise(r => setTimeout(r, 6000));
+    await sendPortfolio(false);
+  }
+  function goPortfolioFromHome() {
+    if (sessionStorage.getItem(GO_PORTFOLIO_KEY) !== "1" || onPortfolio()) return;
+    sessionStorage.removeItem(GO_PORTFOLIO_KEY);
+    const link = [...document.querySelectorAll("a")].find(a => /\/strategy-builder\/portfolio\/?$/.test(a.getAttribute("href") || "") || a.innerText.trim().toUpperCase() === "PORTFOLIO");
+    if (link) link.click();
+  }
+  function portfolioButton() {
+    if (!onPortfolio()) { document.getElementById("nb-opstra-send-all")?.remove(); return; }
+    if (document.getElementById("nb-opstra-send-all") || !portfolioRows().length) return;
+    const button = document.createElement("button");
+    button.id = "nb-opstra-send-all";
+    button.type = "button";
+    button.textContent = "Send all P&L to NetiBharatam";
+    button.style.cssText = "position:fixed;left:16px;bottom:16px;z-index:2147483647;max-width:520px;padding:8px 12px;border:0;border-radius:8px;background:#0f6b78;color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;text-align:left;white-space:pre-line;box-shadow:0 4px 14px rgba(0,0,0,.2)";
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      button.textContent = "Sending…";
+      const results = await sendPortfolio(true);
+      button.disabled = false;
+      button.textContent = results.length ? results.join("\n") : "No open trades found on this page";
+    });
+    document.documentElement.append(button);
+  }
+
   setTimeout(check, READ_DELAY_MS);
   setTimeout(sendNowButton, READ_DELAY_MS);
+  setTimeout(goPortfolioFromHome, 5000);
+  setTimeout(() => { portfolioButton(); portfolioTick(); }, READ_DELAY_MS);
+  // The portfolio page is a single-page app: keep checking without reloading.
+  setInterval(() => { portfolioButton(); portfolioTick(); }, RELOAD_EVERY_MS);
 })();
