@@ -1838,6 +1838,55 @@ async function fetchYahooNseQuote(symbol) {
   if (!quote) throw new Error("Yahoo Finance returned a missing, stale, or invalid INR quote for " + yahooSymbol);
   return quote;
 }
+// PUBLIC LIVE STOCK CHART: the Stocks page draws its own chart from this
+// compact Yahoo Finance candle feed. No D1 and no Workers AI: responses are
+// held in the edge cache (60 seconds in market hours, 30 minutes otherwise).
+export const STOCK_CHART_RANGES = { "1d": "5m", "5d": "15m", "1mo": "1d", "6mo": "1d" };
+export function compactYahooChart(payload, symbol) {
+  const result = payload?.chart?.result?.[0], meta = result?.meta;
+  if (!result || payload?.chart?.error || String(meta?.currency || "").toUpperCase() !== "INR") return null;
+  const times = Array.isArray(result.timestamp) ? result.timestamp : [];
+  const q = result.indicators?.quote?.[0] || {};
+  const round = v => Math.round(Number(v) * 100) / 100;
+  const candles = [];
+  for (let i = 0; i < times.length; i++) {
+    const o = Number(q.open?.[i]), h = Number(q.high?.[i]), l = Number(q.low?.[i]), c = Number(q.close?.[i]);
+    if (![o, h, l, c].every(v => Number.isFinite(v) && v > 0)) continue;
+    candles.push([Number(times[i]), round(o), round(h), round(l), round(c)]);
+  }
+  const price = Number(meta?.regularMarketPrice);
+  if (!candles.length && !(price > 0)) return null;
+  return {
+    symbol,
+    price: price > 0 ? round(price) : candles[candles.length - 1][4],
+    previous_close: Number(meta?.chartPreviousClose) > 0 ? round(meta.chartPreviousClose) : null,
+    market_time: Number(meta?.regularMarketTime) || null,
+    candles
+  };
+}
+async function stockChartResponse(url, allowedOrigin) {
+  const symbol = normalizeNseStockSymbol(url.searchParams.get("symbol"));
+  const range = String(url.searchParams.get("range") || "1d").toLowerCase();
+  if (!symbol) return json({ error: "A valid NSE symbol is required" }, 400, allowedOrigin);
+  if (!STOCK_CHART_RANGES[range]) return json({ error: "Unsupported chart range" }, 400, allowedOrigin);
+  const cacheKey = publicCacheKey(url, "/stock-chart", { symbol, range });
+  const cached = await readPublicCache(cacheKey);
+  if (cached) return cached;
+  const ttl = isNseMarketWindow(indiaClockParts()) ? 60 : 1800;
+  try {
+    const yahoo = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(symbol + ".NS") +
+      "?range=" + range + "&interval=" + STOCK_CHART_RANGES[range] + "&includePrePost=false";
+    const response = await fetch(yahoo, { headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; NetiBharatam/1.0; +https://neti-bharatam.pages.dev)" } });
+    if (!response.ok) throw new Error("Yahoo Finance returned HTTP " + response.status);
+    const chart = compactYahooChart(await response.json(), symbol);
+    if (!chart) throw new Error("Yahoo Finance returned no INR candles");
+    return await writePublicCache(cacheKey, json({ ...chart, range }, 200, allowedOrigin), ttl);
+  } catch (error) {
+    console.warn("Live stock chart failed for " + symbol + ":", error?.message || error);
+    // Cache the failure briefly so a blocked feed is not retried on every view.
+    return await writePublicCache(cacheKey, json({ error: "Live chart is temporarily unavailable" }, 502, allowedOrigin), 60);
+  }
+}
 export async function refreshOpenStockTradesFromYahoo(env) {
   await ensureTradeStatusSchema(env);
   const selected = await env.DB.prepare("SELECT id,stock_entry_price,stock_current_price,stock_quantity,stock_symbol FROM posts WHERE category='stocks' AND status='published' AND lower(COALESCE(trade_status,''))='active' AND parent_post_id IS NULL AND stock_symbol IS NOT NULL AND TRIM(stock_symbol)<>'' AND stock_entry_price>0 ORDER BY id LIMIT 100").all();
@@ -3236,6 +3285,7 @@ ensureTradeStatusSchema = onceSchema("ensureTradeStatusSchema", ensureTradeStatu
 const ROUTES = [
   ["GET", "/announcement"],
   ["GET", "/trade-performance"],
+  ["GET", "/stock-chart"],
   ["GET", "/live-feed"],
   ["GET", "/news"],
   ["POST", "/news/sync"],
@@ -3463,6 +3513,8 @@ export default {
         return json({ error: "Announcement is temporarily unavailable" }, 500, allowedOrigin);
       }
     }
+    // PUBLIC LIVE STOCK CHART: candles for the Stocks page chart (edge cache, no D1).
+    if (path === "/stock-chart" && method === "GET") return await stockChartResponse(url, allowedOrigin);
     // PUBLIC TRADE PERFORMANCE: aggregate unique Indian- and global-market trade threads once per cached request.
     if (path === "/trade-performance" && method === "GET") {
       try {
@@ -4228,7 +4280,7 @@ export default {
         const query = category === "news"
           ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.trade_status, p.trade_started_on, p.trade_closed_on, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te,u.title_te) AS title_te, COALESCE(r.body_te,g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND p.created_at >= datetime('now','-" + NEWS_FEED_DAYS + " days') ORDER BY p.created_at DESC, p.id DESC"
           : category === "stocks"
-            ? "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC, id DESC"
+            ? "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, stock_symbol, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC, id DESC"
             : category
               ? "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC, id DESC"
               : "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC, id DESC";
@@ -4270,11 +4322,11 @@ export default {
         if (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-")) { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); await ensureUSJobsSchema(env); }
         let post = (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-"))
           ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te,u.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-" + NEWS_ARCHIVE_DAYS + " days')").bind(slug).first()
-          : await env.DB.prepare("SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
+          : await env.DB.prepare("SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, stock_symbol, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
         if (post.category === "news") post = await ensureNewsTranslation(env, post, true);
         // Attach only persisted translations; page views never trigger AI work.
-        const followupQuery=post.category==="stocks"?"SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at DESC, id DESC":"SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at DESC, id DESC";const followups = await env.DB.prepare(followupQuery).bind(post.id).all();
+        const followupQuery=post.category==="stocks"?"SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, stock_symbol, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at DESC, id DESC":"SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at DESC, id DESC";const followups = await env.DB.prepare(followupQuery).bind(post.id).all();
         const translatedThread = await attachPostTranslations(env, [post, ...(followups.results || [])]);
         post = translatedThread[0];
         const translatedFollowups = translatedThread.slice(1);
