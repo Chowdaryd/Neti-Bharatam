@@ -31,6 +31,8 @@ jobs:
         run: npm run test:translations
       - name: Verify Education curriculum and automatic queue replenishment
         run: node tests/check-education-queue.mjs
+      - name: Verify Education publish dates (early posts, manual publishes, one per day)
+        run: npm run test:education-dates
       - name: Verify digital trading performance dashboard
         run: npm run test:trade-performance
       - name: Install Playwright
