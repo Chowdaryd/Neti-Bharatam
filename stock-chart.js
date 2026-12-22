@@ -31,7 +31,10 @@
     const stopRe = new RegExp("\\b(?:stop[\\s-]*loss|sl)\\b[^0-9\\n]{0,20}(" + NUM + ")", "gi");
     let stop = null;
     while ((match = stopRe.exec(source))) stop = toNumber(match[1]) ?? stop;
-    return { targets, stop };
+    // "Entry price : 146.9", "Current trading price : 895", "Entry : 1215-1227".
+    const entryMatch = source.match(new RegExp("\\b(?:entry(?:\\s*price)?|current\\s+trad(?:ing|ed)\\s+price|buy(?:\\s*price)?)\\b[^0-9\\n]{0,15}(" + NUM + "(?:\\s*(?:-|to)\\s*" + NUM + ")?)", "i"));
+    const entries = entryMatch ? (entryMatch[1].match(new RegExp(NUM, "g")) || []).map(toNumber).filter(v => v !== null) : [];
+    return { targets, stop, entries };
   }
 
   // Newest post that mentions a level wins, so a revised stop loss or new
@@ -44,7 +47,9 @@
       if (!targets.length && levels.targets.length) targets = levels.targets;
       if (stop === null && levels.stop !== null) stop = levels.stop;
     }
-    return { targets, stop };
+    // Entry is the original trade's: the oldest post that states one.
+    const firstWithEntry = [...newestFirst].reverse().map(post => parseLevels(post.body).entries).find(list => list.length);
+    return { targets, stop, entries: firstWithEntry || [] };
   }
 
   function nseOpenNow(date = new Date()) {
@@ -72,7 +77,7 @@
     const span0 = Math.max(max - min, data.price * 0.01);
     const near = v => v >= min - span0 * 1.5 && v <= max + span0 * 1.5;
     const lines = [];
-    if (levels.entry) lines.push({ value: levels.entry, label: "Entry", color: COLORS.entry });
+    levels.entries.forEach(value => lines.push({ value, label: "Entry", color: COLORS.entry }));
     if (levels.stop) lines.push({ value: levels.stop, label: "SL", color: COLORS.stop });
     levels.targets.forEach((t, i) => lines.push({ value: t, label: levels.targets.length > 1 ? "T" + (i + 1) : "Target", color: COLORS.target }));
     lines.filter(l => near(l.value)).forEach(l => { min = Math.min(min, l.value); max = Math.max(max, l.value); });
@@ -134,7 +139,11 @@
   function attach(container, root, thread) {
     const symbol = String(root?.stock_symbol || "").trim().toUpperCase();
     if (!symbol || !window.NB_API || container.querySelector(".nb-stock-chart")) return null;
-    const levels = { entry: toNumber(root.stock_entry_price), ...threadLevels(thread && thread.length ? thread : [root]) };
+    const parsed = threadLevels(thread && thread.length ? thread : [root]);
+    const saved = toNumber(root.stock_entry_price);
+    // The saved entry (used for P&L) wins; a written range like 1215-1227 is
+    // shown as two Entry lines when nothing is saved yet.
+    const levels = { ...parsed, entry: saved ?? parsed.entries[0] ?? null, entries: saved ? [saved] : parsed.entries };
     const box = document.createElement("section");
     box.className = "nb-stock-chart";
     box.setAttribute("aria-label", "Live chart for NSE " + symbol);

@@ -64,14 +64,16 @@ const sandbox = { window: {}, document: {}, Intl, Date, Number, String, Math, Ob
 vm.runInNewContext(readFileSync(new URL("../stock-chart.js", import.meta.url), "utf8"), sandbox);
 const { parseLevels, threadLevels, nseOpenNow } = sandbox.window.NBStockChart;
 const plain = value => JSON.parse(JSON.stringify(value));
-assert.deepEqual(plain(parseLevels("Godrej Consumer Products Limited\nCurrent trading price : 895\nTarget : 1100/1261\nStop loss : 850")), { targets: [1100, 1261], stop: 850 });
-assert.deepEqual(plain(parseLevels("Targets ₹920, 960 & 1,000\nSL - 860.5")), { targets: [920, 960, 1000], stop: 860.5 });
-assert.deepEqual(plain(parseLevels("T1 920 T2 960")), { targets: [920, 960], stop: null });
-assert.deepEqual(plain(parseLevels("Entry price 895, no levels yet")), { targets: [], stop: null });
+assert.deepEqual(plain(parseLevels("Godrej Consumer Products Limited\nCurrent trading price : 895\nTarget : 1100/1261\nStop loss : 850")), { targets: [1100, 1261], stop: 850, entries: [895] });
+assert.deepEqual(plain(parseLevels("Targets ₹920, 960 & 1,000\nSL - 860.5")), { targets: [920, 960, 1000], stop: 860.5, entries: [] });
+assert.deepEqual(plain(parseLevels("T1 920 T2 960")), { targets: [920, 960], stop: null, entries: [] });
+assert.deepEqual(plain(parseLevels("Entry price 895, no levels yet")), { targets: [], stop: null, entries: [895] });
+assert.deepEqual(plain(parseLevels("Reliance Industries\n\nEntry : 1215-1227\nTarget : 1272.1/1307\nDuration : 45 days")), { targets: [1272.1, 1307], stop: null, entries: [1215, 1227] });
+assert.deepEqual(plain(parseLevels("MedPlus chart\nEntry Price : 615.15\nTargets : 758/834/864\nAdd More @549")), { targets: [758, 834, 864], stop: null, entries: [615.15] });
 assert.deepEqual(plain(threadLevels([
   { id: 1, created_at: "2026-12-20 10:00:00", body: "Target: 1100/1261\nStop loss: 850" },
   { id: 2, created_at: "2026-12-21 10:00:00", body: "SL revised to 880" }
-])), { targets: [1100, 1261], stop: 880 }, "a newer follow-up's stop loss replaces the original");
+])), { targets: [1100, 1261], stop: 880, entries: [] }, "a newer follow-up's stop loss replaces the original");
 const ist = iso => new Date(iso + "+05:30");
 assert.equal(nseOpenNow(ist("2026-12-22T10:00:00")), true);
 assert.equal(nseOpenNow(ist("2026-12-22T16:00:00")), false);
