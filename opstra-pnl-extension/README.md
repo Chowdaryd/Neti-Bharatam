@@ -16,6 +16,9 @@ Open the strategy in Opstra (Builder → your saved strategy, e.g. "Nifty-Januar
 
 Opstra's strategy page does not refresh its prices by itself, so the extension reloads that tab once a minute, reads Total P&L and sends it only when it changed. It never reloads while you are clicking or typing in the tab (it waits until 3 minutes after your last action), so editing a strategy is safe. Options shows the last result.
 
+## Send now
+On an open strategy page a **Send P&L to NetiBharatam** button sits at the bottom-left. It sends the current Total PNL once, at any time of day, and shows which thread it went to (or why it was not sent). Note that outside market hours Opstra's prices are the last close.
+
 ## Sleep, wake and login
 - After the laptop wakes up, the next reload runs straight away and updates continue.
 - If Opstra's login has expired, a red notice appears on the Opstra page and the extension icon shows **LOG**. Log in and open the strategy again; updates resume automatically.

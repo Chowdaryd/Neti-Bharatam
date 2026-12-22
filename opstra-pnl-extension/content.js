@@ -67,5 +67,35 @@
       if (response && response.ok) sessionStorage.setItem(SENT_KEY, JSON.stringify({ key: valueKey, at: Date.now() }));
     });
   }
+  // "Send now" button on a strategy page: one reading at any time of day
+  // (automatic sends stay within market hours). Shows the site's answer.
+  function sendNowButton() {
+    const reading = window.NBOpstra.parseOpstraText(document.body ? document.body.innerText : "");
+    if (reading.total_pnl === null || !reading.underlying || !reading.expiry_month) return;
+    if (document.getElementById("nb-opstra-send")) return;
+    const button = document.createElement("button");
+    button.id = "nb-opstra-send";
+    button.type = "button";
+    button.textContent = "Send P&L to NetiBharatam";
+    button.style.cssText = "position:fixed;left:16px;bottom:16px;z-index:2147483647;padding:8px 12px;border:0;border-radius:8px;background:#0f6b78;color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.2)";
+    button.addEventListener("click", () => {
+      const now = window.NBOpstra.parseOpstraText(document.body.innerText);
+      if (now.total_pnl === null) { button.textContent = "Could not read Total PNL"; return; }
+      button.disabled = true;
+      button.textContent = "Sending…";
+      chrome.runtime.sendMessage({ type: "opstra-pnl", reading: now }, response => {
+        button.disabled = false;
+        const err = chrome.runtime.lastError;
+        const data = response && response.data || {};
+        if (!err && response && response.ok && data.thread_title) {
+          button.textContent = (data.updated ? "Sent ₹" : "Already ₹") + now.total_pnl.toLocaleString("en-IN") + " → " + data.thread_title;
+        } else {
+          button.textContent = "Not sent: " + (err ? err.message : (data.error || data.status || (response && response.error) || "no answer"));
+        }
+      });
+    });
+    document.documentElement.append(button);
+  }
   setTimeout(check, READ_DELAY_MS);
+  setTimeout(sendNowButton, READ_DELAY_MS);
 })();

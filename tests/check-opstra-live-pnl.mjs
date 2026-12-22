@@ -130,10 +130,13 @@ assert.equal(parseOpstraPnlPayload({ underlying: "FINNIFTY", total_pnl: 1 }), nu
 // --- Worker route against SQLite --------------------------------------------
 const db = new DatabaseSync(":memory:");
 db.exec(`CREATE TABLE posts (id INTEGER PRIMARY KEY, title TEXT, category TEXT, status TEXT, trade_status TEXT,
-  trade_display_value REAL, parent_post_id INTEGER, updated_at TEXT)`);
+  trade_display_value REAL, parent_post_id INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT)`);
 const add = db.prepare("INSERT INTO posts (id,title,category,status,trade_status,trade_display_value,parent_post_id) VALUES (?,?,?,?,?,?,?)");
 add.run(17, "NIfty-January-OptionSelling", "nifty", "published", "active", 13595, null);
+add.run(4761, "Update #27", "nifty", "published", "active", 13000, 17);
 add.run(4767, "Update #28", "nifty", "published", "active", 13595, 4761);
+add.run(4768, "Draft note", "nifty", "draft", "active", 999, 4767);
+add.run(4769, "Chart only", "nifty", "published", "active", null, 4767);
 add.run(2848, "Nifty-Feb-Option-Selling", "nifty", "published", "active", 2434, null);
 add.run(1, "NIFTY Options Strategy: 1 December Expiry", "nifty", "published", "trade_closed", 3000, null);
 let reads = 0, writes = 0;
@@ -156,6 +159,8 @@ let body = await res.json();
 assert.equal(res.status, 200);
 assert.deepEqual([body.updated, body.thread_id], [true, 17], "the extension's origin is accepted with the key");
 assert.equal(db.prepare("SELECT trade_display_value v FROM posts WHERE id=17").get().v, 14654);
+assert.equal(db.prepare("SELECT trade_display_value v FROM posts WHERE id=4767").get().v, 14654, "the newest update with a P&L (what the thumbnail shows) is updated too");
+assert.deepEqual(db.prepare("SELECT id, trade_display_value v FROM posts WHERE id IN (4761,4768,4769) ORDER BY id").all().map(r => r.v), [13000, 999, null], "older updates, drafts and entries without a P&L keep their values");
 assert.equal(db.prepare("SELECT trade_display_value v FROM posts WHERE id=2848").get().v, 2434, "the Feb thread is untouched");
 const before = { reads, writes };
 body = await (await post({ underlying: "NIFTY", expiry_month: "Jan", total_pnl: 14654 })).json();

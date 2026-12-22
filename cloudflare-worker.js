@@ -1555,6 +1555,18 @@ async function openTradeRoots(env, category) {
   if (cached) return await cached.json();
   const rows = await env.DB.prepare("SELECT id,title FROM posts WHERE category=? AND status='published' AND parent_post_id IS NULL AND lower(COALESCE(trade_status,''))='active' ORDER BY id DESC LIMIT 20").bind(category).all();
   const roots = (rows.results || []).map(r => ({ id: Number(r.id), title: String(r.title || "") }));
+  // The thread thumbnail shows the newest published entry that carries a
+  // Total P&L (updates are chained: each one's parent is the previous one),
+  // so that entry is updated together with the root. Cached with the roots.
+  for (const root of roots) {
+    const latest = await env.DB.prepare(`WITH RECURSIVE thread(id) AS (
+        SELECT ? UNION ALL SELECT p.id FROM posts p JOIN thread t ON p.parent_post_id = t.id
+      )
+      SELECT p.id FROM posts p JOIN thread t ON p.id = t.id
+      WHERE p.id <> ? AND p.status = 'published' AND p.trade_display_value IS NOT NULL
+      ORDER BY p.created_at DESC, p.id DESC LIMIT 1`).bind(root.id, root.id).all();
+    root.latest_value_id = latest.results?.[0] ? Number(latest.results[0].id) : null;
+  }
   await writePublicCache(key, new Response(JSON.stringify(roots), { headers: { "Content-Type": "application/json" } }), 600);
   return roots;
 }
@@ -1569,8 +1581,10 @@ export async function handleOpstraPnl(request, env) {
   if (!parsed) return reply({ error: "underlying (NIFTY, BANKNIFTY or SENSEX) and a numeric total_pnl are required" }, 400);
   const thread = pickOpstraThread(await openTradeRoots(env, parsed.category), parsed.expiryMonth);
   if (!thread) return reply({ updated: false, status: "no_matching_open_thread", category: parsed.category, expiry_month: parsed.expiryMonth });
-  const result = await env.DB.prepare("UPDATE posts SET trade_display_value=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND category=? AND parent_post_id IS NULL AND lower(COALESCE(trade_status,''))='active' AND (trade_display_value IS NULL OR trade_display_value<>?)")
-    .bind(parsed.value, thread.id, parsed.category, parsed.value).run();
+  const result = await env.DB.prepare(`UPDATE posts SET trade_display_value=?,updated_at=CURRENT_TIMESTAMP
+      WHERE id IN (?, ?) AND (trade_display_value IS NULL OR trade_display_value<>?)
+      AND EXISTS (SELECT 1 FROM posts r WHERE r.id=? AND r.category=? AND r.parent_post_id IS NULL AND lower(COALESCE(r.trade_status,''))='active')`)
+    .bind(parsed.value, thread.id, thread.latest_value_id ?? thread.id, parsed.value, thread.id, parsed.category).run();
   const changed = Number(result?.meta?.changes || 0) > 0;
   return reply({ updated: changed, status: changed ? "updated" : "unchanged", thread_id: thread.id, thread_title: thread.title, total_pnl: parsed.value });
 }
