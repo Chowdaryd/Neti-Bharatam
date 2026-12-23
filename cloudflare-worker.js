@@ -2517,6 +2517,7 @@ function encodeUtf8Base64(value) {
   for(let i=0;i<bytes.length;i+=0x8000) binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
   return btoa(binary);
 }
+const PUBLISH_GUARD_SCHEMA="CREATE TABLE IF NOT EXISTS category_publish_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))";
 // ---- Stories by weekday theme ----
 // Each story belongs to one weekday (theme_day). A story's queue date is always a
 // date with that weekday. Items queued before the themes existed become spares:
@@ -2538,11 +2539,16 @@ async function themedStoryDates(env,count) {
 async function releaseStoryDate(env,date) {
   await env.DB.prepare("UPDATE story_queue SET publish_date=publish_date||'-'||status||'-'||id WHERE category='stories' AND publish_date=? AND status IN ('published','deleted')").bind(date).run();
 }
+// Two refills can overlap (the scheduled job and an open Admin page). Returns true
+// when the date has a story, whichever of them placed it.
+async function storyDateFilled(env,date) {
+  return !!await env.DB.prepare("SELECT 1 AS found FROM story_queue WHERE category='stories' AND publish_date=? AND status IN ('queued','publishing')").bind(date).first();
+}
 async function insertThemedStory(env,date,story) {
   await releaseStoryDate(env,date);
   const result=await env.DB.prepare(
-    "INSERT OR IGNORE INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,status,theme_day) VALUES (?,'stories',?,?,?,?,'queued',?)"
-  ).bind(date,story.title_en,story.title_te,story.body_en,story.body_te,storyWeekday(date)).run();
+    "INSERT OR IGNORE INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,status,theme_day) SELECT ?,'stories',?,?,?,?,'queued',? WHERE NOT EXISTS (SELECT 1 FROM story_queue WHERE category='stories' AND title_en=?)"
+  ).bind(date,story.title_en,story.title_te,story.body_en,story.body_te,storyWeekday(date),story.title_en).run();
   return Number(result.meta?.changes||0)>0;
 }
 async function fetchStoryBank() {
@@ -2561,7 +2567,10 @@ async function fetchStoryBank() {
 // spare first, then the GitHub bank, then at most one Workers AI story per run.
 async function maintainStoryQueue(env,targetCount=7) {
   await ensureStoryQueueSchema(env);
-  await env.DB.prepare("UPDATE story_queue SET status='queued' WHERE category='stories' AND status='publishing' AND created_at < datetime('now','-15 minutes')").run();
+  // Recover a story left in "publishing" by a failed run, but never one that is being
+  // published right now: the guard row is written just before publishing starts.
+  await env.DB.prepare(PUBLISH_GUARD_SCHEMA).run();
+  await env.DB.prepare("UPDATE story_queue SET status='queued' WHERE category='stories' AND status='publishing' AND NOT EXISTS (SELECT 1 FROM category_publish_guard WHERE category='stories' AND created_at >= datetime('now','-15 minutes'))").run();
   const registry=await advanceEducationDuplicateRegistry(env,25);
   const dates=await themedStoryDates(env,targetCount);
   const rows=(await env.DB.prepare("SELECT id,publish_date,status,theme_day,title_en FROM story_queue WHERE category='stories' AND status IN ('queued','publishing')").all()).results||[];
@@ -2588,8 +2597,8 @@ async function maintainStoryQueue(env,targetCount=7) {
         if(spareIndex>=0) {
           const [spare]=spares.splice(spareIndex,1);
           await releaseStoryDate(env,date);
-          await env.DB.prepare("UPDATE story_queue SET publish_date=? WHERE id=? AND status='queued'").bind(date,spare.id).run();
-          filled=true;
+          await env.DB.prepare("UPDATE OR IGNORE story_queue SET publish_date=? WHERE id=? AND status='queued'").bind(date,spare.id).run();
+          filled=await storyDateFilled(env,date);
         }
         while(!filled) {
           const index=bank.findIndex(item=>item.weekday===weekday&&item.complete&&item.title_en&&item.title_te);
@@ -2597,7 +2606,7 @@ async function maintainStoryQueue(env,targetCount=7) {
           const [story]=bank.splice(index,1);
           const keys=[["title",story.title_en],["title",story.title_te],["body",story.body_en],["body",story.body_te]];
           if(await educationContentAlreadyUsed(env,keys)) continue;
-          if(!await insertThemedStory(env,date,story)) break;
+          if(!await insertThemedStory(env,date,story)) {filled=await storyDateFilled(env,date);continue;}
           await reserveEducationContent(env,"stories","queue",0,keys);
           added++;filled=true;
         }
@@ -2605,13 +2614,14 @@ async function maintainStoryQueue(env,targetCount=7) {
       }
       missing=stillMissing;
     }
-    if(missing.length) {
+    // One AI story per run; if the nearest day's story is rejected, try the next day's.
+    for(const date of missing.slice(0,2)) {
       try {
-        const [story]=await generateCategoryQueueBatch(env,"stories",[missing[0]]);
-        if(story&&await insertThemedStory(env,missing[0],story)) {
-          await reserveEducationContent(env,"stories","queue",0,[["title",story.title_en],["title",story.title_te],["body",story.body_en],["body",story.body_te]]);
-          added++;generated={added:1};missing=missing.slice(1);
-        }
+        const [story]=await generateCategoryQueueBatch(env,"stories",[date]);
+        if(!story||!await insertThemedStory(env,date,story)) continue;
+        await reserveEducationContent(env,"stories","queue",0,[["title",story.title_en],["title",story.title_te],["body",story.body_en],["body",story.body_te]]);
+        added++;generated={added:1};generationError=null;missing=missing.filter(item=>item!==date);
+        break;
       } catch(error) {
         generationError=error?.message||String(error);
         console.error("Education queue AI replenishment failed:","stories",generationError);
@@ -3127,7 +3137,7 @@ export async function publishQueuedStory(env, queueId = null, category = "storie
     guardDate = publishDate + "-manual-" + row.id;
     existing = null;
   }
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS category_publish_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))").run();
+  await env.DB.prepare(PUBLISH_GUARD_SCHEMA).run();
   await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=? AND created_at < datetime('now','-15 minutes')").bind(postCategory,guardDate).run();
   const guard = await env.DB.prepare("INSERT OR IGNORE INTO category_publish_guard (category,publish_date) VALUES (?,?)").bind(postCategory,guardDate).run();
   if (Number(guard.meta?.changes||0)===0) return {published:false,already_publishing:true,reason:"A publish attempt for "+postCategory+" on "+publishDate+" is already in progress."};
@@ -3147,7 +3157,7 @@ export async function publishQueuedStory(env, queueId = null, category = "storie
       ).bind(slug,title,body,postCategory).run();
       postId = result.meta.last_row_id;
     }
-    await env.DB.prepare("UPDATE story_queue SET status='published',post_id=?,published_at=CURRENT_TIMESTAMP WHERE id=? AND status='publishing'")
+    await env.DB.prepare("UPDATE story_queue SET status='published',post_id=?,published_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('publishing','queued')")
       .bind(postId,row.id).run();
     // Generate both persistent Telugu and Hindi translations immediately after
     // publication. The scheduled translation backfill remains the retry path.
