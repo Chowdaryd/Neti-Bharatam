@@ -381,7 +381,15 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
   }
   posts.filter(post=>post.parent_post_id&&!byId.has(String(post.parent_post_id))).sort((a,b)=>publishedTime(b)-publishedTime(a)||Number(b.id||0)-Number(a.id||0)).forEach(post=>{if(rendered.has(String(post.id)))return;const article=document.createElement("article");article.className="nifty-post nb-post-thread";article.dataset.tradeStatus=String(post.trade_status||"").toLowerCase();addEntry(article,post,true,post.trade_started_on||String(post.created_at||"").slice(0,10));root.append(article);});
   if(location.hash&&!root.dataset.hashHandled){root.dataset.hashHandled="1";const target=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(target&&root.contains(target))setTimeout(()=>target.scrollIntoView({behavior:"smooth",block:"start"}),80);}
- }catch{if(!root.children.length)root.textContent="Updates are temporarily unavailable. Please try again later.";}
+ }catch{
+  // Posts already on screen stay there. Otherwise replace "Loading updates…" with a clear message.
+  if(root.querySelector("article"))return;
+  const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";
+  const box=document.createElement("div");box.className="posts-message";box.setAttribute("role","alert");
+  box.textContent=te?"అప్‌డేట్లు ప్రస్తుతం అందుబాటులో లేవు. దయచేసి కొద్దిసేపటి తర్వాత ప్రయత్నించండి.":hi?"अपडेट अभी उपलब्ध नहीं हैं। कृपया थोड़ी देर बाद प्रयास करें।":"Updates are temporarily unavailable. Please try again later.";
+  const retry=document.createElement("button");retry.type="button";retry.textContent=te?"మళ్లీ ప్రయత్నించండి":hi?"फिर कोशिश करें":"Try again";retry.style.cssText="display:block;margin-top:10px;padding:9px 14px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;font-weight:700;cursor:pointer";
+  retry.addEventListener("click",()=>{retry.disabled=true;fetchAndRenderPosts();});box.append(retry);root.replaceChildren(box);
+ }
 }
 new MutationObserver(()=>{root.dataset.translationRunKey="";root.dataset.postsSignature="";fetchAndRenderPosts(lastPostsData);}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
 fetchAndRenderPosts();
