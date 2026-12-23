@@ -23,7 +23,7 @@ body { margin: 0; color: var(--ink); background: #fff; font-family: Arial, Helve
 .page-content { width: min(1480px, 100%); margin: 0 auto; padding: 25px 4vw 42px; }
 .news-section { margin: 0 0 30px; scroll-margin-top: 20px; }
 .section-heading { display: flex; align-items: baseline; gap: 14px; padding-bottom: 10px; margin-bottom: 15px; border-bottom: 2px solid var(--green); }
-.section-heading h2 { margin: 0; color: var(--navy); font-size: 23px; }
+.section-heading h1, .section-heading h2 { margin: 0; color: var(--navy); font-size: 23px; }
 .section-heading span { color: var(--muted); font-size: 13px; }
 .news-placeholder { display: flex; align-items: center; gap: 16px; min-height: 100px; padding: 17px 19px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 .placeholder-icon { display: grid; place-items: center; flex: 0 0 56px; height: 56px; border-radius: 9px; background: #edf5ef; font-size: 27px; }
@@ -148,7 +148,7 @@ a{color:var(--green)}
 .page-content{width:min(1320px,100%);padding:34px clamp(16px,6vw,88px) 58px}
 .news-section{margin-bottom:34px}
 .section-heading{align-items:center;gap:16px;padding:0 0 14px;margin-bottom:22px;border-bottom:1px solid var(--line)}
-.section-heading h2{color:var(--green);font-family:Georgia,'Times New Roman',serif;font-size:clamp(25px,3vw,36px);font-weight:600;letter-spacing:-.5px}
+.section-heading h1,.section-heading h2{color:var(--green);font-family:Georgia,'Times New Roman',serif;font-size:clamp(25px,3vw,36px);font-weight:600;letter-spacing:-.5px}
 .section-heading span{color:var(--muted);font-size:12px}
 .home-news{width:min(1320px,100%);margin:28px auto 8px;padding:0 clamp(16px,6vw,88px)}
 .home-news-heading{border-bottom:1px solid var(--line)}
@@ -229,7 +229,7 @@ body{background:#fffdf8;color:var(--nb-ink)}
 .home-news-heading h1{color:#176344}
 .latest-news-item{border-radius:12px}
 .news-refresh{border-radius:10px;background:#fff3d8}
-.section-heading h2{color:#176344}
+.section-heading h1,.section-heading h2{color:#176344}
 .market-card,.news-placeholder,.nifty-post,.detail-panel{border-radius:14px}
 .site-footer{background:#12452f}
 #nb-follow-launch{border-radius:24px}
