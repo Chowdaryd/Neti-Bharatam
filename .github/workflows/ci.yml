@@ -19,6 +19,10 @@ jobs:
         run: node --no-warnings tests/check-routes.mjs
       - name: Verify strict Total P&L screenshot evidence parsing
         run: npm run test:pnl
+      - name: Verify Admin-confirmed Total P&L
+        run: npm run test:confirmed-pnl
+      - name: Verify Opstra live Total P&L sync
+        run: npm run test:opstra-pnl
       - name: Verify Stocks-only 50-share points and P&L extraction
         run: npm run test:stocks
       - name: Verify Yahoo Finance NSE stock refresh schedule and quote validation
@@ -27,10 +31,14 @@ jobs:
         run: npm run test:thread-pnl
       - name: Verify D1 read throttling guards
         run: npm run test:d1-reads
+      - name: Verify junk query parameters cannot bypass the API cache
+        run: npm run test:cache-keys
       - name: Verify contextual Hindi and Telugu translations
         run: npm run test:translations
       - name: Verify Education curriculum and automatic queue replenishment
         run: node tests/check-education-queue.mjs
+      - name: Verify Education publish dates (early posts, manual publishes, one per day)
+        run: npm run test:education-dates
       - name: Verify digital trading performance dashboard
         run: npm run test:trade-performance
       - name: Install Playwright

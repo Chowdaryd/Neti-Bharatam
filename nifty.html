@@ -293,10 +293,17 @@ const tradeStyles={active:{label:'ACTIVE / RUNNING',color:'#176b45',bg:'#e8f5ec'
     posts.filter(post=>post.parent_post_id&&!byId.has(String(post.parent_post_id))).sort((a,b)=>tradeRank(a)-tradeRank(b)||postPublishTime(b)-postPublishTime(a)).forEach(post=>{if(rendered.has(String(post.id)))return;const article=document.createElement('article');article.className='nifty-post nb-post-thread';article.id=post.slug;article.dataset.tradeStatus=String(post.trade_status||'').toLowerCase();const threadCardStyles={active:{border:'#16834a',background:'#edf8f0'},target_hit_closed:{border:'#d69a19',background:'#fff8e7'},stop_loss:{border:'#d34b4b',background:'#fff0f0'},trade_closed:{border:'#64748b',background:'#f1f3f5'},completed:{border:'#64748b',background:'#f1f3f5'}};const threadStyle=threadCardStyles[String(post.trade_status||'').toLowerCase()];if(threadStyle)article.style.cssText='border:1px solid '+threadStyle.border+';border-left:7px solid '+threadStyle.border+';background:'+threadStyle.background+';border-radius:12px;padding:14px;margin-bottom:18px';addEntry(article,post,true);root.appendChild(article);});
   }catch(error){if(!root.children.length){root.replaceChildren();const message=document.createElement('div');message.className='posts-message';message.textContent='Nifty updates are temporarily unavailable. Please try again later.';root.appendChild(message);}}
 }
-fetchAndRenderNifty();
-setInterval(()=>{if(!document.hidden)fetchAndRenderNifty();},30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)fetchAndRenderNifty();});
-window.addEventListener('focus',fetchAndRenderNifty);;
+// Refresh every 2 minutes during NSE hours (Mon-Fri 9:00 AM-3:45 PM IST) and
+// every 20 minutes otherwise. Returning to the tab refreshes at most once a
+// minute (visibilitychange and focus fire together). The API caches the feed
+// for 60 seconds, so faster polling only re-downloads the same data.
+let lastNiftyFetch=0;
+const niftyMarketOpen=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));const minutes=Number(p.hour)*60+Number(p.minute);return p.weekday!=='Sat'&&p.weekday!=='Sun'&&minutes>=540&&minutes<=945;};
+const refreshNifty=(minGapMs=60000)=>{if(Date.now()-lastNiftyFetch<minGapMs)return;lastNiftyFetch=Date.now();fetchAndRenderNifty();};
+refreshNifty(0);
+setInterval(()=>{if(!document.hidden)refreshNifty(niftyMarketOpen()?110000:1190000);},120000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshNifty();});
+window.addEventListener('focus',()=>refreshNifty());
 </script>
   <script src="post-browser.js?v=desktop-post-thumbnails-20261213" defer></script>
   <script src="follow.js" defer></script>
