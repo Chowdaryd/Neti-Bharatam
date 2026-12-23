@@ -99,6 +99,8 @@
  // Measure the mobile header stack so the subpage strip sticks exactly below it,
  // even when the logo, language controls or translated category labels change height.
  function updateMobileNavigationOffsets(){
+  // Larger screens: the header can take one or two lines, so measure it there too.
+  [["--nb-trending-height",".trending-bar"],["--nb-header-height",".site-header"]].forEach(([name,selector])=>{const el=document.querySelector(selector);if(el)document.documentElement.style.setProperty(name,Math.ceil(el.getBoundingClientRect().height)+"px");});
   const mobile=window.matchMedia("(max-width:700px)").matches;
   if(!mobile){
    document.documentElement.style.removeProperty("--nb-mobile-trending-height");
