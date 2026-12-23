@@ -141,7 +141,7 @@ function addCommentTranslateControls(parent, originalText){
 // switch shows them without asking the API again. Cleared when the feed changes.
 const commentsCache=new Map();
 function addCommentsSection(article,post){
- const section=document.createElement("section");section.className="nb-comments";section.style.cssText="margin-top:20px;padding-top:14px;border-top:1px solid #d9e2dc";
+ const section=document.createElement("section");section.className="nb-comments";section.dataset.postSlug=post.slug;section.style.cssText="margin-top:20px;padding-top:14px;border-top:1px solid #d9e2dc";
  const heading=document.createElement("h4");heading.style.cssText="margin:0 0 12px;font-size:1.05rem";
  const count=document.createElement("span");count.style.cssText="font-weight:400;font-size:.9em;margin-left:6px;color:#64746b";
  heading.append(document.createTextNode(document.documentElement.lang==="te"?"వ్యాఖ్యలు ":document.documentElement.lang==="hi"?"टिप्पणियाँ ":"Comments "),count);
@@ -288,6 +288,7 @@ async function fetchAndRenderPosts(storedData){
   if(root.dataset.postsSignature===signature)return;
   if(!storedData)commentsCache.clear();
   root.dataset.postsSignature=signature;
+  const commentDrafts=window.NBCommentDrafts.save(root);
   root.replaceChildren();
   if(!posts.length){const empty=document.createElement("div");empty.className="posts-message";empty.textContent=document.documentElement.lang==="te"?"ఇంకా అప్‌డేట్లు ప్రచురించలేదు.":document.documentElement.lang==="hi"?"अभी तक कोई अपडेट प्रकाशित नहीं हुआ है।":"No updates have been published yet.";root.append(empty);return;}
   const byId=new Map(posts.map(post=>[String(post.id),post]));
@@ -380,6 +381,7 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
    roots.forEach(post=>renderStoryThread(post,root));
   }
   posts.filter(post=>post.parent_post_id&&!byId.has(String(post.parent_post_id))).sort((a,b)=>publishedTime(b)-publishedTime(a)||Number(b.id||0)-Number(a.id||0)).forEach(post=>{if(rendered.has(String(post.id)))return;const article=document.createElement("article");article.className="nifty-post nb-post-thread";article.dataset.tradeStatus=String(post.trade_status||"").toLowerCase();addEntry(article,post,true,post.trade_started_on||String(post.created_at||"").slice(0,10));root.append(article);});
+  window.NBCommentDrafts.restore(root,commentDrafts);
   if(location.hash&&!root.dataset.hashHandled){root.dataset.hashHandled="1";const target=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(target&&root.contains(target))setTimeout(()=>target.scrollIntoView({behavior:"smooth",block:"start"}),80);}
  }catch{if(!root.children.length)root.textContent="Updates are temporarily unavailable. Please try again later.";}
 }

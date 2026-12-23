@@ -16,6 +16,37 @@ window.NB_API = "https://netibharatam-api.vmadhu430.workers.dev";
   } catch (error) { /* Storage can be unavailable; English is shown then. */ }
 })();
 
+// Post pages redraw their list when prices refresh or the language changes.
+// Keep what a visitor is typing in a comment box, and their place in it.
+window.NBCommentDrafts = {
+  save(root) {
+    const drafts = [];
+    root.querySelectorAll(".nb-comments[data-post-slug]").forEach((section) => {
+      const name = section.querySelector(".nb-comment-fields input"), text = section.querySelector(".nb-comment-fields textarea");
+      if (!name || !text) return;
+      const active = [name, text].indexOf(document.activeElement);
+      if (!name.value && !text.value && active < 0) return;
+      const field = active < 0 ? null : [name, text][active];
+      drafts.push({ slug: section.dataset.postSlug, name: name.value, text: text.value, active, start: field?.selectionStart, end: field?.selectionEnd });
+    });
+    return { drafts, scroll: window.scrollY };
+  },
+  restore(root, saved) {
+    if (!saved.drafts.length) return;
+    // Runs after the page has drawn the new posts and post-browser.js has placed them.
+    setTimeout(() => {
+      saved.drafts.forEach((draft) => {
+        const section = [...root.querySelectorAll(".nb-comments[data-post-slug]")].find((el) => el.dataset.postSlug === draft.slug);
+        if (!section) return;
+        const fields = [section.querySelector(".nb-comment-fields input"), section.querySelector(".nb-comment-fields textarea")];
+        fields[0].value = draft.name; fields[1].value = draft.text;
+        if (draft.active >= 0) { fields[draft.active].focus({ preventScroll: true }); fields[draft.active].setSelectionRange(draft.start, draft.end); }
+      });
+      window.scrollTo({ top: saved.scroll, behavior: "instant" });
+    }, 0);
+  }
+};
+
 // Trending ticker speed: the scroll time is based on the headline strip's real
 // width, so it moves at the same comfortable reading speed on every page,
 // whether it holds 12 headlines or 120. Mouse hover slows it to a third of
