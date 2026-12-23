@@ -135,14 +135,18 @@
       if (!opstraUser) return null;
     }
     const rows = [];
-    let read = 0;
+    let read = 0, realRead = false;
     for (const portfolio of PORTFOLIOS) {
       const json = await fetch("/api/free/strategybuilder/portfolio/" + portfolio + "&" + encodeURIComponent(opstraUser), { credentials: "include" })
         .then(r => r.ok ? r.json() : null).catch(() => null);
       if (!json || !Array.isArray(json.data)) continue;
       read++;
+      if (portfolio === "real") realRead = true;
       rows.push(...window.NBOpstra.parsePortfolioJson(json, portfolio));
     }
+    // Paper answered but Real did not: a Paper trade could take the thread of a
+    // Real trade of the same month, so send nothing now; the next minute retries.
+    if (read && !realRead) return "real_missing";
     if (!read) {
       // Logged out, or logged in again as someone else: look the user up again (once).
       const hadUser = !!opstraUser;
@@ -161,7 +165,9 @@
   async function sendPortfolio(force) {
     const sent = JSON.parse(sessionStorage.getItem(PORTFOLIO_SENT_KEY) || "{}");
     const results = [];
-    const rows = (await portfolioData()) || portfolioRows().map(row => ({ ...row, portfolio: "screen" }));
+    const data = await portfolioData();
+    if (data === "real_missing") return ["Real portfolio did not load, so nothing was sent. Trying again in a minute."];
+    const rows = data || portfolioRows().map(row => ({ ...row, portfolio: "screen" }));
     const taken = {};   // one trade per thread: Real first, then Paper
     for (const row of rows) {
       const label = PORTFOLIO_LABEL[row.portfolio] + " · " + row.name;

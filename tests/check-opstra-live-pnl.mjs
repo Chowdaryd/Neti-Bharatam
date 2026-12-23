@@ -214,5 +214,6 @@ assert.deepEqual(JSON.parse(JSON.stringify(parsePortfolioJson({ data: [null, { t
   [{ portfolio: "real", underlying: "NIFTY", name: "Nifty-Feb", total_pnl: 250.5, expiry_month: "Feb", open: true }], "a missing P&L is never sent as 0");
 assert.deepEqual(JSON.parse(JSON.stringify(parsePortfolioJson(null, "paper"))), []);
 assert.match(content, /const PORTFOLIOS = \["real", "paper"\]/, "both Real and Paper portfolios are read");
+assert.match(content, /if \(read && !realRead\) return "real_missing"/, "Paper alone is never sent when Real failed to load (it could take a Real trade's thread)");
 assert.match(content, /already sends to this month's thread/, "a month open in both portfolios is sent once (Real first)");
 console.log("Opstra live Total P&L tests passed.");
