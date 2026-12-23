@@ -161,10 +161,23 @@ function addCommentsSection(article,post){
  form.append(honeypot,fields,emojiRow,submit,status);section.append(heading,list,form);article.append(section);
  const langObserver=new MutationObserver(()=>{const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";heading.firstChild.textContent=te?"వ్యాఖ్యలు ":hi?"टिप्पणियाँ ":"Comments ";name.placeholder=te?"మీ పేరు":hi?"आपका नाम":"Your name";name.setAttribute("aria-label",name.placeholder);message.placeholder=te?"మీ వ్యాఖ్య రాయండి...":hi?"अपनी टिप्पणी लिखें...":"Write your comment...";message.setAttribute("aria-label",message.placeholder);submit.textContent=te?"వ్యాఖ్య పంపండి":hi?"टिप्पणी भेजें":"Post comment";emojiLabel.textContent=te?"ఎమోజీలు:":hi?"इमोजी:":"Emoji:";});
  langObserver.observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+ // A comment is either published at once or held for a check. Show the visitor which one
+ // happened, and add a published one to the list already on screen (no extra request).
+ function showPublished(result,visitorName,commentText,parentId){
+  if(result.status!=="approved")return;
+  const data=commentsCache.get(post.slug);
+  if(data)data.comments=[...(data.comments||[]),{id:result.id,visitor_name:visitorName,comment_text:commentText,parent_comment_id:parentId||null,created_at:new Date().toISOString().slice(0,19).replace("T"," ")}];
+  loadComments();
+ }
+ function sentMessage(result){
+  const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";
+  if(result.status==="approved")return te?"ధన్యవాదాలు. మీ వ్యాఖ్య ప్రచురించబడింది.":hi?"धन्यवाद। आपकी टिप्पणी प्रकाशित हो गई है।":"Thank you. Your comment is published.";
+  return te?"మీ వ్యాఖ్య సమీక్ష కోసం పంపబడింది. ఆమోదించిన తర్వాత కనిపిస్తుంది.":hi?"आपकी टिप्पणी समीक्षा के लिए भेज दी गई है। स्वीकृति के बाद दिखाई देगी।":"Your comment was sent for review. It will appear after approval.";
+ }
  async function loadComments(){
   try{
    let data=commentsCache.get(post.slug);if(!data){const r=await fetch(COMMENTS_API+"?post="+encodeURIComponent(post.slug));if(!r.ok)throw new Error();data=await r.json();commentsCache.set(post.slug,data);}const comments=data.comments||[];list.replaceChildren();count.textContent="("+comments.length+")";
-   if(!comments.length){const empty=document.createElement("p");empty.textContent=document.documentElement.lang==="te"?"ఇంకా ఆమోదించిన వ్యాఖ్యలు లేవు.":document.documentElement.lang==="hi"?"अभी तक कोई स्वीकृत टिप्पणी नहीं है।":"No approved comments yet.";empty.style.color="#64746b";list.append(empty);}
+   if(!comments.length){const empty=document.createElement("p");empty.textContent=document.documentElement.lang==="te"?"ఇంకా వ్యాఖ్యలు లేవు.":document.documentElement.lang==="hi"?"अभी तक कोई टिप्पणी नहीं है।":"No comments yet.";empty.style.color="#64746b";list.append(empty);}
    const childrenByParent=new Map();
    comments.forEach(comment=>{const parentId=Number(comment.parent_comment_id)||0;if(parentId){if(!childrenByParent.has(parentId))childrenByParent.set(parentId,[]);childrenByParent.get(parentId).push(comment);}});
    function renderComment(c,depth=0){
@@ -185,7 +198,7 @@ function addCommentsSection(article,post){
       const send=document.createElement("button");send.type="submit";send.textContent=document.documentElement.lang==="te"?"స్పందన పంపండి":document.documentElement.lang==="hi"?"जवाब भेजें":"Submit reply";send.style.cssText="justify-self:start;padding:7px 12px;border:0;border-radius:6px;background:#176b45;color:#fff;cursor:pointer";
       const replyStatus=document.createElement("small");replyStatus.setAttribute("aria-live","polite");
       replyForm.append(replyName,replyMessage,send,replyStatus);
-      replyForm.addEventListener("submit",async event=>{event.preventDefault();send.disabled=true;replyStatus.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":document.documentElement.lang==="hi"?"भेजा जा रहा है...":"Submitting...";try{const response=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:replyName.value.trim(),comment_text:replyMessage.value.trim(),parent_comment_id:c.id})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Unable to submit reply");replyStatus.textContent=document.documentElement.lang==="te"?"మీ స్పందన సమీక్ష కోసం పంపబడింది.":document.documentElement.lang==="hi"?"आपका जवाब समीक्षा के लिए भेज दिया गया है।":"Your reply was submitted for review.";replyForm.reset();}catch(error){replyStatus.textContent=error.message||"Unable to submit reply.";}finally{send.disabled=false;}});
+      replyForm.addEventListener("submit",async event=>{event.preventDefault();send.disabled=true;replyStatus.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":document.documentElement.lang==="hi"?"भेजा जा रहा है...":"Submitting...";try{const response=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:replyName.value.trim(),comment_text:replyMessage.value.trim(),parent_comment_id:c.id})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Unable to submit reply");replyStatus.textContent=sentMessage(result);const replyFrom=replyName.value.trim(),replyText=replyMessage.value.trim();replyForm.reset();showPublished(result,replyFrom,replyText,c.id);}catch(error){replyStatus.textContent=error.message||"Unable to submit reply.";}finally{send.disabled=false;}});
       replyBox.append(replyForm);replyMessage.focus();
      });
      replyBox.append(replyButton);item.append(replyBox);
@@ -196,7 +209,7 @@ function addCommentsSection(article,post){
    comments.filter(comment=>!Number(comment.parent_comment_id)).forEach(comment=>renderComment(comment));
   }catch{list.textContent=document.documentElement.lang==="te"?"వ్యాఖ్యలను లోడ్ చేయలేకపోయాం.":document.documentElement.lang==="hi"?"टिप्पणियाँ लोड नहीं हो सकीं।":"Comments could not be loaded.";}
  }
- form.addEventListener("submit",async e=>{e.preventDefault();submit.disabled=true;status.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":document.documentElement.lang==="hi"?"भेजा जा रहा है...":"Submitting...";try{const r=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:name.value.trim(),comment_text:message.value.trim(),website:honeypot.value})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Unable to submit comment");message.value="";status.textContent=document.documentElement.lang==="te"?"మీ వ్యాఖ్య సమీక్ష కోసం పంపబడింది. ఆమోదించిన తర్వాత కనిపిస్తుంది.":document.documentElement.lang==="hi"?"आपकी टिप्पणी समीक्षा के लिए भेज दी गई है। स्वीकृति के बाद दिखाई देगी।":"Your comment was submitted for review. It will appear after approval.";}catch(err){status.textContent=err.message||"Unable to submit comment. Please try again.";}finally{submit.disabled=false;}});
+ form.addEventListener("submit",async e=>{e.preventDefault();submit.disabled=true;status.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":document.documentElement.lang==="hi"?"भेजा जा रहा है...":"Submitting...";try{const r=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:name.value.trim(),comment_text:message.value.trim(),website:honeypot.value})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Unable to submit comment");const sentText=message.value.trim();message.value="";status.textContent=sentMessage(data);showPublished(data,name.value.trim(),sentText);}catch(err){status.textContent=err.message||"Unable to submit comment. Please try again.";}finally{submit.disabled=false;}});
  // Load comments only when the section is near the screen (avoids one request per post on page load).
  if("IntersectionObserver" in window){const commentsObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){commentsObserver.disconnect();loadComments();}},{rootMargin:"400px"});commentsObserver.observe(section);}else loadComments();
 }
