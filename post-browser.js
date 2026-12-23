@@ -116,8 +116,8 @@ function enhance(root){
  const pageSize=7;let currentPage=0;let selectedIndex=0;let missingNotice=null;
  const isDesktop=()=>window.matchMedia("(min-width:1001px)").matches;
  // Phones show the newest few posts and a "Show all" button instead of a small scrolling box.
- const phoneQuery=window.matchMedia("(max-width:700px)"),phoneCount=4;let showAllPosts=false;
- moreButton.addEventListener("click",()=>{showAllPosts=!showAllPosts;renderPagination();if(!showAllPosts)side.scrollIntoView({block:"start"});});
+ const phoneQuery=window.matchMedia("(max-width:700px)"),phoneCount=4;let showAllPosts=root.dataset.showAllPosts==="1";
+ moreButton.addEventListener("click",()=>{showAllPosts=!showAllPosts;root.dataset.showAllPosts=showAllPosts?"1":"";renderPagination();if(!showAllPosts)side.scrollIntoView({block:"start"});});
  const filteredIndexes=()=>buttons.map((button,index)=>({button,index})).filter(item=>!filter.value.trim()||item.button.textContent.toLocaleLowerCase().includes(filter.value.trim().toLocaleLowerCase())).map(item=>item.index);
  function renderPagination(){
   const matches=filteredIndexes(),totalPages=Math.max(1,Math.ceil(matches.length/pageSize));
