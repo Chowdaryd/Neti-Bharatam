@@ -500,6 +500,27 @@ html.nb-lang-pending body{visibility:hidden}
 /* Hero title on pages whose real <h1> is further down (one h1 per page). */
 .inner-hero .inner-hero-title{margin:0;color:#176344;font:700 clamp(26px,3.4vw,42px) Georgia,serif;line-height:1.15}
 
+/* Phones: a small picture beside the title instead of a tall banner, and no second copy
+   of the same title under it, so the topics and headlines are on the first screen. */
+@media(max-width:700px){
+  .inner-hero{grid-template-columns:92px minmax(0,1fr);align-items:stretch}
+  .inner-hero>img{height:100%;min-height:92px;border-radius:13px 0 0 13px}
+  .inner-hero>div{border-top:0;border-left:4px solid var(--nb-saffron);border-radius:0 13px 13px 0;padding:11px 13px}
+  .inner-hero-kicker{display:none}
+  .inner-hero h1,.inner-hero .inner-hero-title{font-size:23px}
+  .inner-hero>div>p:last-child{margin-top:5px;font-size:13px;line-height:1.45}
+  .inner-hero~main .section-heading:has(+ .market-grid)>h2,.inner-hero~.news-archive>h2,.inner-hero~.news-archive>a:first-child,.inner-hero~.news-archive>.news-archive-intro{display:none!important}
+  .inner-hero~.page-content.section-wide-content{padding-top:14px}
+  /* Stories: the schedule is one line; a tap opens it (see stories.html). */
+  .nb-schedule-bulletin.is-foldable{max-height:none;overflow:visible}
+  .nb-schedule-bulletin.is-foldable>[data-nb-schedule-heading="true"]{position:static;display:flex;align-items:center;justify-content:space-between;min-height:44px;box-sizing:border-box;cursor:pointer}
+  .nb-schedule-bulletin.is-foldable>[data-nb-schedule-heading="true"]::after{content:"▾";font-size:18px;line-height:1}
+  .nb-schedule-bulletin.is-foldable.is-open>[data-nb-schedule-heading="true"]::after{content:"▴"}
+  .nb-schedule-bulletin.is-foldable:not(.is-open){padding-bottom:0}
+  .nb-schedule-bulletin.is-foldable:not(.is-open)>[data-nb-schedule-heading="true"]{margin-bottom:0!important;border-bottom:0}
+  .nb-schedule-bulletin.is-foldable:not(.is-open)>:not([data-nb-schedule-heading="true"]){display:none!important}
+}
+
 /* Mouse hover slows the ticker (see config.js) instead of stopping it.
    Keyboard focus or a tap on touch screens pauses it. */
 .trending-bar .trending-text:hover .trending-track{animation-play-state:running !important}
