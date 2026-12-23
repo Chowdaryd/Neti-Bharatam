@@ -289,6 +289,10 @@ body{background:#fffdf8;color:var(--nb-ink)}
 @media(prefers-reduced-motion:reduce){.news-pagination button{transition:none}}
 
 
+/* News source credit beside the publish date. */
+.news-source-credit a{color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.news-source-credit a:hover,.news-source-credit a:focus-visible{text-decoration-thickness:2px}
+
 /* Permanent slow speed for the shared Trending ticker on every page.
    !important prevents earlier duplicate CSS rules from speeding it up again. */
 .trending-bar .trending-track{
@@ -897,7 +901,3 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
   .digital-performance .visitor-note strong{font-size:12px}
   .digital-performance .visitor-note small{font-size:10px}
 }
-
-/* News source credit beside the publish date. */
-.news-source-credit a{color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:2px}
-.news-source-credit a:hover,.news-source-credit a:focus-visible{text-decoration-thickness:2px}
