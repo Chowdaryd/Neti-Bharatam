@@ -5,7 +5,7 @@
 <script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("nb-news-embed");</script>
   <script src="config.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Read Neti Bharatam's original news reports in one place.">
+<meta name="description" content="Latest news headlines on Neti Bharatam, with a link to each original source.">
 <meta property="og:site_name" content="Neti Bharatam">
 <title>News Article | Neti Bharatam</title>
 <link rel="stylesheet" href="styles.css">
@@ -148,7 +148,7 @@ html.nb-news-embed .news-reader-body th,html.nb-news-embed .news-reader-body td{
   let canonical=document.head.querySelector('link[rel="canonical"]');if(!canonical){canonical=document.createElement("link");canonical.rel="canonical";document.head.append(canonical);}canonical.href=url;
   let ld=document.getElementById("nbArticleJsonLd");if(!ld){ld=document.createElement("script");ld.type="application/ld+json";ld.id="nbArticleJsonLd";document.head.append(ld);}
   const toIso=v=>{const d=new Date(String(v||"").replace(" ","T")+(String(v||"").includes("Z")?"":"Z"));return Number.isNaN(d.getTime())?undefined:d.toISOString();};
-  ld.textContent=JSON.stringify({"@context":"https://schema.org","@type":"NewsArticle",headline:String(post.title||shownTitle).slice(0,110),description:desc,datePublished:toIso(post.created_at),dateModified:toIso(post.updated_at||post.created_at),mainEntityOfPage:url,image:[origin+"/assets/netibharatam-logo.png"],publisher:{"@type":"Organization",name:"Neti Bharatam",logo:{"@type":"ImageObject",url:origin+"/assets/netibharatam-logo.png"}}});
+  ld.textContent=JSON.stringify({"@context":"https://schema.org","@type":"NewsArticle",headline:String(post.title||shownTitle).slice(0,110),description:desc,datePublished:toIso(post.created_at),dateModified:toIso(post.updated_at||post.created_at),mainEntityOfPage:url,isBasedOn:(Array.isArray(post.sources)?post.sources.map(source=>source.url).filter(Boolean):undefined),image:[origin+"/assets/netibharatam-logo.png"],publisher:{"@type":"Organization",name:"Neti Bharatam",logo:{"@type":"ImageObject",url:origin+"/assets/netibharatam-logo.png"}}});
  }
  function renderActiveArticle(){
   if(!activePost)return;
@@ -157,7 +157,7 @@ html.nb-news-embed .news-reader-body th,html.nb-news-embed .news-reader-body td{
   const shownBody=lang==="hi"?activePost.body_hi:lang==="te"?activePost.body_te:(activePost.body_en||activePost.body);
   const titleText=shownTitle&&shownBody?shownTitle:(lang==="hi"?"अनुवाद उपलब्ध नहीं है":lang==="te"?"అనువాదం అందుబాటులో లేదు":"Translation unavailable");
   title.textContent=titleText;document.title=titleText+" | Neti Bharatam";updateArticleSeo(activePost,titleText);
-  meta.textContent=(lang==="te"?"ప్రచురణ: ":lang==="hi"?"प्रकाशित: ":"Published: ")+dateText(activePost.created_at);
+  meta.textContent=(lang==="te"?"ప్రచురణ: ":lang==="hi"?"प्रकाशित: ":"Published: ")+dateText(activePost.created_at);window.nbAppendNewsSource&&window.nbAppendNewsSource(meta,activePost,lang);
   body.replaceChildren();
   if(shownBody)renderBody(shownBody);
   else{const notice=document.createElement("p");notice.textContent=lang==="hi"?"पूरा अनुवाद तैयार होने तक यह लेख नहीं दिखाया जाएगा।":lang==="te"?"పూర్తి అనువాదం సిద్ధమయ్యే వరకు ఈ కథనాన్ని చూపించము.":"This article is hidden until its complete translation is ready.";body.append(notice);}

@@ -96,3 +96,24 @@ document.addEventListener("pointerout", (event) => {
   const host = event.pointerType === "mouse" && event.target.closest && event.target.closest(".trending-text");
   if (host && !host.contains(event.relatedTarget)) nbTickerSetSpeed(host, 1);
 });
+
+// News source credit: appends "Source: Bloomberg ↗" (one link per publisher)
+// to an article's meta line. Links open the original report in a new tab.
+window.nbAppendNewsSource = (target, post, lang) => {
+  const sources = Array.isArray(post && post.sources) ? post.sources : [];
+  if (!target || !sources.length) return;
+  const line = document.createElement("span");
+  line.className = "news-source-credit";
+  line.append(document.createTextNode(" · " + (lang === "te" ? "మూలం: " : lang === "hi" ? "स्रोत: " : "Source: ")));
+  sources.forEach((source, index) => {
+    let href = "";
+    try { const link = new URL(String(source.url || "")); if (link.protocol === "https:" || link.protocol === "http:") href = link.toString(); } catch (error) { href = ""; }
+    if (index) line.append(document.createTextNode(", "));
+    if (!href) { line.append(document.createTextNode(String(source.name || ""))); return; }
+    const a = document.createElement("a");
+    a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer nofollow";
+    a.textContent = String(source.name || "") + " ↗";
+    line.append(a);
+  });
+  target.append(line);
+};

@@ -17,6 +17,8 @@ jobs:
         run: npm run test:private-files
       - name: Route table covers every Worker route
         run: node --no-warnings tests/check-routes.mjs
+      - name: Verify news articles credit their original publishers
+        run: npm run test:news-sources
       - name: Verify strict Total P&L screenshot evidence parsing
         run: npm run test:pnl
       - name: Verify Admin-confirmed Total P&L

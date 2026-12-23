@@ -539,6 +539,37 @@ async function ensurePibNewsSchema(env) {
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
   )`).run();
 }
+// Every news item names and links the publisher it came from. The source
+// columns are read in the same article query, so this adds no D1 reads.
+const NEWS_SOURCE_NAMES = {
+  "bloomberg.com":"Bloomberg","wsj.com":"The Wall Street Journal","cnbc.com":"CNBC","ft.com":"Financial Times",
+  "moneycontrol.com":"Moneycontrol","ndtvprofit.com":"NDTV Profit","business-standard.com":"Business Standard",
+  "coindesk.com":"CoinDesk","cointelegraph.com":"Cointelegraph","kitco.com":"Kitco","bbc.co.uk":"BBC News","bbc.com":"BBC News",
+  "dw.com":"DW","aljazeera.com":"Al Jazeera","reuters.com":"Reuters","apnews.com":"AP News","livemint.com":"Mint",
+  "economictimes.indiatimes.com":"The Economic Times","thehindu.com":"The Hindu","hindustantimes.com":"Hindustan Times",
+  "pib.gov.in":"Press Information Bureau (PIB)","dol.gov":"U.S. Department of Labor"
+};
+function newsSourceName(host) {
+  const clean = String(host || "").toLowerCase().replace(/^www\./, "");
+  const known = Object.keys(NEWS_SOURCE_NAMES).find(domain => clean === domain || clean.endsWith("." + domain));
+  return known ? NEWS_SOURCE_NAMES[known] : clean;
+}
+function withNewsSources(post) {
+  const { pib_source_url, global_source_urls, us_jobs_report, ...rest } = post || {};
+  let urls = [];
+  if (pib_source_url) urls = [pib_source_url];
+  else if (global_source_urls) { try { urls = JSON.parse(global_source_urls); } catch { urls = []; } }
+  else if (us_jobs_report) urls = ["https://oui.doleta.gov/unemploy/claims.asp"];
+  const sources = [];
+  for (const value of Array.isArray(urls) ? urls : []) {
+    let link; try { link = new URL(String(value)); } catch { continue; }
+    if (!["http:", "https:"].includes(link.protocol)) continue;
+    const name = newsSourceName(link.hostname);
+    if (name && !sources.some(item => item.name === name)) sources.push({ name, url: link.toString() });
+    if (sources.length >= 3) break;
+  }
+  return { ...rest, sources };
+}
 function normalizeNewsTitle(value) {
   return String(value || "").normalize("NFKC").toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
@@ -4375,10 +4406,11 @@ export default {
         await ensureTradeStatusSchema(env);
         if (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-")) { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); await ensureUSJobsSchema(env); }
         let post = (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-"))
-          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te,u.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-" + NEWS_ARCHIVE_DAYS + " days')").bind(slug).first()
+          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te,u.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te,u.body_te) AS body_te, r.canonical_url AS pib_source_url, g.source_urls_json AS global_source_urls, u.report_month AS us_jobs_report FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-" + NEWS_ARCHIVE_DAYS + " days')").bind(slug).first()
           : await env.DB.prepare("SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
         if (post.category === "news") post = await ensureNewsTranslation(env, post, true);
+        if (post.category === "news") post = withNewsSources(post);
         // Attach only persisted translations; page views never trigger AI work.
         const followupQuery=post.category==="stocks"?"SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at DESC, id DESC":"SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at DESC, id DESC";const followups = await env.DB.prepare(followupQuery).bind(post.id).all();
         const translatedThread = await attachPostTranslations(env, [post, ...(followups.results || [])]);
