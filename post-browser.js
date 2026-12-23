@@ -104,15 +104,19 @@ function formatPerformance(meta){
 }
 function fillPerformanceMetric(metric,performance){metric.replaceChildren();const label=document.createElement("small");label.className="nb-post-browser-performance-label";label.textContent=performance.label;const value=document.createElement("strong");value.className="nb-post-browser-performance-value"+(performance.negative?" is-negative":"");value.textContent=performance.value;metric.append(label,value);if(performance.secondary){const secondary=document.createElement("span");secondary.className="nb-post-browser-performance-secondary";secondary.textContent=performance.secondary+"  •  "+performance.percent;metric.append(secondary);}if(performance.detail){const detail=document.createElement("span");detail.className="nb-post-browser-performance-detail";detail.textContent=performance.detail;metric.append(detail);}}
 const commentButtonText=()=>document.documentElement.lang==="te"?"వ్యాఖ్య రాయండి":document.documentElement.lang==="hi"?"टिप्पणी लिखें":"Write a comment";
+// Forms opened by the visitor stay open when prices refresh or the language changes.
+const openCommentSlugs=new Set();
 function compactComments(root){
  root.querySelectorAll(".nb-comments:not(.is-compact)").forEach(section=>{
   const form=section.querySelector(":scope > form");if(!form)return;
   const button=document.createElement("button");button.type="button";button.className="nb-comment-open-button";button.textContent=commentButtonText();
-  button.addEventListener("click",()=>{section.classList.add("is-writing");form.querySelector("input")?.focus();});
-  form.before(button);section.classList.add("is-compact");
+  const open=()=>{section.classList.add("is-writing");openCommentSlugs.add(section.dataset.postSlug);};
+  // The first input of the form can be the hidden spam trap, so name the visitor's box.
+  button.addEventListener("click",()=>{open();form.querySelector(".nb-comment-fields input")?.focus();});
+  form.before(button);section.classList.add("is-compact");if(openCommentSlugs.has(section.dataset.postSlug))open();
   // A comment kept from before a refresh must stay visible.
-  form.addEventListener("focusin",()=>section.classList.add("is-writing"));
-  setTimeout(()=>{if(Array.from(form.querySelectorAll("input,textarea")).some(field=>field.value))section.classList.add("is-writing");},60);
+  form.addEventListener("focusin",open);
+  setTimeout(()=>{if(Array.from(form.querySelectorAll(".nb-comment-fields input,.nb-comment-fields textarea")).some(field=>field.value))open();},60);
  });
 }
 new MutationObserver(()=>document.querySelectorAll(".nb-comment-open-button").forEach(button=>{button.textContent=commentButtonText();})).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
