@@ -33,6 +33,8 @@ jobs:
         run: npm run test:stock-yahoo
       - name: Verify latest follow-up thread thumbnail Total P&L
         run: npm run test:thread-pnl
+      - name: Verify cron queries use indexes and skip repeat reads
+        run: npm run test:d1-query-savings
       - name: Verify D1 read throttling guards
         run: npm run test:d1-reads
       - name: Verify junk query parameters cannot bypass the API cache

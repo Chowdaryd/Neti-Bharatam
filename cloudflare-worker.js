@@ -810,6 +810,43 @@ async function syncPibNews(env) {
 
 // GLOBAL NEWS: corroborated international news briefs.
 
+// "YYYY-MM-DD HH:MM:SS" (UTC), the format SQLite's CURRENT_TIMESTAMP stores.
+// Comparing created_at directly against this string lets D1 use the
+// created_at indexes; wrapping the column in datetime() forces a full scan.
+function d1Timestamp(date) {
+  return new Date(date).toISOString().slice(0, 19).replace("T", " ");
+}
+export function d1DaysAgo(days) {
+  return d1Timestamp(Date.now() - days * 86400000);
+}
+// Source URLs already used for Global News, one row per URL. The 5-minute sync
+// looks up only the URLs it is about to consider, instead of loading three
+// days of registry rows on every run.
+let globalNewsSeenUrlsReady = false;
+export async function ensureGlobalNewsSeenUrls(env) {
+  if (globalNewsSeenUrlsReady) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS global_news_seen_urls (url TEXT PRIMARY KEY, created_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_global_news_seen_urls_created ON global_news_seen_urls(created_at)").run();
+  const any = await env.DB.prepare("SELECT 1 AS found FROM global_news_seen_urls LIMIT 1").first();
+  // One-time fill from the existing registry, so no recent story repeats.
+  if (!any) await env.DB.prepare("INSERT OR IGNORE INTO global_news_seen_urls (url, created_at) SELECT j.value, g.created_at FROM global_news_registry g, json_each(g.source_urls_json) j WHERE g.created_at >= ?").bind(d1DaysAgo(NEWS_ARCHIVE_DAYS)).run();
+  globalNewsSeenUrlsReady = true;
+}
+export async function findSeenGlobalNewsUrls(env, urls) {
+  const seen = new Set();
+  const unique = [...new Set(urls.filter(Boolean))];
+  for (let i = 0; i < unique.length; i += 90) {
+    const batch = unique.slice(i, i + 90);
+    const rows = await env.DB.prepare("SELECT url FROM global_news_seen_urls WHERE url IN (" + batch.map(() => "?").join(",") + ")").bind(...batch).all();
+    for (const row of rows.results || []) seen.add(row.url);
+  }
+  return seen;
+}
+async function rememberGlobalNewsUrls(env, urls) {
+  for (const url of [...new Set(urls.filter(Boolean))]) {
+    await env.DB.prepare("INSERT OR IGNORE INTO global_news_seen_urls (url) VALUES (?)").bind(url).run();
+  }
+}
 async function ensureGlobalNewsSchema(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS global_news_registry (story_key TEXT PRIMARY KEY, post_id INTEGER NOT NULL UNIQUE, source_urls_json TEXT NOT NULL DEFAULT '[]', source_domains_json TEXT NOT NULL DEFAULT '[]', title_te TEXT DEFAULT '', body_te TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS global_news_ai_usage (utc_date TEXT PRIMARY KEY, calls INTEGER NOT NULL DEFAULT 0)").run();
@@ -967,9 +1004,8 @@ async function syncGlobalNews(env) {
       fallbackInfo={reason:"scheduled RSS supplement",feeds_ok:supplement.feeds_ok||0};
     }
   }
-  const seenRows=await env.DB.prepare("SELECT source_urls_json FROM global_news_registry WHERE created_at >= datetime('now','-3 days')").all();
-  const seenUrls=new Set();
-  for(const row of (seenRows.results||[])){try{for(const u of JSON.parse(row.source_urls_json||"[]"))seenUrls.add(u);}catch{}}
+  await ensureGlobalNewsSeenUrls(env);
+  const seenUrls=await findSeenGlobalNewsUrls(env,raw.map(item=>{try{return new URL(String(item.url||"")).toString();}catch{return "";}}));
   const articles=[];
   for(const item of raw){
     const title=String(item.title||"").trim();
@@ -1000,7 +1036,7 @@ async function syncGlobalNews(env) {
     // single-publisher RSS briefs without AI rather than blocking all global news.
     // GDELT-only items still require AI corroboration and are never published raw.
     const rssCandidates=articles.filter(item=>item.source_type==="rss" && item.summary && item.summary.length>=40);
-    const recentTitles=await env.DB.prepare("SELECT title FROM posts WHERE category='news' AND datetime(created_at)>=datetime('now','-3 days') ORDER BY created_at DESC LIMIT 300").all();
+    const recentTitles=await env.DB.prepare("SELECT title FROM posts WHERE category='news' AND status='published' AND created_at>=? ORDER BY created_at DESC LIMIT 300").bind(d1DaysAgo(3)).all();
     const existingTitles=(recentTitles.results||[]).map(row=>row.title);
     let directPublished=0,directSkipped=0;
     for(const item of rssCandidates) {
@@ -1015,6 +1051,7 @@ async function syncGlobalNews(env) {
       const postId=Number(insert.meta.last_row_id);
       await env.DB.prepare("INSERT INTO global_news_registry (story_key,post_id,source_urls_json,source_domains_json,title_te,body_te) VALUES (?,?,?,?,?,?)")
         .bind(storyKey,postId,JSON.stringify([item.url]),JSON.stringify([item.domain]),"","").run();
+      await rememberGlobalNewsUrls(env,[item.url]);
       existingTitles.push(headline);
       seenUrls.add(item.url);
       await translatePublishedNewsPost(env, { id: postId, title: headline, body: summary, category: "news", status: "published" });
@@ -1025,7 +1062,7 @@ async function syncGlobalNews(env) {
   await env.DB.prepare("UPDATE global_news_ai_usage SET calls = calls + 1 WHERE utc_date = ?").bind(utcDate).run();
   const generated=await runAutomationAI(env,prompt,1400,STORY_TRANSLATION_MODEL);
   const stories=Array.isArray(generated?.stories)?generated.stories:[];
-  const recent=await env.DB.prepare("SELECT p.title FROM posts p JOIN global_news_registry g ON g.post_id=p.id WHERE p.created_at >= datetime('now','-3 days') ORDER BY p.created_at DESC LIMIT 100").all();
+  const recent=await env.DB.prepare("SELECT p.title FROM posts p JOIN global_news_registry g ON g.post_id=p.id WHERE p.category='news' AND p.status='published' AND p.created_at >= ? ORDER BY p.created_at DESC LIMIT 100").bind(d1DaysAgo(3)).all();
   let published=0,skipped=0;
   for(const story of stories.slice(0,2)){
     const headline=cleanNewsTitle(story?.headline_en).slice(0,220);
@@ -1047,6 +1084,7 @@ async function syncGlobalNews(env) {
     if(Number(insert.meta?.changes||0)===0){skipped++;continue;}
     const postId=Number(insert.meta.last_row_id);
     await env.DB.prepare("INSERT INTO global_news_registry (story_key,post_id,source_urls_json,source_domains_json,title_te,body_te) VALUES (?,?,?,?,?,?)").bind(storyKey,postId,JSON.stringify(selected.map(x=>x.url)),JSON.stringify(domains),titleTe,bodyTe).run();
+    await rememberGlobalNewsUrls(env,selected.map(x=>x.url));
     // Include this newly published story in the in-memory duplicate check immediately.
     // This prevents a second AI result in the SAME sync run from publishing the same event again.
     recent.results.push({title:headline});
@@ -3055,33 +3093,30 @@ async function writeCronLog(env, cron, task, status, details = "") {
   }
 }
 // Retain News Desk posts for NEWS_ARCHIVE_DAYS. Never touch other categories.
-async function cleanupOldNews(env) {
+export async function cleanupOldNews(env) {
   await ensurePibNewsSchema(env);
   await ensureGlobalNewsSchema(env);
   await ensureUSJobsSchema(env);
-  const cutoff = "datetime('now','-" + NEWS_ARCHIVE_DAYS + " days')";
+  // Runs every 15 minutes. A (category, created_at) index plus a plain
+  // created_at comparison means each run reads only the rows that are old,
+  // not every News row (datetime(created_at) cannot use an index).
+  await once("idx_posts_category_created", () => env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_category_created ON posts(category, created_at)").run());
+  const cutoff = d1DaysAgo(NEWS_ARCHIVE_DAYS);
+  const oldPosts = "SELECT id FROM posts WHERE category = 'news' AND created_at < ?";
   const oldRows = await env.DB.prepare(
-    "SELECT COUNT(*) AS total FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff
-  ).first();
+    "SELECT COUNT(*) AS total FROM posts WHERE category = 'news' AND created_at < ?"
+  ).bind(cutoff).first();
   const count = Number(oldRows?.total || 0);
   if (!count) return { deleted: 0, cutoff_days: NEWS_ARCHIVE_DAYS };
 
   // Remove dependent rows first, then registry entries, then only the old news posts.
-  await env.DB.prepare(
-    "DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff + ")"
-  ).run();
-  await env.DB.prepare(
-    "DELETE FROM pib_news_registry WHERE post_id IN (SELECT id FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff + ")"
-  ).run();
-  await env.DB.prepare(
-    "DELETE FROM global_news_registry WHERE post_id IN (SELECT id FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff + ")"
-  ).run();
-  await env.DB.prepare(
-    "DELETE FROM us_jobs_news_registry WHERE post_id IN (SELECT id FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff + ")"
-  ).run();
-  await env.DB.prepare(
-    "DELETE FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff
-  ).run();
+  await env.DB.prepare("DELETE FROM comments WHERE post_id IN (" + oldPosts + ")").bind(cutoff).run();
+  await env.DB.prepare("DELETE FROM pib_news_registry WHERE post_id IN (" + oldPosts + ")").bind(cutoff).run();
+  await env.DB.prepare("DELETE FROM global_news_registry WHERE post_id IN (" + oldPosts + ")").bind(cutoff).run();
+  await env.DB.prepare("DELETE FROM us_jobs_news_registry WHERE post_id IN (" + oldPosts + ")").bind(cutoff).run();
+  await env.DB.prepare("DELETE FROM posts WHERE category = 'news' AND created_at < ?").bind(cutoff).run();
+  await ensureGlobalNewsSeenUrls(env);
+  await env.DB.prepare("DELETE FROM global_news_seen_urls WHERE created_at < ?").bind(cutoff).run();
   return { deleted: count, cutoff_days: NEWS_ARCHIVE_DAYS };
 }
 
@@ -4260,6 +4295,11 @@ export default {
       // PUBLIC QUIZ WINNERS: reveal after Sunday 10 PM IST.
       // Up to 10 completed attempts: show everyone; above 10: show scores greater than 18.
       if (path === "/quiz/winners" && method === "GET") {
+        // The same for every visitor; cache it at the edge for 5 minutes.
+        const winnersCacheKey = new Request(new URL("/quiz/winners", url.origin).toString(), { method: "GET" });
+        const cachedWinners = await readPublicCache(winnersCacheKey);
+        if (cachedWinners) return cachedWinners;
+        const winnersResponse = await (async () => {
         await ensureQuizSchema(env);
         const nowParts=indiaClockParts(), minutes=Number(nowParts.hour)*60+Number(nowParts.minute);
         if(nowParts.weekday==="Sun" && minutes<1320) return json({visible:false,week_start:null,total_attempts:0,winners:[]},200,allowedOrigin);
@@ -4277,6 +4317,8 @@ export default {
             : "SELECT participant_name AS name,score FROM quiz_attempts WHERE quiz_id=? AND submitted_at IS NOT NULL AND score>18 ORDER BY score DESC,submitted_at ASC"
         ).bind(quiz.id).all();
         return json({visible:true,week_start:weekStart,total_attempts:totalAttempts,winners:result.results||[]},200,allowedOrigin);
+        })();
+        return await writePublicCache(winnersCacheKey, winnersResponse, 300);
       }
 
       // PUBLIC QUIZ: availability, name-based attempt start, and score submission.
@@ -4458,8 +4500,8 @@ export default {
         // Read the subscriber's saved categories and matching posts in one D1 query.
         // json_each replaces the separate follower lookup + dynamic IN-list query.
         const result = await env.DB.prepare(
-          "SELECT p.id, p.slug, p.title, p.category, p.created_at FROM posts p JOIN json_each((SELECT categories FROM site_followers WHERE browser_id = ?)) followed ON followed.value = p.category WHERE p.status = 'published' AND p.category IN ('nifty','stocks','sensex','bank-nifty','stories','science','maths','career-guidance','bitcoin','gold','crude-oil','news') AND datetime(p.created_at) > datetime(?) ORDER BY p.created_at ASC LIMIT 100"
-        ).bind(browserId, since).all();
+          "SELECT p.id, p.slug, p.title, p.category, p.created_at FROM posts p JOIN json_each((SELECT categories FROM site_followers WHERE browser_id = ?)) followed ON followed.value = p.category WHERE p.status = 'published' AND p.category IN ('nifty','stocks','sensex','bank-nifty','stories','science','maths','career-guidance','bitcoin','gold','crude-oil','news') AND p.created_at > ? ORDER BY p.created_at ASC LIMIT 100"
+        ).bind(browserId, d1Timestamp(Date.parse(since))).all();
         const notifications = await attachPostTranslations(env,result.results || []);
         return json({ notifications }, 200, allowedOrigin);
       }
