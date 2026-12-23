@@ -72,5 +72,25 @@
     const expiryMonth = monthFromName(name) || parseOpstraText(legsText).expiry_month;
     return { underlying: lines[underlyingIndex], name, total_pnl: toNumber(pnlMatch[1]), expiry_month: expiryMonth };
   }
-  root.NBOpstra = { parseOpstraText, parsePortfolioRowText, monthFromName, nseMarketOpen };
+  // Opstra's own portfolio data, as /api/free/strategybuilder/portfolio/<real|paper>&<user>
+  // returns it: { data: [{ ticker, strategyName, tradestatus, totalPNL, positions: [{ expiry }] }] }.
+  // The page's REFRESH button fetches the same data, so it has the live P&L.
+  function parsePortfolioJson(json, portfolio) {
+    const list = json && Array.isArray(json.data) ? json.data : [];
+    return list.map(item => {
+      const pnl = Number(item && item.totalPNL);
+      if (!item || !/^(BANKNIFTY|NIFTY|SENSEX)$/i.test(item.ticker || "") || !Number.isFinite(pnl)) return null;
+      const legs = (Array.isArray(item.positions) ? item.positions : []).map(p => String(p && p.expiry || "") + " " + String(p && p.strike || "") + " " + String(p && p.optiontype || "")).join("\n");
+      const name = String(item.strategyName || "").trim();
+      return {
+        portfolio,
+        underlying: String(item.ticker).toUpperCase(),
+        name,
+        total_pnl: Math.round(pnl * 100) / 100,
+        expiry_month: monthFromName(name) || parseOpstraText(legs).expiry_month,
+        open: String(item.tradestatus || "").toLowerCase() === "open"
+      };
+    }).filter(Boolean);
+  }
+  root.NBOpstra = { parseOpstraText, parsePortfolioRowText, parsePortfolioJson, monthFromName, nseMarketOpen };
 })(typeof window !== "undefined" ? window : globalThis);

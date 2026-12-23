@@ -99,11 +99,14 @@
   }
 
   // ---- Options Portfolio page: one tab for every open trade ---------------
-  // Each collapsed row shows underlying, date, spot, strategy name, a green
-  // (open) or red (closed) dot and that trade's P&L. Only open rows are sent;
-  // the page's overall "Portfolio P&L" is never sent. Opstra's REFRESH button
-  // fetches fresh prices; reloading this page shows a blank page, so the tab is
-  // never reloaded here (a blank page goes via Home -> Portfolio instead).
+  // Trades can sit in Opstra's REAL PORTFOLIO or PAPER PORTFOLIO. Both are read
+  // from Opstra's own portfolio data (the same request its REFRESH button
+  // makes), so neither view has to be opened. Only open trades are sent; the
+  // overall "Portfolio P&L" is never sent. If that data cannot be read, the
+  // rows on screen are used instead: each collapsed row shows underlying, date,
+  // spot, strategy name, a green (open) or red (closed) dot and that trade's
+  // P&L. Reloading this page shows a blank page, so the tab is never reloaded
+  // here (a blank page goes via Home -> Portfolio instead).
   const PORTFOLIO_SENT_KEY = "nbOpstraPortfolioSent";
   const GO_PORTFOLIO_KEY = "nbOpstraGoPortfolio";
   const onPortfolio = () => /\/strategy-builder\/portfolio\/?$/.test(location.pathname);
@@ -123,25 +126,53 @@
     }
     return rows;
   }
+  const PORTFOLIOS = ["real", "paper"];
+  let opstraUser = "";
+  async function portfolioData() {
+    if (!opstraUser) {
+      const session = await fetch("/api/session/", { credentials: "include" }).then(r => r.ok ? r.json() : null).catch(() => null);
+      opstraUser = session && typeof session.sub === "string" ? session.sub : "";
+      if (!opstraUser) return null;
+    }
+    const rows = [];
+    let read = 0;
+    for (const portfolio of PORTFOLIOS) {
+      const json = await fetch("/api/free/strategybuilder/portfolio/" + portfolio + "&" + encodeURIComponent(opstraUser), { credentials: "include" })
+        .then(r => r.ok ? r.json() : null).catch(() => null);
+      if (!json || !Array.isArray(json.data)) continue;
+      read++;
+      rows.push(...window.NBOpstra.parsePortfolioJson(json, portfolio));
+    }
+    if (!read) opstraUser = "";   // logged out or a new login: look the user up again next time
+    return read ? rows : null;
+  }
   function sendReading(reading) {
     return new Promise(resolve => chrome.runtime.sendMessage({ type: "opstra-pnl", reading }, response => {
       if (chrome.runtime.lastError) resolve({ ok: false, error: chrome.runtime.lastError.message });
       else resolve(response || { ok: false, error: "no answer" });
     }));
   }
+  const PORTFOLIO_LABEL = { real: "Real", paper: "Paper", screen: "On screen" };
   async function sendPortfolio(force) {
     const sent = JSON.parse(sessionStorage.getItem(PORTFOLIO_SENT_KEY) || "{}");
     const results = [];
-    for (const row of portfolioRows()) {
-      if (!row.open) { results.push(row.name + ": closed, skipped"); continue; }
-      if (!row.expiry_month) { results.push(row.name + ": no month in the name, skipped"); continue; }
+    const rows = (await portfolioData()) || portfolioRows().map(row => ({ ...row, portfolio: "screen" }));
+    const taken = {};   // one trade per thread: Real first, then Paper
+    for (const row of rows) {
+      const label = PORTFOLIO_LABEL[row.portfolio] + " · " + row.name;
+      if (!row.open) { results.push(label + ": closed, skipped"); continue; }
+      if (!row.expiry_month) { results.push(label + ": no month in the name, skipped"); continue; }
+      const thread = row.underlying + "|" + row.expiry_month;
+      if (taken[thread]) { results.push(label + ": skipped, " + taken[thread] + " already sends to this month's thread"); continue; }
+      taken[thread] = label;
       const valueKey = [row.underlying, row.expiry_month, row.total_pnl].join("|");
-      const last = sent[row.name];
+      const sentKey = row.portfolio + ":" + row.name;
+      const last = sent[sentKey];
       if (!force && last && last.key === valueKey && Date.now() - last.at < RESEND_MS) continue;
       const response = await sendReading({ underlying: row.underlying, expiry_month: row.expiry_month, total_pnl: row.total_pnl });
       const data = response.data || {};
-      if (response.ok) sent[row.name] = { key: valueKey, at: Date.now() };
-      results.push(row.name + ": " + (response.ok && data.thread_title ? "₹" + row.total_pnl.toLocaleString("en-IN") + " → " + data.thread_title
+      if (response.ok) sent[sentKey] = { key: valueKey, at: Date.now() };
+      results.push(label + ": " + (response.ok && data.thread_title ? "₹" + row.total_pnl.toLocaleString("en-IN") + " → " + data.thread_title
         : "not sent (" + (data.error || data.status || response.error || "error") + ")"));
     }
     sessionStorage.setItem(PORTFOLIO_SENT_KEY, JSON.stringify(sent));
@@ -187,7 +218,7 @@
   const onHome = () => location.pathname === "/" || location.pathname === "";
   let lastHomeReturnAt = 0;
   function backToPortfolio() {
-    if (onPortfolio()) { if (portfolioRows().length) localStorage.setItem(PORTFOLIO_MODE_KEY, "1"); return; }
+    if (onPortfolio()) { if (/Options Portfolio/i.test(document.body ? document.body.innerText : "")) localStorage.setItem(PORTFOLIO_MODE_KEY, "1"); return; }
     if (localStorage.getItem(PORTFOLIO_MODE_KEY) !== "1" || !onHome() || !window.NBOpstra.nseMarketOpen()) return;
     const text = document.body ? document.body.innerText : "";
     if (looksLoggedOut(text)) {
@@ -202,7 +233,7 @@
   }
   function portfolioButton() {
     if (!onPortfolio()) { document.getElementById("nb-opstra-send-all")?.remove(); return; }
-    if (document.getElementById("nb-opstra-send-all") || !portfolioRows().length) return;
+    if (document.getElementById("nb-opstra-send-all") || !/Options Portfolio/i.test(document.body ? document.body.innerText : "")) return;
     const button = document.createElement("button");
     button.id = "nb-opstra-send-all";
     button.type = "button";
@@ -213,7 +244,7 @@
       button.textContent = "Sending…";
       const results = await sendPortfolio(true);
       button.disabled = false;
-      button.textContent = results.length ? results.join("\n") : "No open trades found on this page";
+      button.textContent = results.length ? results.join("\n") : "No open trades found in Real or Paper portfolio";
     });
     document.documentElement.append(button);
   }

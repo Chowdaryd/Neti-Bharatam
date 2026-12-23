@@ -194,4 +194,23 @@ assert.match(wrangler, /crons = \["\* \* \* \* \*"\]/, "no cron change");
 
 assert.match(content, /function backToPortfolio\(\)/, "after a re-login on Home, the tab returns to Portfolio by itself");
 assert.match(content, /Date\.now\(\) - lastInputAt < QUIET_MS \|\| Date\.now\(\) - lastHomeReturnAt < 2 \* 60000/, "never while someone uses the tab, at most every 2 minutes");
+// Real and Paper portfolios, from Opstra's own portfolio data (shape seen live, 23 Dec 2026).
+const { parsePortfolioJson } = sandbox.NBOpstra;
+const realJson = { data: [
+  { ticker: "NIFTY", strategyName: "Nifty-January", tradestatus: "open", totalPNL: 16276.000000000004, positions: [{ expiry: "25JAN2027", strike: 23500, optiontype: "PE" }] },
+  { ticker: "NIFTY", strategyName: "Old trade", tradestatus: "closed", totalPNL: -120, positions: [{ expiry: "30DEC2026", strike: 26000, optiontype: "CE" }] },
+  { ticker: "RELIANCE", strategyName: "Not an index", tradestatus: "open", totalPNL: 5, positions: [] }
+], portfolioPNL: 16156 };
+assert.deepEqual(JSON.parse(JSON.stringify(parsePortfolioJson(realJson, "real"))), [
+  { portfolio: "real", underlying: "NIFTY", name: "Nifty-January", total_pnl: 16276, expiry_month: "Jan", open: true },
+  { portfolio: "real", underlying: "NIFTY", name: "Old trade", total_pnl: -120, expiry_month: "Dec", open: false }
+], "P&L rounded to paise, month from the name or else the legs, only index trades");
+const paperJson = { data: [{ ticker: "BANKNIFTY", strategyName: "BN strangle", tradestatus: "open", totalPNL: -2310.7499999999995, positions: [{ expiry: "24FEB2027", strike: 60000, optiontype: "CE" }, { expiry: "24FEB2027", strike: 56000, optiontype: "PE" }] }] };
+assert.deepEqual(JSON.parse(JSON.stringify(parsePortfolioJson(paperJson, "paper"))), [
+  { portfolio: "paper", underlying: "BANKNIFTY", name: "BN strangle", total_pnl: -2310.75, expiry_month: "Feb", open: true }
+]);
+assert.deepEqual(JSON.parse(JSON.stringify(parsePortfolioJson({ data: [] }, "paper"))), []);
+assert.deepEqual(JSON.parse(JSON.stringify(parsePortfolioJson(null, "paper"))), []);
+assert.match(content, /const PORTFOLIOS = \["real", "paper"\]/, "both Real and Paper portfolios are read");
+assert.match(content, /already sends to this month's thread/, "a month open in both portfolios is sent once (Real first)");
 console.log("Opstra live Total P&L tests passed.");
