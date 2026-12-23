@@ -55,9 +55,9 @@ assert.match(quiz, /lang === "te" \? "hi" : "en"/);
 assert.match(quiz, /JSON\.stringify\(\{ name, lang \}\)/);
 assert.match(postBrowser, /पूरा अनुवाद अभी उपलब्ध नहीं है/);
 assert.match(ticker, /translateHeadlines\(nextPosts, requestedLanguage\)/);
-assert.match(ticker, /अनुवाद तैयार किया जा रहा है/);
+assert.doesNotMatch(ticker, /अनुवाद तैयार किया जा रहा है/);
 assert.match(homepage, /translateHomepageHeadlines\(data\.posts, requestedLanguage\)/);
-assert.match(homepage, /अनुवाद तैयार किया जा रहा है/);
+assert.doesNotMatch(homepage, /अनुवाद तैयार किया जा रहा है/);
 
 // Language switches re-render already-loaded data (every response holds all three
 // languages), so a click adds no Worker requests and no D1 reads.

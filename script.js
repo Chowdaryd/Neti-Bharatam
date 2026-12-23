@@ -165,7 +165,8 @@
   }
 
   function displayHeadline(item) {
-    return currentLanguage === 'hi' ? (item.title_hi || 'अनुवाद तैयार किया जा रहा है।') : currentLanguage === 'te' ? (item.title_te || 'అనువాదం సిద్ధమవుతోంది.') : item.title;
+    // A headline without a stored translation is shown in English.
+    return (currentLanguage !== 'en' && item['title_' + currentLanguage]) || item.title;
   }
 
   // The current page lives in the URL (?page=N) so refresh and Back keep it.
@@ -304,6 +305,8 @@
       if (!response.ok) throw new Error('News service unavailable');
       const data = await response.json();
       if (!Array.isArray(data.posts)) throw new Error('Invalid news response');
+      // Show the headlines at once; missing translations are filled in when they arrive.
+      if (sequence === window.__nbHomepageNewsLoadSequence) renderHomepageNews(data.posts);
       await translateHomepageHeadlines(data.posts, requestedLanguage);
       if (sequence !== window.__nbHomepageNewsLoadSequence || requestedLanguage !== currentLanguage) return;
       renderHomepageNews(data.posts);
