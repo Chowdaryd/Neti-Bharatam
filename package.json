@@ -20,6 +20,7 @@
     "test:stocks": "node tests/check-stocks-pnl.mjs && node tests/check-stocks-price-sources.mjs",
     "test:stock-yahoo": "node tests/check-stock-yahoo-cron.mjs",
     "test:education-dates": "node --no-warnings tests/check-education-publish-dates.mjs",
+    "test:story-themes": "node --no-warnings tests/check-story-weekday-themes.mjs",
     "test:thread-pnl": "node tests/check-thread-thumbnail-pnl.mjs",
     "test:d1-query-savings": "node tests/check-d1-query-savings.mjs",
     "test:d1-reads": "node tests/check-d1-read-guards.mjs",
