@@ -305,7 +305,8 @@ body{background:#fffdf8;color:var(--nb-ink)}
   .nifty-post{padding:28px 30px}
   .nifty-post h3{font-size:clamp(20px,1.35vw,25px);line-height:1.35}
   .nifty-post .post-date{font-size:.95rem}
-  .nifty-post .post-body{font-size:1.05rem;line-height:1.8}
+  /* em, not rem, so the A- and A+ text size buttons change the post text too. */
+  .nifty-post .post-body{font-size:1.05em;line-height:1.8}
 }
 
 /* Homepage right-side live gold and Bitcoin panel */

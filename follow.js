@@ -3,7 +3,8 @@
   const API = window.NB_API;
   const categories = [
     ["nifty","Nifty"],["stocks","Stocks"],["sensex","Sensex"],["bank-nifty","Bank Nifty"],
-    ["stories","Stories"],["career-guidance","Career Guidance"],["bitcoin","Bitcoin"],["gold","Gold"],["crude-oil","Crude Oil"]
+    ["stories","Stories"],["career-guidance","Career Guidance"],["bitcoin","Bitcoin"],["gold","Gold"],["crude-oil","Crude Oil"],
+    ["science","Science"],["maths","Maths"]
   ];
   const idKey = "nb_follow_browser_id";
   const sinceKey = "nb_follow_last_check_v2";
@@ -114,8 +115,8 @@
     launch.textContent = selected().length ? t("following") : t("follow");
     options.querySelectorAll("label span").forEach((span,index) => {
       const en = categories[index][1];
-      const te = ["నిఫ్టీ","స్టాక్స్","సెన్సెక్స్","బ్యాంక్ నిఫ్టీ","కథలు","కెరీర్ గైడెన్స్","బిట్‌కాయిన్","బంగారం","క్రూడ్ ఆయిల్"][index];
-      const hi = ["निफ्टी","शेयर","सेंसेक्स","बैंक निफ्टी","कहानियाँ","करियर मार्गदर्शन","बिटकॉइन","सोना","कच्चा तेल"][index];
+      const te = ["నిఫ్టీ","స్టాక్స్","సెన్సెక్స్","బ్యాంక్ నిఫ్టీ","కథలు","కెరీర్ గైడెన్స్","బిట్‌కాయిన్","బంగారం","క్రూడ్ ఆయిల్","సైన్స్","గణితం"][index];
+      const hi = ["निफ्टी","शेयर","सेंसेक्स","बैंक निफ्टी","कहानियाँ","करियर मार्गदर्शन","बिटकॉइन","सोना","कच्चा तेल","विज्ञान","गणित"][index];
       span.textContent = document.documentElement.lang === "te" ? te : document.documentElement.lang === "hi" ? hi : en;
     });
   }
@@ -137,7 +138,7 @@
     } catch {}
   }
   function postUrl(item) {
-    const pages = {"nifty":"nifty.html","stocks":"stocks.html","sensex":"sensex.html","bank-nifty":"bank-nifty.html","stories":"stories.html","career-guidance":"career-guidance.html","bitcoin":"bitcoin.html","gold":"gold.html","crude-oil":"crude-oil.html"};
+    const pages = {"nifty":"nifty.html","stocks":"stocks.html","sensex":"sensex.html","bank-nifty":"bank-nifty.html","stories":"stories.html","career-guidance":"career-guidance.html","bitcoin":"bitcoin.html","gold":"gold.html","crude-oil":"crude-oil.html","science":"science.html","maths":"maths.html"};
     return (pages[item.category] || "index.html") + "#" + encodeURIComponent(item.slug);
   }
   function readStoredArray(key) {
@@ -208,6 +209,10 @@
     launch.setAttribute("aria-expanded",String(!panel.hidden));
     if (!panel.hidden) { await loadFollow(); if (hasFollowCategories) await checkNotifications(); }
   });
+  // The panel also closes with Esc or a click outside it.
+  const closePanel = () => { panel.hidden = true; launch.setAttribute("aria-expanded","false"); };
+  document.addEventListener("keydown", event => { if (event.key === "Escape" && !panel.hidden) { closePanel(); launch.focus(); } });
+  document.addEventListener("click", event => { if (!panel.hidden && !panel.contains(event.target) && !launch.contains(event.target)) closePanel(); });
   panel.querySelector("#nb-follow-save").addEventListener("click", async () => {
     const values = selected();
     if (!values.length) { setStatus("choose"); return; }
