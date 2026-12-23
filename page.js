@@ -119,13 +119,13 @@
  }
  window.addEventListener("resize",updateMobileNavigationOffsets,{passive:true});
  document.addEventListener("nb:languagechange",updateMobileNavigationOffsets);
- // Phones: the pinned header slides away while the visitor scrolls down to read and
+ // Phones, upright or sideways: the pinned header slides away while the visitor scrolls down to read and
  // comes back as soon as they scroll up. The trending strip always stays.
  const rootClasses=document.documentElement.classList;
  let lastScrollY=window.scrollY;
  function updateHeaderVisibility(){
   const y=Math.max(0,window.scrollY),moved=y-lastScrollY;
-  if(!window.matchMedia("(max-width:700px)").matches||y<200){rootClasses.remove("nb-header-away");lastScrollY=y;return;}
+  if(!window.matchMedia("(max-width:700px),(max-height:500px)").matches||y<200){rootClasses.remove("nb-header-away");lastScrollY=y;return;}
   if(Math.abs(moved)<12)return; // ignore tiny movements so the header does not flicker
   rootClasses.toggle("nb-header-away",moved>0);
   lastScrollY=y;
