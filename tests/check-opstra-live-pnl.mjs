@@ -192,4 +192,6 @@ assert.doesNotMatch(block, /env\.AI/, "no Workers AI");
 const wrangler = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
 assert.match(wrangler, /crons = \["\* \* \* \* \*"\]/, "no cron change");
 
+assert.match(content, /function backToPortfolio\(\)/, "after a re-login on Home, the tab returns to Portfolio by itself");
+assert.match(content, /Date\.now\(\) - lastInputAt < QUIET_MS \|\| Date\.now\(\) - lastHomeReturnAt < 2 \* 60000/, "never while someone uses the tab, at most every 2 minutes");
 console.log("Opstra live Total P&L tests passed.");

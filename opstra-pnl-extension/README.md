@@ -14,6 +14,8 @@ Copies the **Total P&L** that Opstra shows for an open paper-trade strategy to t
 ## Daily use: Portfolio page (recommended, one tab for every trade)
 Open Opstra → **Portfolio** (Real Portfolio) and leave that tab open. Every minute during market hours the extension clicks Opstra's REFRESH and sends each **open** (green dot) trade's P&L to its thread. Closed (red dot) trades and the overall "Portfolio P&L" are never sent. The month comes from the strategy name, so keep the month in it ("Nifty-January", "Nifty-Feb"). A **Send all P&L to NetiBharatam** button at the bottom-left sends everything once at any time.
 
+If Opstra logs out, a red notice and a LOG badge appear; after you log in, the tab goes back to Portfolio by itself (in market hours) and carries on.
+
 If the Portfolio page comes up blank (Opstra does that when the page is reloaded), the extension goes to Home and clicks Portfolio by itself.
 
 ## Daily use: one strategy page
