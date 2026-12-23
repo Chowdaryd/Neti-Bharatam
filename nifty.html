@@ -140,7 +140,7 @@ function enableImageLightbox(img,groupRoot){
 }
 const COMMENTS_API=NB_API+"/comments";
 function addCommentsSection(article,post){
- const section=document.createElement("section");section.className="nb-comments";section.style.cssText="margin-top:20px;padding-top:14px;border-top:1px solid #d9e2dc";
+ const section=document.createElement("section");section.className="nb-comments";section.dataset.postSlug=post.slug;section.style.cssText="margin-top:20px;padding-top:14px;border-top:1px solid #d9e2dc";
  const heading=document.createElement("h4");heading.style.cssText="margin:0 0 12px;font-size:1.05rem";
  const count=document.createElement("span");count.style.cssText="font-weight:400;font-size:.9em;margin-left:6px;color:#64746b";
  heading.append(document.createTextNode(document.documentElement.lang==="te"?"వ్యాఖ్యలు":"Comments "),count);
@@ -261,7 +261,7 @@ async function fetchAndRenderNifty(){
     const data=await response.json(),posts=Array.isArray(data.posts)?data.posts:[];
     const signature=posts.map(x=>[x.id,x.parent_post_id||'',x.updated_at||x.created_at||'',x.title||'',x.body||'',x.trade_status||'',x.trade_display_value??''].join('~')).join('|');
     if(root.dataset.postsSignature===signature)return;
-    root.dataset.postsSignature=signature;root.replaceChildren();
+    root.dataset.postsSignature=signature;window.NBCommentDrafts.restore(root,window.NBCommentDrafts.save(root));root.replaceChildren();
     if(!posts.length){const empty=document.createElement('div');empty.className='posts-message';empty.textContent='No Nifty updates have been published yet.';root.appendChild(empty);return;}
     const byId=new Map(posts.map(post=>[String(post.id),post])),children=new Map(),roots=[];
     posts.forEach(post=>{const parent=post.parent_post_id?byId.get(String(post.parent_post_id)):null;if(parent){if(!children.has(String(parent.id)))children.set(String(parent.id),[]);children.get(String(parent.id)).push(post);}else roots.push(post);});
