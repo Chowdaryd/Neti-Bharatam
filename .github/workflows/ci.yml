@@ -13,6 +13,8 @@ jobs:
           node-version: 22
       - name: Syntax check every script
         run: node tests/check-syntax.mjs
+      - name: Verify repository-only files are not served by the website
+        run: npm run test:private-files
       - name: Route table covers every Worker route
         run: node --no-warnings tests/check-routes.mjs
       - name: Verify strict Total P&L screenshot evidence parsing
