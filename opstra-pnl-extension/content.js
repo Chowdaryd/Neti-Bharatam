@@ -170,11 +170,35 @@
     if (Date.now() - lastInputAt >= QUIET_MS && clickRefresh()) await new Promise(r => setTimeout(r, 6000));
     await sendPortfolio(false);
   }
+  function clickPortfolioLink() {
+    const link = [...document.querySelectorAll("a")].find(a => /\/strategy-builder\/portfolio\/?$/.test(a.getAttribute("href") || "") || a.innerText.trim().toUpperCase() === "PORTFOLIO");
+    if (link) link.click();
+    return !!link;
+  }
   function goPortfolioFromHome() {
     if (sessionStorage.getItem(GO_PORTFOLIO_KEY) !== "1" || onPortfolio()) return;
     sessionStorage.removeItem(GO_PORTFOLIO_KEY);
-    const link = [...document.querySelectorAll("a")].find(a => /\/strategy-builder\/portfolio\/?$/.test(a.getAttribute("href") || "") || a.innerText.trim().toUpperCase() === "PORTFOLIO");
-    if (link) link.click();
+    clickPortfolioLink();
+  }
+  // Remembered while the Portfolio page is in use. If Opstra logs out and,
+  // after the login, the tab lands on Home, go back to Portfolio by itself
+  // during market hours (not while someone is using the tab).
+  const PORTFOLIO_MODE_KEY = "nbOpstraPortfolioMode";
+  const onHome = () => location.pathname === "/" || location.pathname === "";
+  let lastHomeReturnAt = 0;
+  function backToPortfolio() {
+    if (onPortfolio()) { if (portfolioRows().length) localStorage.setItem(PORTFOLIO_MODE_KEY, "1"); return; }
+    if (localStorage.getItem(PORTFOLIO_MODE_KEY) !== "1" || !onHome() || !window.NBOpstra.nseMarketOpen()) return;
+    const text = document.body ? document.body.innerText : "";
+    if (looksLoggedOut(text)) {
+      notice("NetiBharatam: Opstra is logged out. Please log in; the extension then opens Portfolio and carries on by itself.");
+      status("login_needed");
+      return;
+    }
+    notice("");
+    if (Date.now() - lastInputAt < QUIET_MS || Date.now() - lastHomeReturnAt < 2 * 60000) return;
+    lastHomeReturnAt = Date.now();
+    clickPortfolioLink();
   }
   function portfolioButton() {
     if (!onPortfolio()) { document.getElementById("nb-opstra-send-all")?.remove(); return; }
@@ -197,7 +221,7 @@
   setTimeout(check, READ_DELAY_MS);
   setTimeout(sendNowButton, READ_DELAY_MS);
   setTimeout(goPortfolioFromHome, 5000);
-  setTimeout(() => { portfolioButton(); portfolioTick(); }, READ_DELAY_MS);
+  setTimeout(() => { backToPortfolio(); portfolioButton(); portfolioTick(); }, READ_DELAY_MS);
   // The portfolio page is a single-page app: keep checking without reloading.
-  setInterval(() => { portfolioButton(); portfolioTick(); }, RELOAD_EVERY_MS);
+  setInterval(() => { backToPortfolio(); portfolioButton(); portfolioTick(); }, RELOAD_EVERY_MS);
 })();
