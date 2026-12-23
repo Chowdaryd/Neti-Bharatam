@@ -23,6 +23,18 @@ function json(data, status = 200, origin = SITE_ORIGIN) {
   if (origin) headers["Access-Control-Allow-Origin"] = origin;
   return new Response(JSON.stringify(data), { status, headers });
 }
+// Public edge-cache keys are built only from the path and the query values a
+// route actually reads. Extra or reordered parameters (?x=random, &lang=,
+// &view=, &limit=) and trailing slashes all map to the same cached entry, so
+// they can never force a fresh D1 read.
+function publicCacheKey(url, path, keep = {}) {
+  const key = new URL(path, url.origin);
+  for (const [name, value] of Object.entries(keep)) {
+    if (value !== null && value !== undefined && value !== "") key.searchParams.set(name, String(value));
+  }
+  key.searchParams.sort();
+  return new Request(key.toString(), { method: "GET" });
+}
 async function readPublicCache(request) {
   try { return await caches.default.match(request); } catch { return null; }
 }
@@ -526,6 +538,37 @@ async function ensurePibNewsSchema(env) {
     body_te TEXT DEFAULT '',
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
   )`).run();
+}
+// Every news item names and links the publisher it came from. The source
+// columns are read in the same article query, so this adds no D1 reads.
+const NEWS_SOURCE_NAMES = {
+  "bloomberg.com":"Bloomberg","wsj.com":"The Wall Street Journal","cnbc.com":"CNBC","ft.com":"Financial Times",
+  "moneycontrol.com":"Moneycontrol","ndtvprofit.com":"NDTV Profit","business-standard.com":"Business Standard",
+  "coindesk.com":"CoinDesk","cointelegraph.com":"Cointelegraph","kitco.com":"Kitco","bbc.co.uk":"BBC News","bbc.com":"BBC News",
+  "dw.com":"DW","aljazeera.com":"Al Jazeera","reuters.com":"Reuters","apnews.com":"AP News","livemint.com":"Mint",
+  "economictimes.indiatimes.com":"The Economic Times","thehindu.com":"The Hindu","hindustantimes.com":"Hindustan Times",
+  "pib.gov.in":"Press Information Bureau (PIB)","dol.gov":"U.S. Department of Labor"
+};
+function newsSourceName(host) {
+  const clean = String(host || "").toLowerCase().replace(/^www\./, "");
+  const known = Object.keys(NEWS_SOURCE_NAMES).find(domain => clean === domain || clean.endsWith("." + domain));
+  return known ? NEWS_SOURCE_NAMES[known] : clean;
+}
+function withNewsSources(post) {
+  const { pib_source_url, global_source_urls, us_jobs_report, ...rest } = post || {};
+  let urls = [];
+  if (pib_source_url) urls = [pib_source_url];
+  else if (global_source_urls) { try { urls = JSON.parse(global_source_urls); } catch { urls = []; } }
+  else if (us_jobs_report) urls = ["https://oui.doleta.gov/unemploy/claims.asp"];
+  const sources = [];
+  for (const value of Array.isArray(urls) ? urls : []) {
+    let link; try { link = new URL(String(value)); } catch { continue; }
+    if (!["http:", "https:"].includes(link.protocol)) continue;
+    const name = newsSourceName(link.hostname);
+    if (name && !sources.some(item => item.name === name)) sources.push({ name, url: link.toString() });
+    if (sources.length >= 3) break;
+  }
+  return { ...rest, sources };
 }
 function normalizeNewsTitle(value) {
   return String(value || "").normalize("NFKC").toLowerCase()
@@ -1433,7 +1476,7 @@ export function parseTotalPnlEvidence(parsed) {
   // solely because the model reports 0.95-0.97 instead of 0.98+.
   if (!Number.isFinite(confidence) || confidence < 0.90) return null;
   const value = Number(match[1].replace(/,/g, ""));
-  return Number.isFinite(value) ? { label: label.toLowerCase(), evidence: evidence.toLowerCase(), value } : null;
+  return Number.isFinite(value) ? { label: label.toLowerCase(), evidence: evidence.toLowerCase(), value, confidence } : null;
 }
 
 async function extractTotalPnlPass(env, dataUrl, passNumber) {
@@ -1460,14 +1503,14 @@ async function extractTotalPnlPass(env, dataUrl, passNumber) {
 async function extractTotalPnlFromImage(env, dataUrl) {
   if (!env.AI || typeof env.AI.run !== "function") throw new Error("Workers AI binding AI is unavailable");
   if (typeof dataUrl !== "string" || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(dataUrl)) return null;
+  // A single high-confidence read avoids spending a second Workers AI call on
+  // clear screenshots. Medium-confidence readings still require independent
+  // agreement; ambiguous labels/metric groupings are always rejected.
   const first = await extractTotalPnlPass(env, dataUrl, 1);
   if (!first) return null;
+  if (first.confidence >= 0.95) return first.value;
   const second = await extractTotalPnlPass(env, dataUrl, 2);
-  if (!second) return null;
-  // Require both independent passes to identify the exact Total P&L label and
-  // the same numeric value. Do not require byte-for-byte identical OCR wording:
-  // harmless spacing/currency punctuation differences should not reject a clear match.
-  if (first.label !== second.label || first.value !== second.value) return null;
+  if (!second || first.label !== second.label || first.value !== second.value) return null;
   return first.value;
 }
 function bytesToBase64(bytes) {
@@ -1491,20 +1534,130 @@ export function shouldExtractTotalPnlOnPublish({ status, category, tradeStatus, 
   return status === "published" && TOTAL_PNL_MARKET_CATEGORIES.has(String(category || "")) &&
     eligibleStatus && Boolean(latestTradeScreenshotUrl(body));
 }
+// Admin reads the screenshot before publishing and shows the value in the
+// Total P&L box. When Admin sends that checked value, it is used as-is and no
+// Workers AI call runs at publish time.
+export function confirmedTotalPnl(data, category) {
+  if (data?.trade_pnl_confirmed !== true || !TOTAL_PNL_MARKET_CATEGORIES.has(String(category || ""))) return null;
+  const raw = data?.trade_display_value;
+  if (raw === null || raw === undefined || raw === "") return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
 async function extractPublishedActiveTradeTotalPnl(env, post) {
   if (!shouldExtractTotalPnlOnPublish(post)) return { value: null, status: "not_eligible" };
+  if (Number.isFinite(post.confirmedValue)) return { value: post.confirmedValue, status: "admin_confirmed" };
   try {
-    const imageDataUrl = await fetchTradeScreenshotDataUrl(latestTradeScreenshotUrl(post.body));
-    if (!imageDataUrl) return { value: null, status: "screenshot_unavailable" };
+    const screenshotUrl = latestTradeScreenshotUrl(post.body);
+    const imageDataUrl = await fetchTradeScreenshotDataUrl(screenshotUrl);
+    if (!imageDataUrl) {
+      console.warn("[trade-pnl] screenshot unavailable; thumbnail left unchanged", {
+        category: post.category, post_id: post.id ?? null
+      });
+      return { value: null, status: "screenshot_unavailable" };
+    }
     const value = await extractTotalPnlFromImage(env, imageDataUrl);
+    if (value === null) {
+      console.warn("[trade-pnl] Total P&L not confirmed; thumbnail left unchanged", {
+        category: post.category, post_id: post.id ?? null,
+        reason: "exact Total P&L label/value was unclear, below confidence threshold, or independent reads disagreed"
+      });
+    } else {
+      console.info("[trade-pnl] Total P&L captured", {
+        category: post.category, post_id: post.id ?? null, value
+      });
+    }
     return { value, status: value === null ? "not_confirmed" : "captured" };
   } catch (error) {
-    console.warn("Published active-trade Total P&L extraction failed:", error?.message || error);
+    console.warn("[trade-pnl] extraction unavailable; thumbnail left unchanged", {
+      category: post.category, post_id: post.id ?? null, error: error?.message || String(error)
+    });
     return { value: null, status: "unavailable" };
   }
 }
 // A published follow-up's confirmed Total P&L becomes the thread thumbnail value.
 // Drafts and follow-ups without a confirmed value never call this helper.
+// ============================================================
+// OPSTRA LIVE TOTAL P&L
+// The NetiBharatam Opstra extension (opstra-pnl-extension/) runs in Chrome on
+// the PC that has the Opstra paper-trade strategy open. It reads Opstra's own
+// Total P&L number (no screenshots, no AI) and posts it here. The value goes to
+// the matching open thread's thumbnail. D1: the open-thread list is edge-cached
+// for 10 minutes; each post reads/updates one row and writes only on change.
+// ============================================================
+const OPSTRA_UNDERLYINGS = { NIFTY: "nifty", BANKNIFTY: "bank-nifty", SENSEX: "sensex" };
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+export function opstraCategory(underlying) {
+  return OPSTRA_UNDERLYINGS[String(underlying || "").toUpperCase().replace(/\s+/g, "")] || null;
+}
+// Thread titles name the expiry month ("NIfty-January-OptionSelling",
+// "Nifty-Feb-Option-Selling"); the strategy's legs give the month.
+export function pickOpstraThread(roots, expiryMonth) {
+  const list = Array.isArray(roots) ? roots : [];
+  const index = MONTHS.indexOf(String(expiryMonth || "").slice(0, 3).toLowerCase());
+  if (index >= 0) {
+    const pattern = new RegExp("(^|[^a-z])(" + MONTH_NAMES[index] + "|" + MONTHS[index] + ")([^a-z]|$)", "i");
+    const matches = list.filter(root => pattern.test(String(root.title || "")));
+    if (matches.length === 1) return matches[0];
+    if (matches.length > 1) return null;
+  }
+  return list.length === 1 ? list[0] : null;
+}
+export function parseOpstraPnlPayload(data) {
+  const category = opstraCategory(data?.underlying);
+  const value = Number(data?.total_pnl);
+  if (!category || !Number.isFinite(value) || Math.abs(value) > 100000000) return null;
+  const month = String(data?.expiry_month || "").slice(0, 3).toLowerCase();
+  return { category, value: Math.round(value * 100) / 100, expiryMonth: MONTHS.includes(month) ? month : null };
+}
+function sameSecret(a, b) {
+  const x = String(a || ""), y = String(b || "");
+  if (!x || !y || x.length !== y.length) return false;
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
+  return diff === 0;
+}
+async function openTradeRoots(env, category) {
+  const key = new Request("https://opstra-cache.netibharatam.internal/open-roots?category=" + encodeURIComponent(category));
+  const cached = await readPublicCache(key);
+  if (cached) return await cached.json();
+  const rows = await env.DB.prepare("SELECT id,title FROM posts WHERE category=? AND status='published' AND parent_post_id IS NULL AND lower(COALESCE(trade_status,''))='active' ORDER BY id DESC LIMIT 20").bind(category).all();
+  const roots = (rows.results || []).map(r => ({ id: Number(r.id), title: String(r.title || "") }));
+  // The thread thumbnail shows the newest published entry that carries a
+  // Total P&L (updates are chained: each one's parent is the previous one),
+  // so that entry is updated together with the root. Cached with the roots.
+  for (const root of roots) {
+    const latest = await env.DB.prepare(`WITH RECURSIVE thread(id) AS (
+        SELECT ? UNION ALL SELECT p.id FROM posts p JOIN thread t ON p.parent_post_id = t.id
+      )
+      SELECT p.id FROM posts p JOIN thread t ON p.id = t.id
+      WHERE p.id <> ? AND p.status = 'published' AND p.trade_display_value IS NOT NULL
+      ORDER BY p.created_at DESC, p.id DESC LIMIT 1`).bind(root.id, root.id).all();
+    root.latest_value_id = latest.results?.[0] ? Number(latest.results[0].id) : null;
+  }
+  await writePublicCache(key, new Response(JSON.stringify(roots), { headers: { "Content-Type": "application/json" } }), 600);
+  return roots;
+}
+export async function handleOpstraPnl(request, env) {
+  const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8" } });
+  if (request.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+  if (!env.OPSTRA_SYNC_KEY) return reply({ error: "Opstra sync is not configured. Add the OPSTRA_SYNC_KEY Worker secret." }, 503);
+  if (!sameSecret(request.headers.get("X-Opstra-Key"), env.OPSTRA_SYNC_KEY)) return reply({ error: "Invalid sync key" }, 401);
+  let data;
+  try { data = await request.json(); } catch { return reply({ error: "Invalid JSON" }, 400); }
+  const parsed = parseOpstraPnlPayload(data);
+  if (!parsed) return reply({ error: "underlying (NIFTY, BANKNIFTY or SENSEX) and a numeric total_pnl are required" }, 400);
+  const thread = pickOpstraThread(await openTradeRoots(env, parsed.category), parsed.expiryMonth);
+  if (!thread) return reply({ updated: false, status: "no_matching_open_thread", category: parsed.category, expiry_month: parsed.expiryMonth });
+  const result = await env.DB.prepare(`UPDATE posts SET trade_display_value=?,updated_at=CURRENT_TIMESTAMP
+      WHERE id IN (?, ?) AND (trade_display_value IS NULL OR trade_display_value<>?)
+      AND EXISTS (SELECT 1 FROM posts r WHERE r.id=? AND r.category=? AND r.parent_post_id IS NULL AND lower(COALESCE(r.trade_status,''))='active')`)
+    .bind(parsed.value, thread.id, thread.latest_value_id ?? thread.id, parsed.value, thread.id, parsed.category).run();
+  const changed = Number(result?.meta?.changes || 0) > 0;
+  return reply({ updated: changed, status: changed ? "updated" : "unchanged", thread_id: thread.id, thread_title: thread.title, total_pnl: parsed.value });
+}
+
 export async function updateThreadThumbnailPnl(env, postId, displayValue) {
   if (displayValue === null || displayValue === undefined || !Number.isFinite(Number(displayValue))) return null;
   const result = await env.DB.prepare(`
@@ -2397,11 +2550,10 @@ async function ensureAllCategoryQueues(env) {
   }
   return {success:queues.every(item=>!item.error&&!item.bank_error&&!item.backfill_in_progress&&Number(item.queued||0)>=7),queues};
 }
-async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
+export async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
   if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid queue category.");
-  const slug=(category==="stories"?"story-":category+"-")+publishDate;
-  const existing=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind(slug).first();
-  if(existing?.status==="published") return {published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category};
+  const day=await findEducationDayPost(env,category,publishDate);
+  if(day.published) return {published:false,already_published:true,post_id:day.published.id,publish_date:publishDate,category};
   // Do not make an existing queued story depend on queue refill or Workers AI availability.
   let queued=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
   if(!queued){
@@ -2461,17 +2613,33 @@ function extractBilingual(value) {
   return m?{en:m[1].trim(),te:m[2].trim()}:{en:s,te:""};
 }
 // Builds the 25-question bilingual quiz from the six published stories of the week.
+export async function fetchQuizBank(env,weekStart) {
+  const privateRepo=String(env.QUIZ_BANK_REPO||"").trim();
+  if(privateRepo) {
+    if(!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(privateRepo)) throw new Error("QUIZ_BANK_REPO must look like owner/repository.");
+    if(!env.GITHUB_TOKEN) throw new Error("QUIZ_BANK_REPO is set but the GITHUB_TOKEN secret is missing.");
+    return fetch("https://api.github.com/repos/"+privateRepo+"/contents/quiz-bank/"+weekStart+".json",{headers:{
+      "Accept":"application/vnd.github.raw+json",
+      "Authorization":"Bearer "+env.GITHUB_TOKEN,
+      "User-Agent":"NetiBharatam-Quiz-Bank",
+      "X-GitHub-Api-Version":"2022-11-28"
+    }});
+  }
+  return fetch("https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/quiz-bank/"+weekStart+".json",{headers:{"Accept":"application/json"},cf:{cacheTtl:60}});
+}
 async function generateWeeklyQuiz(env,date=new Date()) {
   await ensureQuizSchema(env);
   const weekStart=quizWeekStart(date);
   const existing=await env.DB.prepare("SELECT id,status FROM weekly_quizzes WHERE week_start=?").bind(weekStart).first();
   if(existing?.status==="published") return {generated:false,already_published:true,week_start:weekStart};
   if(existing?.status==="draft") return {generated:false,already_prepared:true,week_start:weekStart};
-  // Weekly quiz questions are prepared and reviewed in the public GitHub bank.
+  // Weekly quiz questions are prepared and reviewed in a GitHub bank.
   // This path intentionally makes no Workers AI calls, so Sunday preparation
   // remains available even when the free Workers AI allocation is exhausted.
-  const bankUrl="https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/quiz-bank/"+weekStart+".json";
-  const bankResponse=await fetch(bankUrl,{headers:{"Accept":"application/json"},cf:{cacheTtl:60}});
+  // Set the QUIZ_BANK_REPO variable (for example "mad7289/Neti-Bharatam-quiz")
+  // to read the bank from a PRIVATE repository with GITHUB_TOKEN, so answers
+  // are never public before the quiz. Without it, the public repo is used.
+  const bankResponse=await fetchQuizBank(env,weekStart);
   if(!bankResponse.ok) {
     if(bankResponse.status===404) throw new Error("Prepared quiz bank is missing for week starting "+weekStart+". Add quiz-bank/"+weekStart+".json with 25 reviewed bilingual questions, then use Generate / Retry Draft in Admin.");
     throw new Error("Could not load the prepared quiz bank (HTTP "+bankResponse.status+"). Please retry from Admin.");
@@ -2766,30 +2934,60 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
  }
 
 // Publishes a queued story for its scheduled date without creating a duplicate post.
-async function publishQueuedStory(env, queueId = null, category = "stories", publishDateOverride = null) {
+// One Education post per category per India date. A post only counts for a
+// date if it was published on or after that date's midnight IST: an item that
+// Admin published early under a future date no longer blocks that day. When
+// such an early post holds the date's slug, the day's post uses "<slug>-r".
+// One indexed lookup of at most two rows, so no extra D1 cost.
+function educationSlug(category, dateKey) {
+  return (category === "stories" ? "story-" : category + "-") + dateKey;
+}
+function indiaDayStartUtc(dateKey) {
+  return new Date(dateKey + "T00:00:00+05:30").toISOString().slice(0, 19).replace("T", " ");
+}
+export async function findEducationDayPost(env, category, dateKey) {
+  const slug = educationSlug(category, dateKey), alt = slug + "-r";
+  const rows = (await env.DB.prepare("SELECT id, slug, status, created_at FROM posts WHERE slug IN (?, ?)").bind(slug, alt).all()).results || [];
+  const primary = rows.find(row => row.slug === slug), second = rows.find(row => row.slug === alt);
+  const dayStart = indiaDayStartUtc(dateKey);
+  const createdOnOrAfterDay = row => String(row?.created_at || "").replace("T", " ") >= dayStart;
+  if (primary?.status === "published" && createdOnOrAfterDay(primary)) return { published: primary, slug };
+  if (second?.status === "published") return { published: second, slug: alt };
+  // The date's slug belongs to a post published early (before this date).
+  if (primary?.status === "published") return { published: null, slug: alt, existing: second || null };
+  return { published: null, slug, existing: primary || null };
+}
+export async function publishQueuedStory(env, queueId = null, category = "stories", publishDateOverride = null, options = {}) {
   await ensureStoryQueueSchema(env);
   const row = queueId
     ? await env.DB.prepare("SELECT * FROM story_queue WHERE id = ? AND status = 'queued'").bind(queueId).first()
     : await env.DB.prepare("SELECT * FROM story_queue WHERE category = ? AND status = 'queued' ORDER BY publish_date ASC, id ASC LIMIT 1").bind(category).first();
   if (!row) return { published: false, reason: "No queued " + category + " topic is available" };
   const postCategory = QUEUE_CATEGORIES.includes(row.category) ? row.category : "stories";
-  const publishDate = /^\d{4}-\d{2}-\d{2}$/.test(String(publishDateOverride||"")) ? String(publishDateOverride) : row.publish_date;
-  const slug = (postCategory === "stories" ? "story-" : postCategory + "-") + publishDate;
+  // Manual Admin publishing always uses today's India date, never the queue
+  // item's future date, so it cannot take a future day's slot.
+  const manual = options?.manual === true;
+  const publishDate = manual ? indiaDateKey()
+    : /^\d{4}-\d{2}-\d{2}$/.test(String(publishDateOverride||"")) ? String(publishDateOverride) : row.publish_date;
   const title = "[[EN]]" + row.title_en + "[[TE]]" + row.title_te;
   const body = "[[EN]]\n" + row.body_en + "\n[[TE]]\n" + row.body_te;
-  const existing = await env.DB.prepare("SELECT id, status FROM posts WHERE slug = ? LIMIT 1").bind(slug).first();
-  if (existing?.status === "published") {
-    await env.DB.prepare("UPDATE story_queue SET status='published',post_id=?,published_at=COALESCE(published_at,CURRENT_TIMESTAMP) WHERE id=? AND status='queued'")
-      .bind(existing.id,row.id).run();
-    return { published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category:postCategory,queue_item_consumed:true };
+  const day = await findEducationDayPost(env, postCategory, publishDate);
+  let slug = day.slug, existing = day.existing, guardDate = publishDate;
+  if (day.published) {
+    // Today's post is already out: a manual publish becomes an extra post with
+    // its own slug; a scheduled run leaves the queue item untouched.
+    if (!manual) return { published:false,already_published:true,post_id:day.published.id,publish_date:publishDate,category:postCategory };
+    slug = educationSlug(postCategory, publishDate) + "-manual-" + row.id;
+    guardDate = publishDate + "-manual-" + row.id;
+    existing = null;
   }
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS category_publish_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))").run();
-  await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=? AND created_at < datetime('now','-15 minutes')").bind(postCategory,publishDate).run();
-  const guard = await env.DB.prepare("INSERT OR IGNORE INTO category_publish_guard (category,publish_date) VALUES (?,?)").bind(postCategory,publishDate).run();
+  await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=? AND created_at < datetime('now','-15 minutes')").bind(postCategory,guardDate).run();
+  const guard = await env.DB.prepare("INSERT OR IGNORE INTO category_publish_guard (category,publish_date) VALUES (?,?)").bind(postCategory,guardDate).run();
   if (Number(guard.meta?.changes||0)===0) return {published:false,already_publishing:true,reason:"A publish attempt for "+postCategory+" on "+publishDate+" is already in progress."};
   const claim = await env.DB.prepare("UPDATE story_queue SET status='publishing' WHERE id=? AND status='queued'").bind(row.id).run();
   if (Number(claim.meta?.changes||0)===0) {
-    await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=?").bind(postCategory,publishDate).run();
+    await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=?").bind(postCategory,guardDate).run();
     return {published:false,reason:"This queue item is already being published or has been consumed."};
   }
   try {
@@ -2819,10 +3017,10 @@ async function publishQueuedStory(env, queueId = null, category = "stories", pub
       console.error("Published Education post registry update failed; backfill will retry:",postId,error);
     }
     // Queue items are bilingual at source; no request-scoped translation call is needed.
-    return { published:true,id:row.id,post_id:postId,publish_date:publishDate,queued_for:row.publish_date,category:postCategory,title_en:row.title_en };
+    return { published:true,id:row.id,post_id:postId,slug,publish_date:publishDate,queued_for:row.publish_date,category:postCategory,title_en:row.title_en };
   } catch(error) {
     await env.DB.prepare("UPDATE story_queue SET status='queued' WHERE id=? AND status='publishing'").bind(row.id).run();
-    await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=?").bind(postCategory,publishDate).run();
+    await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=?").bind(postCategory,guardDate).run();
     throw error;
   }
 }
@@ -3220,6 +3418,7 @@ const ROUTES = [
   ["GET", "/admin/posts"],
   ["POST", "/admin/posts"],
   ["POST", "/admin/images"],
+  ["POST", "/admin/trade-pnl/read"],
   ["POST", "/admin/comments"],
   ["GET", "/admin/comments"],
   ["POST", "/admin/comments/reviewed"],
@@ -3373,8 +3572,8 @@ export default {
         ctx.waitUntil(runCronTask(env,cron,"Daily "+scheduledCategory+" publish",async()=>{
           await env.DB.prepare("CREATE TABLE IF NOT EXISTS category_schedule_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,started_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))").run();
           await env.DB.prepare("INSERT OR IGNORE INTO category_schedule_guard (category,publish_date) VALUES (?,?)").bind(scheduledCategory,publishDate).run();
-          const existing=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind((scheduledCategory==="stories"?"story-":scheduledCategory+"-")+publishDate).first();
-          if(existing?.status==="published") return {published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category:scheduledCategory};
+          const day=await findEducationDayPost(env,scheduledCategory,publishDate);
+          if(day.published) return {published:false,already_published:true,post_id:day.published.id,publish_date:publishDate,category:scheduledCategory};
           const state=await env.DB.prepare("SELECT attempts FROM category_schedule_guard WHERE category=? AND publish_date=?").bind(scheduledCategory,publishDate).first();
           const attempts=Number(state?.attempts||0);
           if(attempts>=4) return {published:false,skipped:true,reason:"Four publish attempts have already been used for "+scheduledCategory+" on "+publishDate};
@@ -3385,6 +3584,8 @@ export default {
     }
   },
   async fetch(request, env) {
+    // The Opstra extension posts from Chrome with its own sync key, not from the site origin.
+    if (getPath(new URL(request.url)) === "/opstra/pnl") return await handleOpstraPnl(request, env);
     const origin = getOrigin(request);
     if (origin === "") return new Response("Origin not allowed", { status: 403 });
     const allowedOrigin = origin || SITE_ORIGIN;
@@ -3407,11 +3608,12 @@ export default {
     if (path === "/announcement" && method === "GET") {
       try {
         if (!env.DB) return json({ error: "Announcement storage is unavailable" }, 503, allowedOrigin);
-        const cached = await readPublicCache(request);
+        const announcementCacheKey = publicCacheKey(url, "/announcement");
+        const cached = await readPublicCache(announcementCacheKey);
         if (cached) return cached;
         await ensureAnnouncementSchema(env);
         const announcement = await env.DB.prepare("SELECT message AS content, active, updated_at FROM site_announcements WHERE id=1 AND active=1").first();
-        return await writePublicCache(request, json({ announcement: announcement || null }, 200, allowedOrigin), 60);
+        return await writePublicCache(announcementCacheKey, json({ announcement: announcement || null }, 200, allowedOrigin), 60);
       } catch (error) {
         console.error("Homepage announcement read failed:", error);
         return json({ error: "Announcement is temporarily unavailable" }, 500, allowedOrigin);
@@ -3421,7 +3623,8 @@ export default {
     if (path === "/trade-performance" && method === "GET") {
       try {
         if (!env.DB) return json({ error: "Trade performance storage is unavailable" }, 503, allowedOrigin);
-        const cached = await readPublicCache(request);
+        const performanceCacheKey = publicCacheKey(url, "/trade-performance");
+        const cached = await readPublicCache(performanceCacheKey);
         if (cached) return cached;
         await ensureTradeStatusSchema(env);
         const result = await env.DB.prepare(
@@ -3460,7 +3663,7 @@ export default {
           else if (["trade_closed", "completed"].includes(status)) { add(item, "trade_closed"); add(totals, "trade_closed"); }
         }
         const payload = { categories: Object.values(categories), totals };
-        return await writePublicCache(request, json(payload, 200, allowedOrigin), 60);
+        return await writePublicCache(performanceCacheKey, json(payload, 200, allowedOrigin), 60);
       } catch (error) {
         console.error("Trade performance read failed:", error);
         return json({ error: "Trade performance is temporarily unavailable" }, 500, allowedOrigin);
@@ -3490,9 +3693,7 @@ export default {
     // PUBLIC NEWS: latest official PIB headlines. Cache the AI-translated
     // response at the edge so visitors do not trigger repeated model calls.
     if (path === "/news" && method === "GET") {
-      const newsCacheUrl = new URL(url.toString());
-      newsCacheUrl.searchParams.set("translation_version", TRANSLATION_ENGINE_VERSION);
-      const newsCacheKey = new Request(newsCacheUrl.toString(), { method: "GET" });
+      const newsCacheKey = publicCacheKey(url, "/news", { translation_version: TRANSLATION_ENGINE_VERSION });
       const cachedNews = await readPublicCache(newsCacheKey);
       if (cachedNews) return cachedNews;
       try {
@@ -3716,7 +3917,7 @@ export default {
         const storyPublishMatch = path.match(/^\/admin\/story-queue\/(\d+)\/publish$/);
         if (storyPublishMatch && method === "POST") {
           const queueRow=await env.DB.prepare("SELECT category FROM story_queue WHERE id=?").bind(Number(storyPublishMatch[1])).first();
-          const result = await publishQueuedStory(env, Number(storyPublishMatch[1]));
+          const result = await publishQueuedStory(env, Number(storyPublishMatch[1]), queueRow?.category || "stories", null, { manual: true });
           if (!result.published) return json({ error: result.reason || "Queued topic not found or already published." }, 404, allowedOrigin);
           try {
             result.replenishment=await maintainEducationCategoryQueue(env,queueRow?.category||"stories",7);
@@ -3855,7 +4056,7 @@ export default {
           if (title.length > 200 || body.length > 50000) return json({ error: "Title or body is too long" }, 400, allowedOrigin);
           if (data?.parent_post_id && !parentId) return json({ error: "Invalid follow-up post selection" }, 400, allowedOrigin);
           let finalTradeStatus=tradeStatus;if(parentId){const parent=await env.DB.prepare("SELECT id,trade_status FROM posts WHERE id=?").bind(parentId).first();if(!parent)return json({error:"Parent post not found"},404,allowedOrigin);if(finalTradeStatus===null)finalTradeStatus=parent.trade_status||null;}
-          const pnlExtraction=status==="published"?await extractPublishedActiveTradeTotalPnl(env,{status,category,tradeStatus:finalTradeStatus,body}):{value:null,status:"not_eligible"};
+          const pnlExtraction=status==="published"?await extractPublishedActiveTradeTotalPnl(env,{status,category,tradeStatus:finalTradeStatus,body,confirmedValue:confirmedTotalPnl(data,category)}):{value:null,status:"not_eligible"};
           const displayCategory=MARKET_TRADE_CATEGORIES.has(category);const rawDisplayValue=data?.trade_display_value;const manualDisplayValue=displayCategory&&category!=="stocks"&&rawDisplayValue!==null&&rawDisplayValue!==undefined&&rawDisplayValue!==""&&Number.isFinite(Number(rawDisplayValue))?Number(rawDisplayValue):null;const displayValue=pnlExtraction.value!==null?pnlExtraction.value:manualDisplayValue;const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,trade_status,trade_display_value,parent_post_id,created_at) VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(slug,title,body,category,status,finalTradeStatus,displayValue,parentId).run();if(category==="stocks"){const stockSymbol=normalizeNseStockSymbol(data?.stock_symbol);if(stockSymbol){const rootForSymbol=await getStockThreadRoot(env,parentId||result.meta.last_row_id);await env.DB.prepare("UPDATE posts SET stock_symbol=? WHERE id=? AND category='stocks'").bind(stockSymbol,Number(rootForSymbol?.id||result.meta.last_row_id)).run();}}const stockExtraction=status==="published"&&category==="stocks"?await processStockTradePost(env,{postId:result.meta.last_row_id,parentId,body,isFollowup:Boolean(parentId),refreshEntry:!parentId,quantity:data?.stock_quantity,currentPriceOverride:data?.stock_current_price_override,markerImage:data?.stock_price_marker_image}):{status:"not_eligible",performance:null};if(status==="published"&&parentId&&displayValue!==null&&category!=="stocks")await updateThreadThumbnailPnl(env,parentId,displayValue);if(status==="published"&&finalTradeStatus)await setTradeStatusForThread(env,parentId||result.meta.last_row_id,finalTradeStatus);if(status==="published")await recordPublishedEducationPost(env,{id:result.meta.last_row_id,title,body,category,status});const translation=status==="published"?await translateAndSavePost(env,{id:result.meta.last_row_id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id:result.meta.last_row_id,slug,category,status,trade_status:finalTradeStatus,trade_display_value:stockExtraction.performance?.points??displayValue,stock_extraction:stockExtraction.status,stock_performance:stockExtraction.performance,pnl_extraction:pnlExtraction.status,translation},201,allowedOrigin);
         }
 
@@ -3929,7 +4130,7 @@ export default {
             const parentId = data?.parent_post_id ? getId(data.parent_post_id) : null;
             if (!title || !body || !slug || !validCategory(category)) return json({ error: "Title, body, slug and valid category are required" }, 400, allowedOrigin);
             if (parentId === id) return json({ error: "A post cannot be its own follow-up" }, 400, allowedOrigin);
-            const existingPost=await env.DB.prepare("SELECT status,category,trade_status,body,stock_symbol FROM posts WHERE id=?").bind(id).first();if(!existingPost)return json({error:"Post not found"},404,allowedOrigin);const screenshotChanged=latestTradeScreenshotUrl(body)!==latestTradeScreenshotUrl(existingPost.body);const normalizedTradeStatus=String(tradeStatus||"").toLowerCase();const previousTradeStatus=String(existingPost.trade_status||"").toLowerCase();const tradeBecameActive=normalizedTradeStatus==="active"&&previousTradeStatus!=="active";const indexTradeBecameClosed=["nifty","sensex","bank-nifty"].includes(category)&&normalizedTradeStatus==="trade_closed"&&previousTradeStatus!=="trade_closed";const categoryChanged=String(existingPost.category||"")!==category;const stockBodyChanged=category==="stocks"&&body!==existingPost.body;const isPublishEvent=status==="published"&&(existingPost.status!=="published"||screenshotChanged||tradeBecameActive||indexTradeBecameClosed||categoryChanged||stockBodyChanged);const pnlExtraction=isPublishEvent?await extractPublishedActiveTradeTotalPnl(env,{status,category,tradeStatus,body}):{value:null,status:"not_eligible"};const displayCategory=MARKET_TRADE_CATEGORIES.has(category);const rawDisplayValue=data?.trade_display_value;const manualDisplayValue=displayCategory&&category!=="stocks"&&rawDisplayValue!==null&&rawDisplayValue!==undefined&&rawDisplayValue!==""&&Number.isFinite(Number(rawDisplayValue))?Number(rawDisplayValue):null;const displayValue=pnlExtraction.value!==null?pnlExtraction.value:manualDisplayValue;await env.DB.prepare("UPDATE posts SET slug=?,title=?,body=?,category=?,status=?,trade_display_value=CASE WHEN category='stocks' AND ?='stocks' THEN trade_display_value ELSE ? END,parent_post_id=?,created_at=CASE WHEN COALESCE(status,'')!='published' AND ?='published' THEN CURRENT_TIMESTAMP ELSE created_at END,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(slug,title,body,category,status,category,displayValue,parentId,status,id).run();if(category==="stocks"){const rootForSymbol=await getStockThreadRoot(env,parentId||id);const stockSymbol=data?.stock_symbol===undefined?normalizeNseStockSymbol(rootForSymbol?.stock_symbol):normalizeNseStockSymbol(data.stock_symbol);await env.DB.prepare("UPDATE posts SET stock_symbol=? WHERE id=? AND category='stocks'").bind(stockSymbol,Number(rootForSymbol?.id||id)).run();}let stockExtraction={status:"not_eligible",performance:null};if(status==="published"){if(category==="stocks"){try{await recordPublishedEducationPost(env,{id,title,body,category,status});}catch(error){console.error("Stocks post-save education indexing failed:",error);}try{if(tradeStatus||existingPost.trade_status||MARKET_TRADE_CATEGORIES.has(category)||MARKET_TRADE_CATEGORIES.has(existingPost.category))await setTradeStatusForThread(env,id,tradeStatus);}catch(error){console.error("Stocks post-save trade-status update failed:",error);}try{stockExtraction=await processStockTradePost(env,{postId:id,parentId,body,isFollowup:Boolean(parentId),refreshEntry:isPublishEvent,quantity:data?.stock_quantity,currentPriceOverride:data?.stock_current_price_override,markerImage:data?.stock_price_marker_image});}catch(error){console.error("Stocks post-save P&L processing failed:",error);stockExtraction={status:"processing_failed",performance:null};}}else{await recordPublishedEducationPost(env,{id,title,body,category,status});if(tradeStatus||existingPost.trade_status||MARKET_TRADE_CATEGORIES.has(category)||MARKET_TRADE_CATEGORIES.has(existingPost.category))await setTradeStatusForThread(env,id,tradeStatus);if(parentId&&displayValue!==null)await updateThreadThumbnailPnl(env,parentId,displayValue);}}const tradeDates=displayCategory?await env.DB.prepare("SELECT trade_started_on,trade_closed_on FROM posts WHERE id=?").bind(id).first():null;const translation=status==="published"?await translateAndSavePost(env,{id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id,slug,category,status,trade_status:tradeStatus,trade_display_value:stockExtraction.performance?.points??displayValue,stock_extraction:stockExtraction.status,stock_performance:stockExtraction.performance,pnl_extraction:pnlExtraction.status,trade_started_on:tradeDates?.trade_started_on||null,trade_closed_on:tradeDates?.trade_closed_on||null,translation},200,allowedOrigin);
+            const existingPost=await env.DB.prepare("SELECT status,category,trade_status,body,stock_symbol FROM posts WHERE id=?").bind(id).first();if(!existingPost)return json({error:"Post not found"},404,allowedOrigin);const screenshotChanged=latestTradeScreenshotUrl(body)!==latestTradeScreenshotUrl(existingPost.body);const normalizedTradeStatus=String(tradeStatus||"").toLowerCase();const previousTradeStatus=String(existingPost.trade_status||"").toLowerCase();const tradeBecameActive=normalizedTradeStatus==="active"&&previousTradeStatus!=="active";const indexTradeBecameClosed=["nifty","sensex","bank-nifty"].includes(category)&&normalizedTradeStatus==="trade_closed"&&previousTradeStatus!=="trade_closed";const categoryChanged=String(existingPost.category||"")!==category;const stockBodyChanged=category==="stocks"&&body!==existingPost.body;const isPublishEvent=status==="published"&&(existingPost.status!=="published"||screenshotChanged||tradeBecameActive||indexTradeBecameClosed||categoryChanged||stockBodyChanged);const pnlExtraction=isPublishEvent?await extractPublishedActiveTradeTotalPnl(env,{status,category,tradeStatus,body,confirmedValue:confirmedTotalPnl(data,category)}):{value:null,status:"not_eligible"};const displayCategory=MARKET_TRADE_CATEGORIES.has(category);const rawDisplayValue=data?.trade_display_value;const manualDisplayValue=displayCategory&&category!=="stocks"&&rawDisplayValue!==null&&rawDisplayValue!==undefined&&rawDisplayValue!==""&&Number.isFinite(Number(rawDisplayValue))?Number(rawDisplayValue):null;const displayValue=pnlExtraction.value!==null?pnlExtraction.value:manualDisplayValue;await env.DB.prepare("UPDATE posts SET slug=?,title=?,body=?,category=?,status=?,trade_display_value=CASE WHEN category='stocks' AND ?='stocks' THEN trade_display_value ELSE ? END,parent_post_id=?,created_at=CASE WHEN COALESCE(status,'')!='published' AND ?='published' THEN CURRENT_TIMESTAMP ELSE created_at END,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(slug,title,body,category,status,category,displayValue,parentId,status,id).run();if(category==="stocks"){const rootForSymbol=await getStockThreadRoot(env,parentId||id);const stockSymbol=data?.stock_symbol===undefined?normalizeNseStockSymbol(rootForSymbol?.stock_symbol):normalizeNseStockSymbol(data.stock_symbol);await env.DB.prepare("UPDATE posts SET stock_symbol=? WHERE id=? AND category='stocks'").bind(stockSymbol,Number(rootForSymbol?.id||id)).run();}let stockExtraction={status:"not_eligible",performance:null};if(status==="published"){if(category==="stocks"){try{await recordPublishedEducationPost(env,{id,title,body,category,status});}catch(error){console.error("Stocks post-save education indexing failed:",error);}try{if(tradeStatus||existingPost.trade_status||MARKET_TRADE_CATEGORIES.has(category)||MARKET_TRADE_CATEGORIES.has(existingPost.category))await setTradeStatusForThread(env,id,tradeStatus);}catch(error){console.error("Stocks post-save trade-status update failed:",error);}try{stockExtraction=await processStockTradePost(env,{postId:id,parentId,body,isFollowup:Boolean(parentId),refreshEntry:isPublishEvent,quantity:data?.stock_quantity,currentPriceOverride:data?.stock_current_price_override,markerImage:data?.stock_price_marker_image});}catch(error){console.error("Stocks post-save P&L processing failed:",error);stockExtraction={status:"processing_failed",performance:null};}}else{await recordPublishedEducationPost(env,{id,title,body,category,status});if(tradeStatus||existingPost.trade_status||MARKET_TRADE_CATEGORIES.has(category)||MARKET_TRADE_CATEGORIES.has(existingPost.category))await setTradeStatusForThread(env,id,tradeStatus);if(parentId&&displayValue!==null)await updateThreadThumbnailPnl(env,parentId,displayValue);}}const tradeDates=displayCategory?await env.DB.prepare("SELECT trade_started_on,trade_closed_on FROM posts WHERE id=?").bind(id).first():null;const translation=status==="published"?await translateAndSavePost(env,{id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id,slug,category,status,trade_status:tradeStatus,trade_display_value:stockExtraction.performance?.points??displayValue,stock_extraction:stockExtraction.status,stock_performance:stockExtraction.performance,pnl_extraction:pnlExtraction.status,trade_started_on:tradeDates?.trade_started_on||null,trade_closed_on:tradeDates?.trade_closed_on||null,translation},200,allowedOrigin);
           }
           if (method === "DELETE") {
             const data = await readJson(request);
@@ -3964,6 +4165,22 @@ export default {
           }
         }
 
+        // ADMIN TOTAL P&L READ: reads one uploaded trade screenshot so Admin can
+        // show the value in the Total P&L box for checking before publishing.
+        // No D1 reads; one Workers AI read (two only for medium confidence).
+        if (path === "/admin/trade-pnl/read" && method === "POST") {
+          const data = await readJson(request);
+          try {
+            const imageDataUrl = await fetchTradeScreenshotDataUrl(String(data?.image_url || ""));
+            if (!imageDataUrl) return json({ value: null, status: "screenshot_unavailable" }, 200, allowedOrigin);
+            const value = await extractTotalPnlFromImage(env, imageDataUrl);
+            return json({ value, status: value === null ? "not_confirmed" : "captured" }, 200, allowedOrigin);
+          } catch (error) {
+            const quota = isWorkersAiDailyQuotaError(error);
+            console.warn("[trade-pnl] Admin pre-read failed:", error?.message || error);
+            return json({ value: null, status: quota ? "ai_quota_exhausted" : "unavailable" }, 200, allowedOrigin);
+          }
+        }
         // ADMIN IMAGE UPLOAD: accepts compressed WebP and uploads it to the existing media branch.
         if (path === "/admin/images" && method === "POST") {
           if (!env.GITHUB_TOKEN) return json({ error: "Image storage is not configured yet. Add the GITHUB_TOKEN Worker secret first." }, 503, allowedOrigin);
@@ -4152,11 +4369,12 @@ export default {
       if (path === "/posts" && method === "GET") {
         // Every view of a feed (?view=headlines, ?limit=N) shares ONE cache entry,
         // so these options never add D1 reads: they are applied to the cached JSON.
-        const feedUrl = new URL(url.toString());
-        feedUrl.searchParams.delete("view");
-        feedUrl.searchParams.delete("limit");
-        feedUrl.searchParams.set("translation_version", TRANSLATION_ENGINE_VERSION);
-        const feedCacheKey = new Request(feedUrl.toString(), { method: "GET" });
+        // The feed is the same in every language (each post carries en/te/hi),
+        // so only the category and translation version are part of the key.
+        const feedCacheKey = publicCacheKey(url, "/posts", {
+          category: url.searchParams.get("category"),
+          translation_version: TRANSLATION_ENGINE_VERSION
+        });
         const wantsShape = url.searchParams.has("view") || url.searchParams.has("limit");
         const shapeFeed = (list) => {
           let shaped = Array.isArray(list) ? list : [];
@@ -4221,19 +4439,20 @@ export default {
       }
       // PUBLIC ARTICLE: one post plus its published continuation posts.
       if (path.startsWith("/posts/") && method === "GET") {
-        const articleCacheUrl = new URL(url.toString());
-        articleCacheUrl.searchParams.set("translation_version", TRANSLATION_ENGINE_VERSION);
-        const articleCacheKey = new Request(articleCacheUrl.toString(), { method: "GET" });
+        let slug;
+        try { slug = decodeURIComponent(path.slice(7)); }
+        catch { return json({ error: "Post not found" }, 404, allowedOrigin); }
+        const articleCacheKey = publicCacheKey(url, "/posts/" + encodeURIComponent(slug), { translation_version: TRANSLATION_ENGINE_VERSION });
         const cached = await readPublicCache(articleCacheKey);
         if (cached) return cached;
         await ensureTradeStatusSchema(env);
-        const slug = decodeURIComponent(path.slice(7));
         if (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-")) { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); await ensureUSJobsSchema(env); }
         let post = (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-"))
-          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te,u.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-" + NEWS_ARCHIVE_DAYS + " days')").bind(slug).first()
+          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te,u.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te,u.body_te) AS body_te, r.canonical_url AS pib_source_url, g.source_urls_json AS global_source_urls, u.report_month AS us_jobs_report FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-" + NEWS_ARCHIVE_DAYS + " days')").bind(slug).first()
           : await env.DB.prepare("SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
         if (post.category === "news") post = await ensureNewsTranslation(env, post, true);
+        if (post.category === "news") post = withNewsSources(post);
         // Attach only persisted translations; page views never trigger AI work.
         const followupQuery=post.category==="stocks"?"SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at DESC, id DESC":"SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at DESC, id DESC";const followups = await env.DB.prepare(followupQuery).bind(post.id).all();
         const translatedThread = await attachPostTranslations(env, [post, ...(followups.results || [])]);
@@ -4248,7 +4467,7 @@ export default {
         const data = await readJson(request);
         const browserId = String(data?.browser_id || "");
         const categories = Array.isArray(data?.categories)
-          ? [...new Set(data.categories.filter(validCategory))].slice(0, 9)
+          ? [...new Set(data.categories.filter(validCategory))].slice(0, 12)
           : [];
         if (!/^[a-f0-9-]{36}$/i.test(browserId)) return json({ error: "Invalid browser ID" }, 400, allowedOrigin);
         if (!categories.length) return json({ error: "Choose at least one category to follow" }, 400, allowedOrigin);
@@ -4342,16 +4561,17 @@ export default {
 
       // PUBLIC COMMENTS: visitors can read approved comments and submit new ones for review.
       if (path === "/comments" && method === "GET") {
-        const cached = await readPublicCache(request);
+        const slug = url.searchParams.get("post");
+        if (!slug) return json({ error: "Post slug is required" }, 400, allowedOrigin);
+        const commentsCacheKey = publicCacheKey(url, "/comments", { post: slug });
+        const cached = await readPublicCache(commentsCacheKey);
         if (cached) return cached;
         await ensureCommentIndexes(env);
         await ensureCommentThreadSchema(env);
-        const slug = url.searchParams.get("post");
-        if (!slug) return json({ error: "Post slug is required" }, 400, allowedOrigin);
         const result = await env.DB.prepare(
           "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.parent_comment_id, c.created_at FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.slug = ? AND p.status = 'published' AND c.status = 'approved' ORDER BY c.created_at ASC"
         ).bind(slug).all();
-        return await writePublicCache(request, json({ comments: result.results || [] }, 200, allowedOrigin), 60);
+        return await writePublicCache(commentsCacheKey, json({ comments: result.results || [] }, 200, allowedOrigin), 60);
       }
       if (path === "/comments" && method === "POST") {
         await ensureCommentThreadSchema(env);
@@ -4386,8 +4606,7 @@ export default {
         const status = commentNeedsModeration(name, comment) ? "pending" : "approved";
         const result = await env.DB.prepare("INSERT INTO comments (post_id, visitor_name, comment_text, status, parent_comment_id, auto_approved_at) VALUES (?, ?, ?, ?, ?, CASE WHEN ? = 'approved' THEN CURRENT_TIMESTAMP ELSE NULL END)").bind(post.id, name, comment, status, parentId, status).run();
         try {
-          const cacheKey = new Request(new URL("/comments?post=" + encodeURIComponent(slug), request.url).toString(), { method: "GET" });
-          await caches.default.delete(cacheKey);
+          await caches.default.delete(publicCacheKey(url, "/comments", { post: slug }));
         } catch {}
         return json({ success: true, status, message: status === "approved" ? "Comment published" : "Comment submitted for moderation", id: result.meta.last_row_id }, 201, allowedOrigin);
       }

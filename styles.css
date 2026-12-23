@@ -23,7 +23,7 @@ body { margin: 0; color: var(--ink); background: #fff; font-family: Arial, Helve
 .page-content { width: min(1480px, 100%); margin: 0 auto; padding: 25px 4vw 42px; }
 .news-section { margin: 0 0 30px; scroll-margin-top: 20px; }
 .section-heading { display: flex; align-items: baseline; gap: 14px; padding-bottom: 10px; margin-bottom: 15px; border-bottom: 2px solid var(--green); }
-.section-heading h2 { margin: 0; color: var(--navy); font-size: 23px; }
+.section-heading h1, .section-heading h2 { margin: 0; color: var(--navy); font-size: 23px; }
 .section-heading span { color: var(--muted); font-size: 13px; }
 .news-placeholder { display: flex; align-items: center; gap: 16px; min-height: 100px; padding: 17px 19px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 .placeholder-icon { display: grid; place-items: center; flex: 0 0 56px; height: 56px; border-radius: 9px; background: #edf5ef; font-size: 27px; }
@@ -148,7 +148,7 @@ a{color:var(--green)}
 .page-content{width:min(1320px,100%);padding:34px clamp(16px,6vw,88px) 58px}
 .news-section{margin-bottom:34px}
 .section-heading{align-items:center;gap:16px;padding:0 0 14px;margin-bottom:22px;border-bottom:1px solid var(--line)}
-.section-heading h2{color:var(--green);font-family:Georgia,'Times New Roman',serif;font-size:clamp(25px,3vw,36px);font-weight:600;letter-spacing:-.5px}
+.section-heading h1,.section-heading h2{color:var(--green);font-family:Georgia,'Times New Roman',serif;font-size:clamp(25px,3vw,36px);font-weight:600;letter-spacing:-.5px}
 .section-heading span{color:var(--muted);font-size:12px}
 .home-news{width:min(1320px,100%);margin:28px auto 8px;padding:0 clamp(16px,6vw,88px)}
 .home-news-heading{border-bottom:1px solid var(--line)}
@@ -229,7 +229,7 @@ body{background:#fffdf8;color:var(--nb-ink)}
 .home-news-heading h1{color:#176344}
 .latest-news-item{border-radius:12px}
 .news-refresh{border-radius:10px;background:#fff3d8}
-.section-heading h2{color:#176344}
+.section-heading h1,.section-heading h2{color:#176344}
 .market-card,.news-placeholder,.nifty-post,.detail-panel{border-radius:14px}
 .site-footer{background:#12452f}
 #nb-follow-launch{border-radius:24px}
@@ -289,6 +289,10 @@ body{background:#fffdf8;color:var(--nb-ink)}
 @media(prefers-reduced-motion:reduce){.news-pagination button{transition:none}}
 
 
+/* News source credit beside the publish date. */
+.news-source-credit a{color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.news-source-credit a:hover,.news-source-credit a:focus-visible{text-decoration-thickness:2px}
+
 /* Permanent slow speed for the shared Trending ticker on every page.
    !important prevents earlier duplicate CSS rules from speeding it up again. */
 .trending-bar .trending-track{
@@ -305,7 +309,8 @@ body{background:#fffdf8;color:var(--nb-ink)}
   .nifty-post{padding:28px 30px}
   .nifty-post h3{font-size:clamp(20px,1.35vw,25px);line-height:1.35}
   .nifty-post .post-date{font-size:.95rem}
-  .nifty-post .post-body{font-size:1.05rem;line-height:1.8}
+  /* em, not rem, so the A- and A+ text size buttons change the post text too. */
+  .nifty-post .post-body{font-size:1.05em;line-height:1.8}
 }
 
 /* Homepage right-side live gold and Bitcoin panel */
@@ -559,6 +564,20 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
   .section-subnav a{flex:0 0 auto}
   /* Keep article headings clear when users follow in-page links. */
   html{scroll-padding-top:calc(var(--nb-mobile-trending-height) + var(--nb-mobile-header-height) + 54px)}
+}
+
+/* Phones: logo, language buttons and a small Subscribe bell share one row and the
+   five main links sit below, so the header takes about half the height it did. */
+@media (max-width:760px){
+  .site-header{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px}
+  .site-header .brand{flex:1 1 0;min-width:0;justify-content:flex-start}
+  .site-header .brand img{width:100%;max-width:230px;height:auto;max-height:56px;object-fit:contain;object-position:left center}
+  .site-header .header-actions{display:contents}
+  .site-header .nb-language-switcher{order:1;margin:0;gap:1px}
+  .site-header .nb-language-switcher button{min-height:36px;padding:4px 7px;font-size:11px}
+  .site-header #nb-follow-launch{order:2;flex:0 0 40px;width:40px;min-height:40px;height:40px;padding:0;border-radius:50%;font-size:0;line-height:40px;text-align:center}
+  .site-header #nb-follow-launch::before{content:"🔔";font-size:18px}
+  .site-header .category-nav{order:3;flex:1 0 100%;width:100%}
 }
 
 /* Homepage dashboard: announcement first, performance, then market data. */
@@ -896,4 +915,25 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
   .digital-performance .visitor-note p{font-size:12px}
   .digital-performance .visitor-note strong{font-size:12px}
   .digital-performance .visitor-note small{font-size:10px}
+}
+
+
+/* Desktop, laptop and tablet header: the logo keeps its own width and the menu,
+   Subscribe button and language buttons wrap onto a second line when they do not
+   fit, instead of squeezing the logo to nothing or widening the page. */
+@media (min-width:761px){
+  .site-header{flex-wrap:nowrap;gap:clamp(12px,1.6vw,28px);padding:10px clamp(14px,2.4vw,60px)}
+  .site-header .brand{flex:0 0 clamp(150px,17vw,320px)}
+  .site-header .brand img{width:100%;height:auto;max-height:88px}
+  .site-header .header-actions{flex:1 1 0;min-width:0;flex-wrap:wrap;gap:8px 12px}
+  .site-header .category-nav{flex-wrap:wrap;gap:8px clamp(6px,.8vw,14px)}
+  .site-header .nb-language-switcher{margin-left:0}
+}
+@media (min-width:761px) and (max-width:1700px){
+  .site-header .nav-button{min-height:42px;padding:8px 11px;gap:6px;font-size:13px}
+  .site-header #nb-follow-launch{padding:9px 13px;font-size:13px}
+}
+/* page.js measures the pinned strips, so the section links always sit right below them. */
+@media (min-width:701px){
+  .section-subnav-wrap{top:calc(var(--nb-trending-height,42px) + var(--nb-header-height,82px))}
 }

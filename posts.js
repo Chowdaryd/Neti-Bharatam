@@ -19,7 +19,7 @@ new MutationObserver(()=>{allPostsCache=null;searchResults.replaceChildren();con
 let allPostsCache=null;
 async function searchAllPosts(term){if(!allPostsCache){const response=await fetch(API_BASE+"/posts");if(!response.ok)throw new Error("Search unavailable");const data=await response.json();allPostsCache=Array.isArray(data.posts)?data.posts:[];}const q=term.trim().toLocaleLowerCase(),lang=document.documentElement.lang||"en";return allPostsCache.filter(p=>(String(p["title_"+lang]||p.title||"")+" "+String(p["body_"+lang]||p.body||"")).toLocaleLowerCase().includes(q)).slice(0,30);}
 let searchDelay=0;
-searchInput.addEventListener("input",()=>{clearTimeout(searchDelay);searchDelay=setTimeout(async()=>{const term=searchInput.value.trim();searchResults.replaceChildren();if(term.length<2)return;const loading=document.createElement("p");loading.textContent=document.documentElement.lang==="te"?"వెతుకుతున్నాం...":document.documentElement.lang==="hi"?"खोज रहे हैं…":"Searching…";searchResults.append(loading);try{const matches=await searchAllPosts(term);searchResults.replaceChildren();if(!matches.length){const empty=document.createElement("p");empty.textContent=document.documentElement.lang==="te"?"సరిపోలిన పోస్టులు లేవు.":document.documentElement.lang==="hi"?"कोई मिलती-जुलती पोस्ट नहीं मिली।":"No matching posts found.";searchResults.append(empty);return;}matches.forEach(post=>{const link=document.createElement("a");const pages={"nifty":"nifty.html","stocks":"stocks.html","sensex":"sensex.html","bank-nifty":"bank-nifty.html","stories":"stories.html","career-guidance":"career-guidance.html","science":"science.html","maths":"maths.html","bitcoin":"bitcoin.html","gold":"gold.html"};link.href=post.category==="news"?"news-article.html?slug="+encodeURIComponent(post.slug):(pages[post.category]||"index.html")+"#"+encodeURIComponent(post.slug);link.textContent=localizedPostField(post,"title")+" · "+post.category;link.style.cssText="display:block;padding:8px 10px;background:#fff;border-radius:6px;color:#17613b;text-decoration:none";searchResults.append(link);});}catch{searchResults.textContent=document.documentElement.lang==="te"?"వెతకడం సాధ్యం కాలేదు. మళ్లీ ప్రయత్నించండి.":document.documentElement.lang==="hi"?"खोज अभी उपलब्ध नहीं है। कृपया फिर प्रयास करें।":"Search is temporarily unavailable. Please try again."; }},220);});
+searchInput.addEventListener("input",()=>{clearTimeout(searchDelay);searchDelay=setTimeout(async()=>{const term=searchInput.value.trim();searchResults.replaceChildren();if(term.length<2)return;const loading=document.createElement("p");loading.textContent=document.documentElement.lang==="te"?"వెతుకుతున్నాం...":document.documentElement.lang==="hi"?"खोज रहे हैं…":"Searching…";searchResults.append(loading);try{const matches=await searchAllPosts(term);searchResults.replaceChildren();if(!matches.length){const empty=document.createElement("p");empty.textContent=document.documentElement.lang==="te"?"సరిపోలిన పోస్టులు లేవు.":document.documentElement.lang==="hi"?"कोई मिलती-जुलती पोस्ट नहीं मिली।":"No matching posts found.";searchResults.append(empty);return;}matches.forEach(post=>{const link=document.createElement("a");const pages={"nifty":"nifty.html","stocks":"stocks.html","sensex":"sensex.html","bank-nifty":"bank-nifty.html","stories":"stories.html","career-guidance":"career-guidance.html","science":"science.html","maths":"maths.html","bitcoin":"bitcoin.html","gold":"gold.html","crude-oil":"crude-oil.html"};link.href=post.category==="news"?"news-article.html?slug="+encodeURIComponent(post.slug):(pages[post.category]||"index.html")+"#"+encodeURIComponent(post.slug);link.textContent=localizedPostField(post,"title")+" · "+String(post.category||"").split("-").map(word=>word.charAt(0).toUpperCase()+word.slice(1)).join(" ");link.style.cssText="display:block;padding:8px 10px;background:#fff;border-radius:6px;color:#17613b;text-decoration:none";searchResults.append(link);});}catch{searchResults.textContent=document.documentElement.lang==="te"?"వెతకడం సాధ్యం కాలేదు. మళ్లీ ప్రయత్నించండి.":document.documentElement.lang==="hi"?"खोज अभी उपलब्ध नहीं है। कृपया फिर प्रयास करें।":"Search is temporarily unavailable. Please try again."; }},220);});
 function enableImageLightbox(img,groupRoot){
  img.classList.add("nb-lightbox-enabled");img.style.cursor="zoom-in";img.tabIndex=0;img.setAttribute("role","button");img.setAttribute("aria-label",(img.alt||"Image")+" — open full size");
  function open(){
@@ -137,8 +137,11 @@ function addCommentTranslateControls(parent, originalText){
  });
  tools.append(select,button);parent.append(tools,result);
 }
+// Comments loaded on this page, by post slug, so the list rebuilt by a language
+// switch shows them without asking the API again. Cleared when the feed changes.
+const commentsCache=new Map();
 function addCommentsSection(article,post){
- const section=document.createElement("section");section.className="nb-comments";section.style.cssText="margin-top:20px;padding-top:14px;border-top:1px solid #d9e2dc";
+ const section=document.createElement("section");section.className="nb-comments";section.dataset.postSlug=post.slug;section.style.cssText="margin-top:20px;padding-top:14px;border-top:1px solid #d9e2dc";
  const heading=document.createElement("h4");heading.style.cssText="margin:0 0 12px;font-size:1.05rem";
  const count=document.createElement("span");count.style.cssText="font-weight:400;font-size:.9em;margin-left:6px;color:#64746b";
  heading.append(document.createTextNode(document.documentElement.lang==="te"?"వ్యాఖ్యలు ":document.documentElement.lang==="hi"?"टिप्पणियाँ ":"Comments "),count);
@@ -158,10 +161,23 @@ function addCommentsSection(article,post){
  form.append(honeypot,fields,emojiRow,submit,status);section.append(heading,list,form);article.append(section);
  const langObserver=new MutationObserver(()=>{const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";heading.firstChild.textContent=te?"వ్యాఖ్యలు ":hi?"टिप्पणियाँ ":"Comments ";name.placeholder=te?"మీ పేరు":hi?"आपका नाम":"Your name";name.setAttribute("aria-label",name.placeholder);message.placeholder=te?"మీ వ్యాఖ్య రాయండి...":hi?"अपनी टिप्पणी लिखें...":"Write your comment...";message.setAttribute("aria-label",message.placeholder);submit.textContent=te?"వ్యాఖ్య పంపండి":hi?"टिप्पणी भेजें":"Post comment";emojiLabel.textContent=te?"ఎమోజీలు:":hi?"इमोजी:":"Emoji:";});
  langObserver.observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+ // A comment is either published at once or held for a check. Show the visitor which one
+ // happened, and add a published one to the list already on screen (no extra request).
+ function showPublished(result,visitorName,commentText,parentId){
+  if(result.status!=="approved")return;
+  const data=commentsCache.get(post.slug);
+  if(data)data.comments=[...(data.comments||[]),{id:result.id,visitor_name:visitorName,comment_text:commentText,parent_comment_id:parentId||null,created_at:new Date().toISOString().slice(0,19).replace("T"," ")}];
+  loadComments();
+ }
+ function sentMessage(result){
+  const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";
+  if(result.status==="approved")return te?"ధన్యవాదాలు. మీ వ్యాఖ్య ప్రచురించబడింది.":hi?"धन्यवाद। आपकी टिप्पणी प्रकाशित हो गई है।":"Thank you. Your comment is published.";
+  return te?"మీ వ్యాఖ్య సమీక్ష కోసం పంపబడింది. ఆమోదించిన తర్వాత కనిపిస్తుంది.":hi?"आपकी टिप्पणी समीक्षा के लिए भेज दी गई है। स्वीकृति के बाद दिखाई देगी।":"Your comment was sent for review. It will appear after approval.";
+ }
  async function loadComments(){
   try{
-   const r=await fetch(COMMENTS_API+"?post="+encodeURIComponent(post.slug));if(!r.ok)throw new Error();const data=await r.json();const comments=data.comments||[];list.replaceChildren();count.textContent="("+comments.length+")";
-   if(!comments.length){const empty=document.createElement("p");empty.textContent=document.documentElement.lang==="te"?"ఇంకా ఆమోదించిన వ్యాఖ్యలు లేవు.":document.documentElement.lang==="hi"?"अभी तक कोई स्वीकृत टिप्पणी नहीं है।":"No approved comments yet.";empty.style.color="#64746b";list.append(empty);}
+   let data=commentsCache.get(post.slug);if(!data){const r=await fetch(COMMENTS_API+"?post="+encodeURIComponent(post.slug));if(!r.ok)throw new Error();data=await r.json();commentsCache.set(post.slug,data);}const comments=data.comments||[];list.replaceChildren();count.textContent="("+comments.length+")";
+   if(!comments.length){const empty=document.createElement("p");empty.textContent=document.documentElement.lang==="te"?"ఇంకా వ్యాఖ్యలు లేవు.":document.documentElement.lang==="hi"?"अभी तक कोई टिप्पणी नहीं है।":"No comments yet.";empty.style.color="#64746b";list.append(empty);}
    const childrenByParent=new Map();
    comments.forEach(comment=>{const parentId=Number(comment.parent_comment_id)||0;if(parentId){if(!childrenByParent.has(parentId))childrenByParent.set(parentId,[]);childrenByParent.get(parentId).push(comment);}});
    function renderComment(c,depth=0){
@@ -182,7 +198,7 @@ function addCommentsSection(article,post){
       const send=document.createElement("button");send.type="submit";send.textContent=document.documentElement.lang==="te"?"స్పందన పంపండి":document.documentElement.lang==="hi"?"जवाब भेजें":"Submit reply";send.style.cssText="justify-self:start;padding:7px 12px;border:0;border-radius:6px;background:#176b45;color:#fff;cursor:pointer";
       const replyStatus=document.createElement("small");replyStatus.setAttribute("aria-live","polite");
       replyForm.append(replyName,replyMessage,send,replyStatus);
-      replyForm.addEventListener("submit",async event=>{event.preventDefault();send.disabled=true;replyStatus.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":document.documentElement.lang==="hi"?"भेजा जा रहा है...":"Submitting...";try{const response=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:replyName.value.trim(),comment_text:replyMessage.value.trim(),parent_comment_id:c.id})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Unable to submit reply");replyStatus.textContent=document.documentElement.lang==="te"?"మీ స్పందన సమీక్ష కోసం పంపబడింది.":document.documentElement.lang==="hi"?"आपका जवाब समीक्षा के लिए भेज दिया गया है।":"Your reply was submitted for review.";replyForm.reset();}catch(error){replyStatus.textContent=error.message||"Unable to submit reply.";}finally{send.disabled=false;}});
+      replyForm.addEventListener("submit",async event=>{event.preventDefault();send.disabled=true;replyStatus.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":document.documentElement.lang==="hi"?"भेजा जा रहा है...":"Submitting...";try{const response=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:replyName.value.trim(),comment_text:replyMessage.value.trim(),parent_comment_id:c.id})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Unable to submit reply");replyStatus.textContent=sentMessage(result);const replyFrom=replyName.value.trim(),replyText=replyMessage.value.trim();replyForm.reset();showPublished(result,replyFrom,replyText,c.id);}catch(error){replyStatus.textContent=error.message||"Unable to submit reply.";}finally{send.disabled=false;}});
       replyBox.append(replyForm);replyMessage.focus();
      });
      replyBox.append(replyButton);item.append(replyBox);
@@ -193,17 +209,22 @@ function addCommentsSection(article,post){
    comments.filter(comment=>!Number(comment.parent_comment_id)).forEach(comment=>renderComment(comment));
   }catch{list.textContent=document.documentElement.lang==="te"?"వ్యాఖ్యలను లోడ్ చేయలేకపోయాం.":document.documentElement.lang==="hi"?"टिप्पणियाँ लोड नहीं हो सकीं।":"Comments could not be loaded.";}
  }
- form.addEventListener("submit",async e=>{e.preventDefault();submit.disabled=true;status.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":document.documentElement.lang==="hi"?"भेजा जा रहा है...":"Submitting...";try{const r=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:name.value.trim(),comment_text:message.value.trim(),website:honeypot.value})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Unable to submit comment");message.value="";status.textContent=document.documentElement.lang==="te"?"మీ వ్యాఖ్య సమీక్ష కోసం పంపబడింది. ఆమోదించిన తర్వాత కనిపిస్తుంది.":document.documentElement.lang==="hi"?"आपकी टिप्पणी समीक्षा के लिए भेज दी गई है। स्वीकृति के बाद दिखाई देगी।":"Your comment was submitted for review. It will appear after approval.";}catch(err){status.textContent=err.message||"Unable to submit comment. Please try again.";}finally{submit.disabled=false;}});
+ form.addEventListener("submit",async e=>{e.preventDefault();submit.disabled=true;status.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":document.documentElement.lang==="hi"?"भेजा जा रहा है...":"Submitting...";try{const r=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:name.value.trim(),comment_text:message.value.trim(),website:honeypot.value})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Unable to submit comment");const sentText=message.value.trim();message.value="";status.textContent=sentMessage(data);showPublished(data,name.value.trim(),sentText);}catch(err){status.textContent=err.message||"Unable to submit comment. Please try again.";}finally{submit.disabled=false;}});
  // Load comments only when the section is near the screen (avoids one request per post on page load).
  if("IntersectionObserver" in window){const commentsObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){commentsObserver.disconnect();loadComments();}},{rootMargin:"400px"});commentsObserver.observe(section);}else loadComments();
 }
 
 function localizedPostField(post,field){
  const lang=document.documentElement.lang||"en";
- if(lang==="hi")return String(post[field+"_hi"]||"");
- if(lang==="te")return String(post[field+"_te"]||"");
- return String(post[field+"_en"]||localizedStoryText(post[field]||""));
+ // Fall back to the English text when no complete stored translation exists,
+ // so a reader never gets an empty post. No AI or extra reads are used for this.
+ const english=String(post[field+"_en"]||englishStoryText(post[field]||""));
+ if(lang==="hi")return String(post[field+"_hi"]||"")||english;
+ if(lang==="te")return String(post[field+"_te"]||"")||english;
+ return english;
 }
+function englishStoryText(source){const value=String(source||"");const match=value.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);return match?match[1].trim():value;}
+function translationMissing(post){const lang=document.documentElement.lang||"en";return lang!=="en"&&!(post["title_"+lang]&&post["body_"+lang]);}
 function localizedStoryText(source){
  const value=String(source||"");
  const match=value.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
@@ -264,14 +285,23 @@ function renderBody(container,source,lightboxGroup){
   if(line){const p=document.createElement("p");appendPostInline(p,line);container.append(p);}i++;
  }
 }
-async function fetchAndRenderPosts(){
+// The feed response already holds every language, so a language switch re-renders
+// the last response instead of fetching it again (no extra Worker or D1 reads).
+let lastPostsData=null;
+async function fetchAndRenderPosts(storedData){
  try{
-  const response=await fetch(window.NB_API+"/posts?category="+encodeURIComponent(category)+"&lang="+encodeURIComponent(document.documentElement.lang||"en"));
-  if(!response.ok)throw new Error();
-  const data=await response.json(),posts=Array.isArray(data.posts)?data.posts:[];
+  let data=storedData;
+  if(!data){
+   const response=await fetch(window.NB_API+"/posts?category="+encodeURIComponent(category)+"&lang="+encodeURIComponent(document.documentElement.lang||"en"));
+   if(!response.ok)throw new Error();
+   data=await response.json();lastPostsData=data;
+  }
+  const posts=Array.isArray(data.posts)?data.posts:[];
   const signature=posts.map(x=>[x.id,x.parent_post_id||"",x.updated_at||x.created_at||"",x.title||"",x.body||"",x.title_te||"",x.body_te||"",x.title_hi||"",x.body_hi||"",x.trade_status||"",x.trade_display_value??"",x.stock_entry_price??"",x.stock_current_price??"",x.stock_points??"",x.stock_pnl_amount??"",x.stock_change_percent??"",x.stock_quantity??""].join("~")).join("|");
   if(root.dataset.postsSignature===signature)return;
+  if(!storedData)commentsCache.clear();
   root.dataset.postsSignature=signature;
+  const commentDrafts=window.NBCommentDrafts.save(root);
   root.replaceChildren();
   if(!posts.length){const empty=document.createElement("div");empty.className="posts-message";empty.textContent=document.documentElement.lang==="te"?"ఇంకా అప్‌డేట్లు ప్రచురించలేదు.":document.documentElement.lang==="hi"?"अभी तक कोई अपडेट प्रकाशित नहीं हुआ है।":"No updates have been published yet.";root.append(empty);return;}
   const byId=new Map(posts.map(post=>[String(post.id),post]));
@@ -284,19 +314,23 @@ async function fetchAndRenderPosts(){
   function addEntry(article,post,isContinuation,threadStartFallback,showTradeDates=true){
    const entry=document.createElement("div");entry.className=isContinuation?"nb-continuation-entry":"nb-original-entry";entry.dataset.tradeStatus=String(post.trade_status||"").toLowerCase();entry.dataset.tradeDisplayValue=post.trade_display_value==null?"":String(post.trade_display_value);entry.dataset.stockEntryPrice=post.stock_entry_price==null?"":String(post.stock_entry_price);entry.dataset.stockCurrentPrice=post.stock_current_price==null?"":String(post.stock_current_price);entry.dataset.stockPoints=post.stock_points==null?"":String(post.stock_points);entry.dataset.stockPnlAmount=post.stock_pnl_amount==null?"":String(post.stock_pnl_amount);entry.dataset.stockChangePercent=post.stock_change_percent==null?"":String(post.stock_change_percent);entry.dataset.stockQuantity=post.stock_quantity==null?"":String(post.stock_quantity);if(isContinuation&&post.slug)entry.id=post.slug;
    if(isContinuation){entry.style.cssText="position:relative;margin:18px 0 0 12px;padding:13px 16px 14px 20px;border-left:3px solid #d18a32;background:linear-gradient(90deg,#fff8ec 0%,#fff 72%);border-radius:0 10px 10px 0";}
-   const tag=document.createElement("div");tag.textContent=isContinuation?(document.documentElement.lang==="te"?"కొనసాగింపు • CONTINUED UPDATE":document.documentElement.lang==="hi"?"आगे का अपडेट":"CONTINUED UPDATE"):(document.documentElement.lang==="te"?"ప్రధాన అప్‌డేట్":document.documentElement.lang==="hi"?"मूल अपडेट":"ORIGINAL UPDATE");tag.style.cssText="display:inline-flex;align-items:center;font-size:.72rem;font-weight:800;letter-spacing:.07em;color:"+(isContinuation?"#92530b":"#176b45")+";background:"+(isContinuation?"#ffedcf":"#eaf4ed")+";padding:5px 9px;border-radius:20px;margin-bottom:8px";
+   const tag=document.createElement("div");tag.textContent=isContinuation?(document.documentElement.lang==="te"?"కొనసాగింపు అప్‌డేట్":document.documentElement.lang==="hi"?"आगे का अपडेट":"CONTINUED UPDATE"):(document.documentElement.lang==="te"?"ప్రధాన అప్‌డేట్":document.documentElement.lang==="hi"?"मूल अपडेट":"ORIGINAL UPDATE");tag.style.cssText="display:inline-flex;align-items:center;font-size:.72rem;font-weight:800;letter-spacing:.07em;color:"+(isContinuation?"#92530b":"#176b45")+";background:"+(isContinuation?"#ffedcf":"#eaf4ed")+";padding:5px 9px;border-radius:20px;margin-bottom:8px";
 const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्रिय / जारी":document.documentElement.lang==="te"?"యాక్టివ్ / కొనసాగుతోంది":"ACTIVE / RUNNING",color:"#176b45",bg:"#e8f5ec",border:"#16834a"},target_hit_closed:{label:document.documentElement.lang==="hi"?"लक्ष्य प्राप्त • ट्रेड बंद":document.documentElement.lang==="te"?"టార్గెట్ చేరింది • ట్రేడ్ ముగిసింది":"TARGET HIT & TRADE CLOSED",color:"#855600",bg:"#fff4d6",border:"#d69a19"},stop_loss:{label:document.documentElement.lang==="hi"?"स्टॉप लॉस":document.documentElement.lang==="te"?"స్టాప్ లాస్":"STOP LOSS",color:"#a12e2e",bg:"#fdeaea",border:"#d34b4b"},trade_closed:{label:document.documentElement.lang==="hi"?"ट्रेड बंद":document.documentElement.lang==="te"?"ట్రేడ్ ముగిసింది":"TRADE CLOSED",color:"#475569",bg:"#eef1f4",border:"#64748b"},early_exit:{label:document.documentElement.lang==="hi"?"समय से पहले निकास":document.documentElement.lang==="te"?"ముందుగానే ఎగ్జిట్":"EXITED EARLY",color:"#8a4b0a",bg:"#fff0df",border:"#d18a32"},completed:{label:document.documentElement.lang==="hi"?"ट्रेड बंद":document.documentElement.lang==="te"?"ట్రేడ్ ముగిసింది":"TRADE CLOSED",color:"#475569",bg:"#eef1f4",border:"#64748b"},educational_chart:{label:document.documentElement.lang==="hi"?"शैक्षिक चार्ट":document.documentElement.lang==="te"?"విద్యా చార్ట్":"EDUCATIONAL CHART",color:"#234f91",bg:"#dceafe",border:"#477fc4"},market_view:{label:document.documentElement.lang==="hi"?"बाज़ार का नज़रिया":document.documentElement.lang==="te"?"మార్కెట్ వీక్షణ":"MARKET VIEW",color:"#59368a",bg:"#e8defa",border:"#8060b5"}};const trade=tradeStyles[post.trade_status];const titleLine=document.createElement("div");titleLine.style.cssText="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 7px";const h=document.createElement(isContinuation?"h4":"h3");h.textContent=localizedPostField(post,"title")||"Update";h.style.margin="0";titleLine.append(h);if(trade){const badge=document.createElement("span");badge.textContent=trade.label;badge.style.cssText="display:inline-flex;align-items:center;padding:4px 8px;border-radius:18px;font-size:.7rem;font-weight:800;color:"+trade.color+";background:"+trade.bg+";border-left:3px solid "+trade.border;titleLine.append(badge);}entry.append(titleLine);
    const date=document.createElement("div");date.className="post-date";date.dataset.createdAt=post.created_at||post.updated_at||"";if(post.updated_at&&post.created_at&&post.updated_at!==post.created_at)date.dataset.updatedAt=post.updated_at;date.style.cssText="font-size:.82rem;color:#68776f;margin:0 0 10px";
-   const body=document.createElement("div");body.className="post-body";renderBody(body,localizedPostField(post,"body"),article);
+   const body=document.createElement("div");body.className="post-body";if(translationMissing(post)){const note=document.createElement("p");note.className="nb-translation-note";note.textContent=document.documentElement.lang==="te"?"తెలుగు అనువాదం ఇంకా సిద్ధం కాలేదు; ఇంగ్లీష్‌లో చూపిస్తున్నాం.":"हिंदी अनुवाद अभी तैयार नहीं है; अंग्रेज़ी में दिखाया जा रहा है।";note.style.cssText="margin:0 0 10px;padding:7px 10px;border-radius:7px;background:#fff7e0;color:#6b5000;font-size:.88rem";body.append(note);}renderBody(body,localizedPostField(post,"body"),article);
    entry.append(tag,titleLine,date);const isTargetHitClosed=String(post.trade_status||"").toLowerCase()==="target_hit_closed";const tradeStartDate=post.trade_started_on||(isTargetHitClosed?(threadStartFallback||String(post.created_at||"").slice(0,10)):null);if(showTradeDates&&isTargetHitClosed&&(tradeStartDate||post.trade_closed_on)){const tradeDates=document.createElement("div");tradeDates.className="trade-date-details";tradeDates.style.cssText="font-size:.84rem;color:#46564c;margin:-4px 0 10px;display:grid;gap:4px";if(tradeStartDate){const started=document.createElement("div");started.dataset.tradeDateType="opened";started.textContent=(document.documentElement.lang==="te"?"ట్రేడ్ ప్రారంభ తేదీ: ":document.documentElement.lang==="hi"?"ट्रेड शुरू होने की तारीख: ":"Trade Opened / Started on: ")+formatTradeDate(tradeStartDate);tradeDates.append(started);}if(post.trade_closed_on){const closed=document.createElement("div");closed.dataset.tradeDateType="closed";closed.textContent=(document.documentElement.lang==="te"?"టార్గెట్ చేరి ట్రేడ్ ముగిసిన తేదీ: ":document.documentElement.lang==="hi"?"लक्ष्य प्राप्त होने और ट्रेड बंद होने की तारीख: ":"Target Hit and Trade closed on: ")+formatTradeDate(post.trade_closed_on);tradeDates.append(closed);}entry.append(tradeDates);}entry.append(body);
    if(["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"].includes(category)){
     const disclaimer=document.createElement("aside");disclaimer.className="post-market-disclaimer";disclaimer.setAttribute("aria-label","Market disclaimer");disclaimer.style.cssText="margin:18px 0 3px;padding:15px 17px;border:1px solid #d7e2d9;border-left:5px solid #c18a22;border-radius:9px;background:#f2f7f3;color:#263b2e;font-size:16px;font-weight:700;line-height:1.7";
-    const disclaimerTitle=document.createElement("strong");disclaimerTitle.dataset.en="Market Disclaimer";disclaimerTitle.textContent="Market Disclaimer";disclaimerTitle.style.cssText="display:block;margin-bottom:7px;color:#244b33;font-size:16px;font-weight:800;letter-spacing:.01em;text-transform:none";
+    const disclaimerTitle=document.createElement("strong");disclaimerTitle.dataset.en="Market Disclaimer";disclaimerTitle.dataset.te="మార్కెట్ హెచ్చరిక";disclaimerTitle.dataset.hi="बाज़ार संबंधी सूचना";disclaimerTitle.style.cssText="display:block;margin-bottom:7px;color:#244b33;font-size:16px;font-weight:800;letter-spacing:.01em;text-transform:none";
     const disclaimerText=document.createElement("p");disclaimerText.style.cssText="margin:0;color:#263b2e;font-size:16px;font-weight:700;line-height:1.7";
     disclaimerText.dataset.en=["bitcoin","gold","crude-oil"].includes(category)
      ?"This content is shared solely for educational and informational purposes and does not constitute investment advice. Global markets are subject to volatility, currency fluctuations, and financial risks. Always assess the risks independently and prioritise protecting your capital."
      :"This post is for educational and informational purposes only, not investment advice or a trading recommendation. Markets involve risk, and your capital is at risk. Do your own research, follow proper risk management, and never risk money you cannot afford to lose.";
-    disclaimerText.textContent=disclaimerText.dataset.en;disclaimer.append(disclaimerTitle,disclaimerText);entry.append(disclaimer);
+    const globalMarket=["bitcoin","gold","crude-oil"].includes(category);
+    disclaimerText.dataset.te=globalMarket?"ఈ సమాచారం విద్య మరియు అవగాహన కోసం మాత్రమే. ఇది పెట్టుబడి సలహా కాదు. ప్రపంచ మార్కెట్లలో హెచ్చుతగ్గులు, కరెన్సీ మార్పులు మరియు ఆర్థిక రిస్క్ ఉంటాయి. రిస్క్‌ను మీరే స్వయంగా అంచనా వేసి, మీ మూలధనాన్ని కాపాడుకోవడానికి ప్రాధాన్యం ఇవ్వండి.":"ఈ పోస్ట్ విద్య మరియు సమాచారం కోసం మాత్రమే. ఇది పెట్టుబడి సలహా లేదా ట్రేడింగ్ సిఫార్సు కాదు. మార్కెట్లలో రిస్క్ ఉంటుంది, మీ మూలధనం నష్టపోయే అవకాశం ఉంది. మీరే స్వయంగా పరిశీలించండి, సరైన రిస్క్ మేనేజ్‌మెంట్ పాటించండి, నష్టపోతే భరించలేని డబ్బును ఎప్పుడూ పెట్టవద్దు.";
+    disclaimerText.dataset.hi=globalMarket?"यह सामग्री केवल शिक्षा और जानकारी के लिए है और निवेश सलाह नहीं है। वैश्विक बाज़ारों में उतार-चढ़ाव, मुद्रा में बदलाव और वित्तीय जोखिम होते हैं। जोखिम का आकलन हमेशा स्वयं करें और अपनी पूँजी की सुरक्षा को प्राथमिकता दें।":"यह पोस्ट केवल शिक्षा और जानकारी के लिए है। यह निवेश सलाह या ट्रेडिंग की सिफारिश नहीं है। बाज़ार में जोखिम होता है और आपकी पूँजी जोखिम में रहती है। स्वयं जाँच करें, सही जोखिम प्रबंधन अपनाएँ और ऐसा पैसा कभी न लगाएँ जिसका नुकसान आप सह न सकें।";
+    [disclaimerTitle,disclaimerText].forEach(el=>{el.textContent=el.dataset[document.documentElement.lang]||el.dataset.en;});
+    disclaimer.append(disclaimerTitle,disclaimerText);entry.append(disclaimer);
    }
    article.append(entry);updatePostDateLabels();addCommentsSection(article,post);
   }
@@ -310,8 +344,8 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
    while(queue.length){const child=queue.shift();thread.push(child);(children.get(String(child.id))||[]).forEach(next=>queue.push(next));}
    thread.sort((a,b)=>publishedTime(b)-publishedTime(a)||Number(b.id||0)-Number(a.id||0));
    const threadStartFallback=post.trade_started_on||String(post.created_at||"").slice(0,10);thread.forEach((item,index)=>addEntry(article,item,!!item.parent_post_id,threadStartFallback,index===0));
-   const share=document.createElement("button");share.type="button";share.textContent=document.documentElement.lang==="te"?"పోస్ట్ షేర్ చేయండి":document.documentElement.lang==="hi"?"पोस्ट साझा करें":"Share post";share.setAttribute("aria-label","Share "+(post.title||"post"));share.style.cssText="margin-top:12px;padding:8px 12px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;cursor:pointer";
-   share.addEventListener("click",async()=>{const url=location.origin+location.pathname+"#"+encodeURIComponent(post.slug);try{if(navigator.share){await navigator.share({title:post.title||"Neti Bharatam",url});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);share.textContent=document.documentElement.lang==="te"?"లింక్ కాపీ అయింది":document.documentElement.lang==="hi"?"लिंक कॉपी हो गया":"Link copied";}else{window.prompt("Copy this post link:",url);}}catch(error){if(error.name!=="AbortError")window.prompt("Copy this post link:",url);}});article.append(share);
+   const share=document.createElement("button");share.type="button";share.textContent=document.documentElement.lang==="te"?"పోస్ట్ షేర్ చేయండి":document.documentElement.lang==="hi"?"पोस्ट साझा करें":"Share post";share.setAttribute("aria-label",share.textContent+": "+(localizedPostField(post,"title")||"post"));share.style.cssText="margin-top:12px;padding:8px 12px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;cursor:pointer";
+   share.addEventListener("click",async()=>{const url=location.origin+location.pathname+"#"+encodeURIComponent(post.slug);try{if(navigator.share){await navigator.share({title:localizedPostField(post,"title")||"Neti Bharatam",url});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);share.textContent=document.documentElement.lang==="te"?"లింక్ కాపీ అయింది":document.documentElement.lang==="hi"?"लिंक कॉपी हो गया":"Link copied";}else{window.prompt("Copy this post link:",url);}}catch(error){if(error.name!=="AbortError")window.prompt("Copy this post link:",url);}});article.append(share);
    container.append(article);
    // Render timestamps after insertion: updatePostDateLabels searches within root.
    updatePostDateLabels();
@@ -364,10 +398,19 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
    roots.forEach(post=>renderStoryThread(post,root));
   }
   posts.filter(post=>post.parent_post_id&&!byId.has(String(post.parent_post_id))).sort((a,b)=>publishedTime(b)-publishedTime(a)||Number(b.id||0)-Number(a.id||0)).forEach(post=>{if(rendered.has(String(post.id)))return;const article=document.createElement("article");article.className="nifty-post nb-post-thread";article.dataset.tradeStatus=String(post.trade_status||"").toLowerCase();addEntry(article,post,true,post.trade_started_on||String(post.created_at||"").slice(0,10));root.append(article);});
+  window.NBCommentDrafts.restore(root,commentDrafts);
   if(location.hash&&!root.dataset.hashHandled){root.dataset.hashHandled="1";const target=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(target&&root.contains(target))setTimeout(()=>target.scrollIntoView({behavior:"smooth",block:"start"}),80);}
- }catch{if(!root.children.length)root.textContent="Updates are temporarily unavailable. Please try again later.";}
+ }catch{
+  // Posts already on screen stay there. Otherwise replace "Loading updates…" with a clear message.
+  if(root.querySelector("article"))return;
+  const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";
+  const box=document.createElement("div");box.className="posts-message";box.setAttribute("role","alert");
+  box.textContent=te?"అప్‌డేట్లు ప్రస్తుతం అందుబాటులో లేవు. దయచేసి కొద్దిసేపటి తర్వాత ప్రయత్నించండి.":hi?"अपडेट अभी उपलब्ध नहीं हैं। कृपया थोड़ी देर बाद प्रयास करें।":"Updates are temporarily unavailable. Please try again later.";
+  const retry=document.createElement("button");retry.type="button";retry.textContent=te?"మళ్లీ ప్రయత్నించండి":hi?"फिर कोशिश करें":"Try again";retry.style.cssText="display:block;margin-top:10px;padding:9px 14px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;font-weight:700;cursor:pointer";
+  retry.addEventListener("click",()=>{retry.disabled=true;fetchAndRenderPosts();});box.append(retry);root.replaceChildren(box);
+ }
 }
-new MutationObserver(()=>{root.dataset.translationRunKey="";root.dataset.postsSignature="";fetchAndRenderPosts();}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+new MutationObserver(()=>{root.dataset.translationRunKey="";root.dataset.postsSignature="";fetchAndRenderPosts(lastPostsData);}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
 fetchAndRenderPosts();
 // Refresh category feeds every 20 minutes; edge caching reduces repeat D1 reads.
 let refreshTimer=setInterval(()=>{if(!document.hidden)fetchAndRenderPosts();},20*60*1000);

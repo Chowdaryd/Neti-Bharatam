@@ -36,7 +36,7 @@
 <nav class="section-subnav-wrap" aria-label="Indian Markets pages"><div class="section-subnav"><a href="nifty.html" data-en="Nifty" data-te="నిఫ్టీ" class="active" aria-current="page">Nifty</a><a href="stocks.html" data-en="Stocks" data-te="స్టాక్స్">Stocks</a><a href="sensex.html" data-en="Sensex" data-te="సెన్సెక్స్">Sensex</a><a href="bank-nifty.html" data-en="Bank Nifty" data-te="బ్యాంక్ నిఫ్టీ">Bank Nifty</a></div></nav>
 
 
-<main class="page-content section-wide-content"><section class="news-section"><div class="section-heading"><h2 data-en="Nifty" data-te="నిఫ్టీ">Nifty</h2><span data-en="Indian Markets" data-te="భారత మార్కెట్లు">భారత మార్కెట్లు</span></div>
+<main class="page-content section-wide-content"><section class="news-section"><div class="section-heading"><h1 data-en="Nifty" data-te="నిఫ్టీ">Nifty</h1><span data-en="Indian Markets" data-te="భారత మార్కెట్లు">భారత మార్కెట్లు</span></div>
 <div id="niftyPosts" class="nifty-post-list" aria-live="polite"><div class="posts-message">Loading Nifty updates…</div></div>
 <p><a class="back-link" href="indian-markets.html" data-en="← Back to Indian Markets" data-te="← భారత మార్కెట్లకు తిరిగి వెళ్ళండి">← Back to Indian Markets</a></p></section></main>
 <footer class="site-footer">
@@ -140,29 +140,43 @@ function enableImageLightbox(img,groupRoot){
 }
 const COMMENTS_API=NB_API+"/comments";
 function addCommentsSection(article,post){
- const section=document.createElement("section");section.className="nb-comments";section.style.cssText="margin-top:20px;padding-top:14px;border-top:1px solid #d9e2dc";
+ const section=document.createElement("section");section.className="nb-comments";section.dataset.postSlug=post.slug;section.style.cssText="margin-top:20px;padding-top:14px;border-top:1px solid #d9e2dc";
  const heading=document.createElement("h4");heading.style.cssText="margin:0 0 12px;font-size:1.05rem";
  const count=document.createElement("span");count.style.cssText="font-weight:400;font-size:.9em;margin-left:6px;color:#64746b";
- heading.append(document.createTextNode(document.documentElement.lang==="te"?"వ్యాఖ్యలు":"Comments "),count);
+ heading.append(document.createTextNode(document.documentElement.lang==="te"?"వ్యాఖ్యలు ":document.documentElement.lang==="hi"?"टिप्पणियाँ ":"Comments "),count);
  const list=document.createElement("div");list.className="nb-comment-list";
  const form=document.createElement("form");form.style.cssText="display:grid;gap:9px;margin-top:14px";
  if(!document.getElementById("nb-comment-form-styles")){const style=document.createElement("style");style.id="nb-comment-form-styles";style.textContent=".nb-comment-fields{display:flex;gap:8px;align-items:stretch}.nb-comment-fields input{flex:0 0 30%;min-width:0}.nb-comment-fields textarea{flex:1;min-width:0;resize:vertical}@media(max-width:600px){.nb-comment-fields{flex-direction:column}.nb-comment-fields input,.nb-comment-fields textarea{width:100%;box-sizing:border-box}}.nb-emoji{border:1px solid #d6e2d9;background:#fff;border-radius:6px;padding:5px 8px;cursor:pointer;font-size:18px}";
  document.head.append(style);}
- const name=document.createElement("input");name.type="text";name.maxLength=60;name.required=true;name.autocomplete="name";name.placeholder=document.documentElement.lang==="te"?"మీ పేరు":"Your name";name.setAttribute("aria-label",name.placeholder);name.style.cssText="width:100%;box-sizing:border-box;padding:10px;border:1px solid #bdcec2;border-radius:7px;font:inherit";
- const message=document.createElement("textarea");message.maxLength=2000;message.required=true;message.rows=1;message.placeholder=document.documentElement.lang==="te"?"మీ వ్యాఖ్య రాయండి...":"Write your comment...";message.setAttribute("aria-label",message.placeholder);message.style.cssText="width:100%;box-sizing:border-box;padding:10px;border:1px solid #bdcec2;border-radius:7px;font:inherit;min-height:42px";
+ const name=document.createElement("input");name.type="text";name.maxLength=60;name.required=true;name.autocomplete="name";name.placeholder=document.documentElement.lang==="te"?"మీ పేరు":document.documentElement.lang==="hi"?"आपका नाम":"Your name";name.setAttribute("aria-label",name.placeholder);name.style.cssText="width:100%;box-sizing:border-box;padding:10px;border:1px solid #bdcec2;border-radius:7px;font:inherit";
+ const message=document.createElement("textarea");message.maxLength=2000;message.required=true;message.rows=1;message.placeholder=document.documentElement.lang==="te"?"మీ వ్యాఖ్య రాయండి...":document.documentElement.lang==="hi"?"अपनी टिप्पणी लिखें...":"Write your comment...";message.setAttribute("aria-label",message.placeholder);message.style.cssText="width:100%;box-sizing:border-box;padding:10px;border:1px solid #bdcec2;border-radius:7px;font:inherit;min-height:42px";
  const fields=document.createElement("div");fields.className="nb-comment-fields";fields.append(name,message);
  const emojiRow=document.createElement("div");emojiRow.style.cssText="display:flex;gap:5px;flex-wrap:wrap;align-items:center";
- const emojiLabel=document.createElement("small");emojiLabel.textContent=document.documentElement.lang==="te"?"ఎమోజీలు:":"Emoji:";emojiLabel.style.cssText="color:#64746b;margin-right:3px";emojiRow.append(emojiLabel);
+ const emojiLabel=document.createElement("small");emojiLabel.textContent=document.documentElement.lang==="te"?"ఎమోజీలు:":document.documentElement.lang==="hi"?"इमोजी:":"Emoji:";emojiLabel.style.cssText="color:#64746b;margin-right:3px";emojiRow.append(emojiLabel);
  ["😀","😂","😍","❤️","👍","🙏","🎉","🔥","👏","🤔","😢","😊"].forEach(emoji=>{const b=document.createElement("button");b.type="button";b.className="nb-emoji";b.textContent=emoji;b.title="Add "+emoji;b.setAttribute("aria-label","Add emoji "+emoji);b.addEventListener("click",()=>{const start=message.selectionStart??message.value.length,end=message.selectionEnd??message.value.length;message.value=message.value.slice(0,start)+emoji+message.value.slice(end);message.focus();message.selectionStart=message.selectionEnd=start+emoji.length;});emojiRow.append(b);});
- const submit=document.createElement("button");submit.type="submit";submit.textContent=document.documentElement.lang==="te"?"వ్యాఖ్య పంపండి":"Post comment";submit.style.cssText="justify-self:start;padding:9px 16px;border:0;border-radius:7px;background:#176b45;color:white;font:inherit;font-weight:600;cursor:pointer";
+ const submit=document.createElement("button");submit.type="submit";submit.textContent=document.documentElement.lang==="te"?"వ్యాఖ్య పంపండి":document.documentElement.lang==="hi"?"टिप्पणी भेजें":"Post comment";submit.style.cssText="justify-self:start;padding:9px 16px;border:0;border-radius:7px;background:#176b45;color:white;font:inherit;font-weight:600;cursor:pointer";
  const status=document.createElement("p");status.setAttribute("aria-live","polite");status.style.cssText="margin:2px 0 0;font-size:.92rem";
  form.append(fields,emojiRow,submit,status);section.append(heading,list,form);article.append(section);
- const langObserver=new MutationObserver(()=>{const te=document.documentElement.lang==="te";heading.firstChild.textContent=te?"వ్యాఖ్యలు ":"Comments ";name.placeholder=te?"మీ పేరు":"Your name";name.setAttribute("aria-label",name.placeholder);message.placeholder=te?"మీ వ్యాఖ్య రాయండి...":"Write your comment...";message.setAttribute("aria-label",message.placeholder);submit.textContent=te?"వ్యాఖ్య పంపండి":"Post comment";emojiLabel.textContent=te?"ఎమోజీలు:":"Emoji:";});
+ const langObserver=new MutationObserver(()=>{const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";heading.firstChild.textContent=te?"వ్యాఖ్యలు ":hi?"टिप्पणियाँ ":"Comments ";name.placeholder=te?"మీ పేరు":hi?"आपका नाम":"Your name";name.setAttribute("aria-label",name.placeholder);message.placeholder=te?"మీ వ్యాఖ్య రాయండి...":hi?"अपनी टिप्पणी लिखें...":"Write your comment...";message.setAttribute("aria-label",message.placeholder);submit.textContent=te?"వ్యాఖ్య పంపండి":hi?"टिप्पणी भेजें":"Post comment";emojiLabel.textContent=te?"ఎమోజీలు:":hi?"इमोजी:":"Emoji:";});
  langObserver.observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+ let loadedComments=null;
+ // A comment is either published at once or held for a check. Show the visitor which one
+ // happened, and add a published one to the list already on screen (no extra request).
+ function showPublished(result,visitorName,commentText,parentId){
+  if(result.status!=="approved")return;
+  const data=loadedComments;
+  if(data)data.comments=[...(data.comments||[]),{id:result.id,visitor_name:visitorName,comment_text:commentText,parent_comment_id:parentId||null,created_at:new Date().toISOString().slice(0,19).replace("T"," ")}];
+  loadComments();
+ }
+ function sentMessage(result){
+  const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";
+  if(result.status==="approved")return te?"ధన్యవాదాలు. మీ వ్యాఖ్య ప్రచురించబడింది.":hi?"धन्यवाद। आपकी टिप्पणी प्रकाशित हो गई है।":"Thank you. Your comment is published.";
+  return te?"మీ వ్యాఖ్య సమీక్ష కోసం పంపబడింది. ఆమోదించిన తర్వాత కనిపిస్తుంది.":hi?"आपकी टिप्पणी समीक्षा के लिए भेज दी गई है। स्वीकृति के बाद दिखाई देगी।":"Your comment was sent for review. It will appear after approval.";
+ }
  async function loadComments(){
   try{
-   const r=await fetch(COMMENTS_API+"?post="+encodeURIComponent(post.slug));if(!r.ok)throw new Error();const data=await r.json();const comments=data.comments||[];list.replaceChildren();count.textContent="("+comments.length+")";
-   if(!comments.length){const empty=document.createElement("p");empty.textContent=document.documentElement.lang==="te"?"ఇంకా ఆమోదించిన వ్యాఖ్యలు లేవు.":"No approved comments yet.";empty.style.color="#64746b";list.append(empty);}
+   if(!loadedComments){const r=await fetch(COMMENTS_API+"?post="+encodeURIComponent(post.slug));if(!r.ok)throw new Error();loadedComments=await r.json();}const data=loadedComments;const comments=data.comments||[];list.replaceChildren();count.textContent="("+comments.length+")";
+   if(!comments.length){const empty=document.createElement("p");empty.textContent=document.documentElement.lang==="te"?"ఇంకా వ్యాఖ్యలు లేవు.":document.documentElement.lang==="hi"?"अभी तक कोई टिप्पणी नहीं है।":"No comments yet.";empty.style.color="#64746b";list.append(empty);}
    const childrenByParent=new Map();
    comments.forEach(comment=>{const parentId=Number(comment.parent_comment_id)||0;if(parentId){if(!childrenByParent.has(parentId))childrenByParent.set(parentId,[]);childrenByParent.get(parentId).push(comment);}});
    function renderComment(c,depth=0){
@@ -172,18 +186,18 @@ function addCommentsSection(article,post){
     const date=document.createElement("small");date.textContent=c.created_at?new Date(c.created_at.replace(" ","T")+"Z").toLocaleString():"";date.style.color="#718078";item.append(who,text,date);
     if(c.admin_reply){
      const replyBox=document.createElement("div");replyBox.style.cssText="margin:10px 0 0 12px;padding:10px 12px;border-left:3px solid #176b45;background:#edf5ef;border-radius:5px";
-     const label=document.createElement("strong");label.textContent=document.documentElement.lang==="te"?"నేటి భారతం సమాధానం":"Neti Bharatam reply";
+     const label=document.createElement("strong");label.textContent=document.documentElement.lang==="te"?"నేటి భారతం సమాధానం":document.documentElement.lang==="hi"?"नेति भारतम का जवाब":"Neti Bharatam reply";
      const replyText=document.createElement("p");replyText.textContent=c.admin_reply;replyText.style.cssText="margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere";replyBox.append(label,replyText);
-     const replyButton=document.createElement("button");replyButton.type="button";replyButton.textContent=document.documentElement.lang==="te"?"దీనికి స్పందించండి":"Reply";replyButton.style.cssText="margin-top:8px;padding:6px 11px;border:1px solid #a8c5b1;border-radius:6px;background:#fff;color:#176b45;cursor:pointer";
+     const replyButton=document.createElement("button");replyButton.type="button";replyButton.textContent=document.documentElement.lang==="te"?"దీనికి స్పందించండి":document.documentElement.lang==="hi"?"जवाब दें":"Reply";replyButton.style.cssText="margin-top:8px;padding:6px 11px;border:1px solid #a8c5b1;border-radius:6px;background:#fff;color:#176b45;cursor:pointer";
      replyButton.addEventListener("click",()=>{
       if(replyBox.querySelector("form"))return;
       const replyForm=document.createElement("form");replyForm.style.cssText="display:grid;gap:7px;margin-top:9px";
-      const replyName=document.createElement("input");replyName.required=true;replyName.maxLength=60;replyName.placeholder=document.documentElement.lang==="te"?"మీ పేరు":"Your name";replyName.style.cssText="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bdcec2;border-radius:6px;font:inherit";
-      const replyMessage=document.createElement("textarea");replyMessage.required=true;replyMessage.maxLength=2000;replyMessage.rows=2;replyMessage.placeholder=document.documentElement.lang==="te"?"మీ స్పందన రాయండి...":"Write your reply...";replyMessage.style.cssText="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bdcec2;border-radius:6px;font:inherit";
-      const send=document.createElement("button");send.type="submit";send.textContent=document.documentElement.lang==="te"?"స్పందన పంపండి":"Submit reply";send.style.cssText="justify-self:start;padding:7px 12px;border:0;border-radius:6px;background:#176b45;color:#fff;cursor:pointer";
+      const replyName=document.createElement("input");replyName.required=true;replyName.maxLength=60;replyName.placeholder=document.documentElement.lang==="te"?"మీ పేరు":document.documentElement.lang==="hi"?"आपका नाम":"Your name";replyName.style.cssText="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bdcec2;border-radius:6px;font:inherit";
+      const replyMessage=document.createElement("textarea");replyMessage.required=true;replyMessage.maxLength=2000;replyMessage.rows=2;replyMessage.placeholder=document.documentElement.lang==="te"?"మీ స్పందన రాయండి...":document.documentElement.lang==="hi"?"अपना जवाब लिखें...":"Write your reply...";replyMessage.style.cssText="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bdcec2;border-radius:6px;font:inherit";
+      const send=document.createElement("button");send.type="submit";send.textContent=document.documentElement.lang==="te"?"స్పందన పంపండి":document.documentElement.lang==="hi"?"जवाब भेजें":"Submit reply";send.style.cssText="justify-self:start;padding:7px 12px;border:0;border-radius:6px;background:#176b45;color:#fff;cursor:pointer";
       const replyStatus=document.createElement("small");replyStatus.setAttribute("aria-live","polite");
       replyForm.append(replyName,replyMessage,send,replyStatus);
-      replyForm.addEventListener("submit",async event=>{event.preventDefault();send.disabled=true;replyStatus.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":"Submitting...";try{const response=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:replyName.value.trim(),comment_text:replyMessage.value.trim(),parent_comment_id:c.id})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Unable to submit reply");replyStatus.textContent=document.documentElement.lang==="te"?"మీ స్పందన సమీక్ష కోసం పంపబడింది.":"Your reply was submitted for review.";replyForm.reset();}catch(error){replyStatus.textContent=error.message||"Unable to submit reply.";}finally{send.disabled=false;}});
+      replyForm.addEventListener("submit",async event=>{event.preventDefault();send.disabled=true;replyStatus.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":document.documentElement.lang==="hi"?"भेजा जा रहा है...":"Submitting...";try{const response=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:replyName.value.trim(),comment_text:replyMessage.value.trim(),parent_comment_id:c.id})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Unable to submit reply");replyStatus.textContent=sentMessage(result);const replyFrom=replyName.value.trim(),replyText=replyMessage.value.trim();replyForm.reset();showPublished(result,replyFrom,replyText,c.id);}catch(error){replyStatus.textContent=error.message||"Unable to submit reply.";}finally{send.disabled=false;}});
       replyBox.append(replyForm);replyMessage.focus();
      });
      replyBox.append(replyButton);item.append(replyBox);
@@ -192,9 +206,9 @@ function addCommentsSection(article,post){
     (childrenByParent.get(Number(c.id))||[]).forEach(child=>renderComment(child,depth+1));
    }
    comments.filter(comment=>!Number(comment.parent_comment_id)).forEach(comment=>renderComment(comment));
-  }catch{list.textContent=document.documentElement.lang==="te"?"వ్యాఖ్యలను లోడ్ చేయలేకపోయాం.":"Comments could not be loaded.";}
+  }catch{list.textContent=document.documentElement.lang==="te"?"వ్యాఖ్యలను లోడ్ చేయలేకపోయాం.":document.documentElement.lang==="hi"?"टिप्पणियाँ लोड नहीं हो सकीं।":"Comments could not be loaded.";}
  }
- form.addEventListener("submit",async e=>{e.preventDefault();submit.disabled=true;status.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":"Submitting...";try{const r=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:name.value.trim(),comment_text:message.value.trim()})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Unable to submit comment");message.value="";status.textContent=document.documentElement.lang==="te"?"మీ వ్యాఖ్య సమీక్ష కోసం పంపబడింది. ఆమోదించిన తర్వాత కనిపిస్తుంది.":"Your comment was submitted for review. It will appear after approval.";}catch(err){status.textContent=err.message||"Unable to submit comment. Please try again.";}finally{submit.disabled=false;}});
+ form.addEventListener("submit",async e=>{e.preventDefault();submit.disabled=true;status.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":document.documentElement.lang==="hi"?"भेजा जा रहा है...":"Submitting...";try{const r=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:name.value.trim(),comment_text:message.value.trim()})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Unable to submit comment");const sentText=message.value.trim();message.value="";status.textContent=sentMessage(data);showPublished(data,name.value.trim(),sentText);}catch(err){status.textContent=err.message||"Unable to submit comment. Please try again.";}finally{submit.disabled=false;}});
  // Load comments only when the section is near the screen (avoids one request per post on page load).
  if("IntersectionObserver" in window){const commentsObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){commentsObserver.disconnect();loadComments();}},{rootMargin:"400px"});commentsObserver.observe(section);}else loadComments();
 }
@@ -253,6 +267,16 @@ function renderPostBody(container, source, lightboxGroup){
     i++;
   }
 }
+// Fixed labels on the post cards. page.js switches data-en/te/hi texts on a language change.
+function setLabel(element,en,te,hi){
+  element.dataset.en=en;element.dataset.te=te;element.dataset.hi=hi;
+  const lang=document.documentElement.lang;element.textContent=lang==='te'?te:lang==='hi'?hi:en;
+}
+function showPostDate(date){
+  const lang=document.documentElement.lang,te=lang==='te',hi=lang==='hi',value=Date.parse(String(date.dataset.createdAt||'').replace(' ','T')+'Z');
+  date.textContent=Number.isNaN(value)?'':(te?'ప్రచురణ: ':hi?'प्रकाशित: ':'Published: ')+new Date(value).toLocaleString(te?'te-IN':hi?'hi-IN':'en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+}
+document.addEventListener('nb:languagechange',()=>document.querySelectorAll('#niftyPosts .post-date').forEach(showPostDate));
 async function fetchAndRenderNifty(){
   const root=document.getElementById('niftyPosts');
   try{
@@ -261,7 +285,7 @@ async function fetchAndRenderNifty(){
     const data=await response.json(),posts=Array.isArray(data.posts)?data.posts:[];
     const signature=posts.map(x=>[x.id,x.parent_post_id||'',x.updated_at||x.created_at||'',x.title||'',x.body||'',x.trade_status||'',x.trade_display_value??''].join('~')).join('|');
     if(root.dataset.postsSignature===signature)return;
-    root.dataset.postsSignature=signature;root.replaceChildren();
+    root.dataset.postsSignature=signature;window.NBCommentDrafts.restore(root,window.NBCommentDrafts.save(root));root.replaceChildren();
     if(!posts.length){const empty=document.createElement('div');empty.className='posts-message';empty.textContent='No Nifty updates have been published yet.';root.appendChild(empty);return;}
     const byId=new Map(posts.map(post=>[String(post.id),post])),children=new Map(),roots=[];
     posts.forEach(post=>{const parent=post.parent_post_id?byId.get(String(post.parent_post_id)):null;if(parent){if(!children.has(String(parent.id)))children.set(String(parent.id),[]);children.get(String(parent.id)).push(post);}else roots.push(post);});
@@ -271,14 +295,14 @@ async function fetchAndRenderNifty(){
     function addEntry(article,post,isContinuation){
       const entry=document.createElement('div');entry.className=isContinuation?'nb-continuation-entry':'nb-original-entry';entry.dataset.tradeStatus=String(post.trade_status||'').toLowerCase();entry.dataset.tradeDisplayValue=post.trade_display_value==null?'':String(post.trade_display_value);
       if(isContinuation)entry.style.cssText='position:relative;margin:18px 0 0 12px;padding:13px 16px 14px 20px;border-left:3px solid #d18a32;background:linear-gradient(90deg,#fff8ec 0%,#fff 72%);border-radius:0 10px 10px 0';
-      const tag=document.createElement('div');tag.textContent=isContinuation?'CONTINUED UPDATE · కొనసాగింపు':'ORIGINAL UPDATE · మొదటి అప్‌డేట్';tag.style.cssText='display:inline-flex;align-items:center;font-size:.72rem;font-weight:800;letter-spacing:.06em;color:'+(isContinuation?'#92530b':'#176b45')+';background:'+(isContinuation?'#ffedcf':'#eaf4ed')+';padding:5px 9px;border-radius:20px;margin-bottom:8px';
-const tradeStyles={active:{label:'ACTIVE / RUNNING',color:'#176b45',bg:'#e8f5ec',border:'#16834a'},target_hit_closed:{label:'TARGET HIT & TRADE CLOSED',color:'#855600',bg:'#fff4d6',border:'#d69a19'},stop_loss:{label:'STOP LOSS',color:'#a12e2e',bg:'#fdeaea',border:'#d34b4b'},trade_closed:{label:'TRADE CLOSED',color:'#475569',bg:'#eef1f4',border:'#64748b'},completed:{label:'TRADE CLOSED',color:'#475569',bg:'#eef1f4',border:'#64748b'},educational_chart:{label:'EDUCATIONAL CHART',color:'#234f91',bg:'#dceafe',border:'#477fc4'},market_view:{label:'MARKET VIEW',color:'#59368a',bg:'#e8defa',border:'#8060b5'}};const trade=tradeStyles[post.trade_status];const titleLine=document.createElement('div');titleLine.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 7px';const heading=document.createElement(isContinuation?'h4':'h3');heading.textContent=post.title||'Nifty update';heading.style.margin='0';titleLine.append(heading);if(trade){const badge=document.createElement('span');badge.textContent=trade.label;badge.style.cssText='display:inline-flex;align-items:center;padding:4px 8px;border-radius:18px;font-size:.7rem;font-weight:800;color:'+trade.color+';background:'+trade.bg+';border-left:3px solid '+trade.border;titleLine.append(badge);}entry.append(titleLine);
-      const date=document.createElement('div');date.className='post-date';date.dataset.createdAt=post.created_at||'';date.textContent=post.created_at?new Date(post.created_at.replace(' ','T')+'Z').toLocaleString():'';
+      const tag=document.createElement('div');if(isContinuation)setLabel(tag,'CONTINUED UPDATE','కొనసాగింపు అప్‌డేట్','आगे का अपडेट');else setLabel(tag,'ORIGINAL UPDATE','ప్రధాన అప్‌డేట్','मूल अपडेट');tag.style.cssText='display:inline-flex;align-items:center;font-size:.72rem;font-weight:800;letter-spacing:.06em;color:'+(isContinuation?'#92530b':'#176b45')+';background:'+(isContinuation?'#ffedcf':'#eaf4ed')+';padding:5px 9px;border-radius:20px;margin-bottom:8px';
+const tradeStyles={active:{label:'ACTIVE / RUNNING',te:'యాక్టివ్ / కొనసాగుతోంది',hi:'सक्रिय / जारी',color:'#176b45',bg:'#e8f5ec',border:'#16834a'},target_hit_closed:{label:'TARGET HIT & TRADE CLOSED',te:'టార్గెట్ చేరింది • ట్రేడ్ ముగిసింది',hi:'लक्ष्य प्राप्त • ट्रेड बंद',color:'#855600',bg:'#fff4d6',border:'#d69a19'},stop_loss:{label:'STOP LOSS',te:'స్టాప్ లాస్',hi:'स्टॉप लॉस',color:'#a12e2e',bg:'#fdeaea',border:'#d34b4b'},trade_closed:{label:'TRADE CLOSED',te:'ట్రేడ్ ముగిసింది',hi:'ट्रेड बंद',color:'#475569',bg:'#eef1f4',border:'#64748b'},completed:{label:'TRADE CLOSED',te:'ట్రేడ్ ముగిసింది',hi:'ट्रेड बंद',color:'#475569',bg:'#eef1f4',border:'#64748b'},educational_chart:{label:'EDUCATIONAL CHART',te:'విద్యా చార్ట్',hi:'शैक्षिक चार्ट',color:'#234f91',bg:'#dceafe',border:'#477fc4'},market_view:{label:'MARKET VIEW',te:'మార్కెట్ వీక్షణ',hi:'बाज़ार का नज़रिया',color:'#59368a',bg:'#e8defa',border:'#8060b5'}};const trade=tradeStyles[post.trade_status];const titleLine=document.createElement('div');titleLine.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 7px';const heading=document.createElement(isContinuation?'h4':'h3');heading.textContent=post.title||'Nifty update';heading.style.margin='0';titleLine.append(heading);if(trade){const badge=document.createElement('span');setLabel(badge,trade.label,trade.te,trade.hi);badge.style.cssText='display:inline-flex;align-items:center;padding:4px 8px;border-radius:18px;font-size:.7rem;font-weight:800;color:'+trade.color+';background:'+trade.bg+';border-left:3px solid '+trade.border;titleLine.append(badge);}entry.append(titleLine);
+      const date=document.createElement('div');date.className='post-date';date.dataset.createdAt=post.created_at||'';showPostDate(date);
       const body=document.createElement('div');body.className='post-body';renderPostBody(body,post.body,article);
       entry.append(tag,titleLine,date,body);
       const disclaimer=document.createElement('aside');disclaimer.className='post-market-disclaimer';disclaimer.setAttribute('aria-label','Market disclaimer');disclaimer.style.cssText='margin:18px 0 3px;padding:15px 17px;border:1px solid #d7e2d9;border-left:5px solid #c18a22;border-radius:9px;background:#f2f7f3;color:#263b2e;font-size:16px;font-weight:700;line-height:1.7';
-      const disclaimerTitle=document.createElement('strong');disclaimerTitle.dataset.en='Market Disclaimer';disclaimerTitle.textContent='Market Disclaimer';disclaimerTitle.style.cssText='display:block;margin-bottom:7px;color:#244b33;font-size:16px;font-weight:800;letter-spacing:.01em;text-transform:none';
-      const disclaimerText=document.createElement('p');disclaimerText.dataset.en='This post is for educational and informational purposes only, not investment advice or a trading recommendation. Markets involve risk, and your capital is at risk. Do your own research, follow proper risk management, and never risk money you cannot afford to lose.';disclaimerText.textContent=disclaimerText.dataset.en;disclaimerText.style.cssText='margin:0;color:#263b2e;font-size:16px;font-weight:700;line-height:1.7';disclaimer.append(disclaimerTitle,disclaimerText);entry.append(disclaimer);
+      const disclaimerTitle=document.createElement('strong');setLabel(disclaimerTitle,'Market Disclaimer','మార్కెట్ హెచ్చరిక','बाज़ार संबंधी सूचना');disclaimerTitle.style.cssText='display:block;margin-bottom:7px;color:#244b33;font-size:16px;font-weight:800;letter-spacing:.01em;text-transform:none';
+      const disclaimerText=document.createElement('p');setLabel(disclaimerText,'This post is for educational and informational purposes only, not investment advice or a trading recommendation. Markets involve risk, and your capital is at risk. Do your own research, follow proper risk management, and never risk money you cannot afford to lose.','ఈ పోస్ట్ విద్య మరియు సమాచారం కోసం మాత్రమే. ఇది పెట్టుబడి సలహా లేదా ట్రేడింగ్ సిఫార్సు కాదు. మార్కెట్లలో రిస్క్ ఉంటుంది, మీ మూలధనం నష్టపోయే అవకాశం ఉంది. మీరే స్వయంగా పరిశీలించండి, సరైన రిస్క్ మేనేజ్‌మెంట్ పాటించండి, నష్టపోతే భరించలేని డబ్బును ఎప్పుడూ పెట్టవద్దు.','यह पोस्ट केवल शिक्षा और जानकारी के लिए है। यह निवेश सलाह या ट्रेडिंग की सिफारिश नहीं है। बाज़ार में जोखिम होता है और आपकी पूँजी जोखिम में रहती है। स्वयं जाँच करें, सही जोखिम प्रबंधन अपनाएँ और ऐसा पैसा कभी न लगाएँ जिसका नुकसान आप सह न सकें।');disclaimerText.style.cssText='margin:0;color:#263b2e;font-size:16px;font-weight:700;line-height:1.7';disclaimer.append(disclaimerTitle,disclaimerText);entry.append(disclaimer);
       article.appendChild(entry);addCommentsSection(article,post);
     }
     const rendered=new Set();
@@ -291,15 +315,31 @@ const tradeStyles={active:{label:'ACTIVE / RUNNING',color:'#176b45',bg:'#e8f5ec'
       root.appendChild(article);
     });
     posts.filter(post=>post.parent_post_id&&!byId.has(String(post.parent_post_id))).sort((a,b)=>tradeRank(a)-tradeRank(b)||postPublishTime(b)-postPublishTime(a)).forEach(post=>{if(rendered.has(String(post.id)))return;const article=document.createElement('article');article.className='nifty-post nb-post-thread';article.id=post.slug;article.dataset.tradeStatus=String(post.trade_status||'').toLowerCase();const threadCardStyles={active:{border:'#16834a',background:'#edf8f0'},target_hit_closed:{border:'#d69a19',background:'#fff8e7'},stop_loss:{border:'#d34b4b',background:'#fff0f0'},trade_closed:{border:'#64748b',background:'#f1f3f5'},completed:{border:'#64748b',background:'#f1f3f5'}};const threadStyle=threadCardStyles[String(post.trade_status||'').toLowerCase()];if(threadStyle)article.style.cssText='border:1px solid '+threadStyle.border+';border-left:7px solid '+threadStyle.border+';background:'+threadStyle.background+';border-radius:12px;padding:14px;margin-bottom:18px';addEntry(article,post,true);root.appendChild(article);});
-  }catch(error){if(!root.children.length){root.replaceChildren();const message=document.createElement('div');message.className='posts-message';message.textContent='Nifty updates are temporarily unavailable. Please try again later.';root.appendChild(message);}}
+  }catch(error){
+    // Posts already on screen stay there. Otherwise replace "Loading…" with a clear message.
+    if(root.querySelector('article'))return;
+    const te=document.documentElement.lang==='te',hi=document.documentElement.lang==='hi';
+    const message=document.createElement('div');message.className='posts-message';message.setAttribute('role','alert');
+    message.textContent=te?'నిఫ్టీ అప్‌డేట్లు ప్రస్తుతం అందుబాటులో లేవు. దయచేసి కొద్దిసేపటి తర్వాత ప్రయత్నించండి.':hi?'निफ्टी अपडेट अभी उपलब्ध नहीं हैं। कृपया थोड़ी देर बाद प्रयास करें।':'Nifty updates are temporarily unavailable. Please try again later.';
+    const retry=document.createElement("button");retry.type="button";retry.textContent=te?"మళ్లీ ప్రయత్నించండి":hi?"फिर कोशिश करें":"Try again";retry.style.cssText="display:block;margin-top:10px;padding:9px 14px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;font-weight:700;cursor:pointer";
+    retry.addEventListener('click',()=>{retry.disabled=true;refreshNifty(0);});message.append(retry);root.replaceChildren(message);
+  }
 }
-fetchAndRenderNifty();
-setInterval(()=>{if(!document.hidden)fetchAndRenderNifty();},30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)fetchAndRenderNifty();});
-window.addEventListener('focus',fetchAndRenderNifty);;
+// Refresh every 2 minutes during NSE hours (Mon-Fri 9:00 AM-3:45 PM IST) and
+// every 20 minutes otherwise. Returning to the tab refreshes at most once a
+// minute (visibilitychange and focus fire together). The API caches the feed
+// for 60 seconds, so faster polling only re-downloads the same data.
+let lastNiftyFetch=0;
+const niftyMarketOpen=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));const minutes=Number(p.hour)*60+Number(p.minute);return p.weekday!=='Sat'&&p.weekday!=='Sun'&&minutes>=540&&minutes<=945;};
+const refreshNifty=(minGapMs=60000)=>{if(Date.now()-lastNiftyFetch<minGapMs)return;lastNiftyFetch=Date.now();fetchAndRenderNifty();};
+refreshNifty(0);
+setInterval(()=>{if(!document.hidden)refreshNifty(niftyMarketOpen()?110000:1190000);},120000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshNifty();});
+window.addEventListener('focus',()=>refreshNifty());
 </script>
   <script src="post-browser.js?v=desktop-post-thumbnails-20261213" defer></script>
   <script src="follow.js" defer></script>
 <script src="ticker.js" defer></script>
+<script src="live-pnl-note.js?v=live-pnl-note-20261223" defer></script>
 </body>
 </html>

@@ -53,6 +53,7 @@
   async function check() {
     try {
       const response = await fetch(API + "/quiz/current"), data = await response.json();
+      if (!response.ok) throw Error("Quiz service unavailable");
       $("availability").textContent = !data.available
         ? (lang === "te" ? "ఈ వారపు క్విజ్ ఇంకా సిద్ధం కాలేదు." : lang === "hi" ? "इस सप्ताह का क्विज़ अभी प्रकाशित नहीं हुआ है।" : "This week's quiz is not published yet.")
         : data.window_open
@@ -63,8 +64,31 @@
       $("availability").textContent = lang === "te" ? "క్విజ్ సేవ ప్రస్తుతం అందుబాటులో లేదు." : lang === "hi" ? "क्विज़ सेवा अभी उपलब्ध नहीं है।" : "Quiz service unavailable.";
     }
   }
+  // The running attempt and its answers are kept in this browser tab, so a
+  // language switch, refresh or lost connection does not lose them.
+  const attemptKey = "nb_quiz_attempt";
+  function saveAttempt() {
+    try { sessionStorage.setItem(attemptKey, JSON.stringify({ attempt, answers: answers() })); } catch {}
+  }
+  function clearAttempt() { try { sessionStorage.removeItem(attemptKey); } catch {} }
+  function chooseAnswers(list) {
+    list.forEach((value, index) => { const radio = value >= 0 && document.querySelector('input[name="q' + index + '"][value="' + value + '"]'); if (radio) radio.checked = true; });
+  }
+  function begin() {
+    $("quizIntro").hidden = true;
+    $("quizArea").hidden = false;
+    render();
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((attempt.expires_at - Date.now()) / 1000));
+      $("timer").textContent = String(Math.floor(remaining / 60)).padStart(2, "0") + ":" + String(remaining % 60).padStart(2, "0");
+      // Send once when time ends. If that fails, the visitor can press the button again.
+      if (remaining === 0) { clearInterval(clock); submit(); }
+    };
+    clock = setInterval(tick, 1000);
+    tick();
+  }
   function render() {
-    const root = $("questions");
+    const root = $("questions"), chosen = root.children.length ? answers() : [];
     root.replaceChildren();
     attempt.questions.forEach((question, index) => {
       const box = document.createElement("div");
@@ -84,6 +108,7 @@
       });
       root.append(box);
     });
+    chooseAnswers(chosen);
   }
   function answers() {
     return attempt.questions.map((question, index) => {
@@ -116,6 +141,7 @@
       result.hidden = false;
       result.textContent = lang === "te" ? "మీ స్కోర్: " + data.score + "/25" : lang === "hi" ? "आपका स्कोर: " + data.score + "/25" : "Your score: " + data.score + "/25";
       attempt = null;
+      clearAttempt();
     } catch (error) {
       result.hidden = false;
       result.textContent = error.name === "AbortError"
@@ -141,22 +167,36 @@
       const data = await response.json();
       if (!response.ok) throw Error(data.error || "Could not start quiz");
       attempt = data;
-      $("quizIntro").hidden = true;
-      $("quizArea").hidden = false;
-      render();
-      const tick = () => {
-        const remaining = Math.max(0, Math.ceil((attempt.expires_at - Date.now()) / 1000));
-        $("timer").textContent = String(Math.floor(remaining / 60)).padStart(2, "0") + ":" + String(remaining % 60).padStart(2, "0");
-        if (remaining === 0) submit();
-      };
-      tick();
-      clock = setInterval(tick, 1000);
+      begin();
+      saveAttempt();
     } catch (error) {
       $("availability").textContent = error.message;
       $("start").disabled = false;
     }
   };
-  $("submit").onclick = submit;
+  let unansweredWarned = false;
+  $("submit").onclick = () => {
+    const missing = attempt ? answers().filter(value => value < 0).length : 0;
+    if (missing && !unansweredWarned) {
+      unansweredWarned = true;
+      $("result").hidden = false;
+      $("result").textContent = lang === "te" ? missing + " ప్రశ్నలకు సమాధానం ఇవ్వలేదు. అలాగే పంపాలంటే మళ్లీ సమర్పించండి నొక్కండి." : lang === "hi" ? missing + " प्रश्नों के उत्तर बाकी हैं। फिर भी जमा करना हो तो दोबारा जमा करें दबाएँ।" : missing + " questions are not answered yet. Press Submit again to submit anyway.";
+      return;
+    }
+    submit();
+  };
+  $("questions").addEventListener("change", () => { unansweredWarned = false; $("result").hidden = true; saveAttempt(); });
   language();
   check();
+  // Continue an attempt that was running before a refresh. The server accepts
+  // answers for two minutes after the 25 minutes end.
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(attemptKey) || "null");
+    if (saved && saved.attempt && Date.now() < saved.attempt.expires_at + 110000) {
+      attempt = saved.attempt;
+      const kept = Array.isArray(saved.answers) ? saved.answers : [];
+      if (Date.now() < attempt.expires_at) { begin(); chooseAnswers(kept); }
+      else { $("quizIntro").hidden = true; $("quizArea").hidden = false; render(); chooseAnswers(kept); submit(); }
+    } else clearAttempt();
+  } catch { clearAttempt(); }
 })();</script><script src="follow.js" defer></script><script src="ticker.js" defer></script><script>document.documentElement.classList.remove("nb-lang-pending")</script></body></html>

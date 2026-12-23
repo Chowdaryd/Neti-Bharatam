@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "description": "Run functions/_middleware.js only for repository-only files, so page views never invoke a Function.",
+  "include": [
+    "/cloudflare-worker.js",
+    "/wrangler.toml",
+    "/package.json",
+    "/package-lock.json",
+    "/WORKER-DEPLOYMENT.md",
+    "/cloudflare-migration.sql",
+    "/follow-migration.sql",
+    "/quiz-bank/*",
+    "/stories/*",
+    "/science/*",
+    "/maths/*",
+    "/migrations/*",
+    "/tests/*",
+    "/opstra-sync-extension/*",
+    "/opstra-pnl-extension/*",
+    "/functions/*",
+    "/.github/*"
+  ],
+  "exclude": []
+}

@@ -3,6 +3,26 @@
 const API=window.NB_API;
 const css=`
 .nb-post-browser{display:grid;grid-template-columns:minmax(220px,30%) minmax(0,1fr);gap:16px;align-items:start;margin:18px 0}
+.nb-post-browser-items{min-width:0}
+.nb-post-browser-thumb{display:none}
+.nb-post-browser-pagination{display:none}
+.nb-post-browser-list{position:sticky;top:12px;max-height:calc(100vh - 28px);overflow:auto;border:1px solid #dce7e0;border-radius:11px;background:#f8faf8;padding:9px}
+.nb-post-browser-list h3{font-size:1rem;margin:5px 7px 10px;color:#245b3d}
+.nb-post-browser-item{display:block;width:100%;text-align:left;padding:11px 10px;margin:0 0 6px;border:1px solid transparent;border-radius:8px;background:#fff;color:#26382e;cursor:pointer;font:inherit;line-height:1.4;overflow-wrap:anywhere}
+.nb-post-browser-item-stocks{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;column-gap:9px}.nb-post-browser-item-stocks>.nb-post-browser-performance{grid-column:3;grid-row:1;align-self:center;margin:0;min-width:0;padding-left:6px;align-items:flex-end;text-align:right;white-space:nowrap}.nb-post-browser-item-stocks>.nb-post-browser-item-copy{grid-column:2;grid-row:1;min-width:0}.nb-post-browser-item-stocks>.nb-post-browser-thumb{grid-column:1;grid-row:1}
+.nb-post-browser-item small{display:block;margin-top:5px;color:#718078;font-size:.78rem}
+.nb-post-browser-item[aria-current=true]{border-color:#5c9870;background:#edf5ef;font-weight:700}
+.nb-post-browser-performance{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:1px;min-width:88px;padding-left:8px;text-align:right;white-space:nowrap;line-height:1.2}
+.nb-post-browser-performance-label{font-size:.66rem;font-weight:700;letter-spacing:.02em;color:#53665b}
+.nb-post-browser-performance-value{font-size:.92rem;font-weight:900;color:#168044;font-variant-numeric:tabular-nums}
+.nb-post-browser-performance-value.is-negative{color:#c0393b}.nb-post-browser-performance-secondary{font-size:.74rem;font-weight:800;color:#33483a;font-variant-numeric:tabular-nums}.nb-post-browser-performance-detail{font-size:.66rem;color:#66766c;font-weight:600;white-space:normal}
+@media(max-width:1000px){.nb-post-browser-item-stocks{grid-template-columns:minmax(0,1fr) auto;column-gap:8px}.nb-post-browser-item-stocks>.nb-post-browser-thumb{display:none}.nb-post-browser-item-stocks>.nb-post-browser-item-copy{grid-column:1;grid-row:1}.nb-post-browser-item-stocks>.nb-post-browser-performance{grid-column:2;grid-row:1;min-width:0;padding-left:4px;align-items:flex-end;text-align:right}}@media(max-width:700px){.nb-post-browser-performance{min-width:76px;padding-left:4px}.nb-post-browser-performance-value{font-size:.84rem}.nb-post-browser-performance-label{font-size:.6rem}}
+.nb-post-browser-reader{min-width:0}
+.nb-post-browser-reader>.nifty-post,.nb-post-browser-reader>.nb-post-thread{margin:0}
+.nb-post-browser-empty{padding:18px;border:1px solid #dce7e0;border-radius:10px;background:#fff;color:#68776f}
+@media(max-width:700px){.nb-post-browser{grid-template-columns:minmax(0,1fr);gap:12px}.nb-post-browser-list{position:static;max-height:250px}.nb-post-browser-reader{min-width:0}}
+/* Desktop rules come after the base rules above: with equal specificity the later
+   rule wins, so placed first they were cancelled and the page buttons stayed hidden. */
 @media(min-width:1001px){
  .nb-post-browser{grid-template-columns:minmax(270px,31%) minmax(0,1fr);gap:22px;margin:24px 0}
  .nb-post-browser-list{display:flex;flex-direction:column;position:sticky;top:14px;height:calc(100vh - 28px);max-height:calc(100vh - 28px);min-height:420px;overflow:hidden;padding:12px}
@@ -22,24 +42,6 @@ const css=`
  .nb-post-browser-pagination button:disabled{opacity:.4;cursor:not-allowed}
  .nb-post-browser-reader>.nifty-post,.nb-post-browser-reader>.nb-post-thread{width:100%}
 }
-.nb-post-browser-items{min-width:0}
-.nb-post-browser-thumb{display:none}
-.nb-post-browser-pagination{display:none}
-.nb-post-browser-list{position:sticky;top:12px;max-height:calc(100vh - 28px);overflow:auto;border:1px solid #dce7e0;border-radius:11px;background:#f8faf8;padding:9px}
-.nb-post-browser-list h3{font-size:1rem;margin:5px 7px 10px;color:#245b3d}
-.nb-post-browser-item{display:block;width:100%;text-align:left;padding:11px 10px;margin:0 0 6px;border:1px solid transparent;border-radius:8px;background:#fff;color:#26382e;cursor:pointer;font:inherit;line-height:1.4;overflow-wrap:anywhere}
-.nb-post-browser-item-stocks{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;column-gap:9px}.nb-post-browser-item-stocks>.nb-post-browser-performance{grid-column:3;grid-row:1;align-self:center;margin:0;min-width:0;padding-left:6px;align-items:flex-end;text-align:right;white-space:nowrap}.nb-post-browser-item-stocks>.nb-post-browser-item-copy{grid-column:2;grid-row:1;min-width:0}.nb-post-browser-item-stocks>.nb-post-browser-thumb{grid-column:1;grid-row:1}
-.nb-post-browser-item small{display:block;margin-top:5px;color:#718078;font-size:.78rem}
-.nb-post-browser-item[aria-current=true]{border-color:#5c9870;background:#edf5ef;font-weight:700}
-.nb-post-browser-performance{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:1px;min-width:88px;padding-left:8px;text-align:right;white-space:nowrap;line-height:1.2}
-.nb-post-browser-performance-label{font-size:.66rem;font-weight:700;letter-spacing:.02em;color:#53665b}
-.nb-post-browser-performance-value{font-size:.92rem;font-weight:900;color:#168044;font-variant-numeric:tabular-nums}
-.nb-post-browser-performance-value.is-negative{color:#c0393b}.nb-post-browser-performance-secondary{font-size:.74rem;font-weight:800;color:#33483a;font-variant-numeric:tabular-nums}.nb-post-browser-performance-detail{font-size:.66rem;color:#66766c;font-weight:600;white-space:normal}
-@media(max-width:1000px){.nb-post-browser-item-stocks{grid-template-columns:minmax(0,1fr) auto;column-gap:8px}.nb-post-browser-item-stocks>.nb-post-browser-thumb{display:none}.nb-post-browser-item-stocks>.nb-post-browser-item-copy{grid-column:1;grid-row:1}.nb-post-browser-item-stocks>.nb-post-browser-performance{grid-column:2;grid-row:1;min-width:0;padding-left:4px;align-items:flex-end;text-align:right}}@media(max-width:700px){.nb-post-browser-performance{min-width:76px;padding-left:4px}.nb-post-browser-performance-value{font-size:.84rem}.nb-post-browser-performance-label{font-size:.6rem}}
-.nb-post-browser-reader{min-width:0}
-.nb-post-browser-reader>.nifty-post,.nb-post-browser-reader>.nb-post-thread{margin:0}
-.nb-post-browser-empty{padding:18px;border:1px solid #dce7e0;border-radius:10px;background:#fff;color:#68776f}
-@media(max-width:700px){.nb-post-browser{grid-template-columns:minmax(0,1fr);gap:12px}.nb-post-browser-list{position:static;max-height:250px}.nb-post-browser-reader{min-width:0}}
 /* News archive desktop reader: use the available viewport width and keep
    the list independently scrollable without squeezing the article column. */
 .news-archive{box-sizing:border-box;width:min(1500px,100%);max-width:1500px;margin-left:auto;margin-right:auto}
@@ -100,18 +102,22 @@ function enhance(root){
  const side=document.createElement("aside");side.className="nb-post-browser-list";side.setAttribute("aria-label","Post list");
  const heading=document.createElement("h3");heading.textContent=document.documentElement.lang==="te"?"పోస్టుల జాబితా":document.documentElement.lang==="hi"?"पोस्ट सूची":"Posts";side.append(heading);
  const filter=document.createElement("input");filter.type="search";filter.placeholder=document.documentElement.lang==="te"?"పోస్టుల పేర్లలో వెతకండి":document.documentElement.lang==="hi"?"पोस्ट खोजें":"Search posts";filter.setAttribute("aria-label",filter.placeholder);filter.style.cssText="box-sizing:border-box;width:100%;padding:9px 10px;margin:0 0 9px;border:1px solid #cbd9cf;border-radius:7px;font:inherit";side.append(filter);
+ // Nifty keeps this list on a language change, so its labels are updated here.
+ new MutationObserver(()=>{const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";heading.textContent=te?"పోస్టుల జాబితా":hi?"पोस्ट सूची":"Posts";filter.placeholder=te?"పోస్టుల పేర్లలో వెతకండి":hi?"पोस्ट खोजें":"Search posts";filter.setAttribute("aria-label",filter.placeholder);}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  const itemsWrap=document.createElement("div");itemsWrap.className="nb-post-browser-items";side.append(itemsWrap);
  const pagination=document.createElement("nav");pagination.className="nb-post-browser-pagination";pagination.setAttribute("aria-label","Post pages");side.append(pagination);
  const reader=document.createElement("div");reader.className="nb-post-browser-reader";
  // Stories used to group older stories inside details; flatten those cards into the same selectable list.
  articles.forEach(article=>reader.append(article));
  root.replaceChildren(shell);shell.append(side,reader);
+ const noMatch=document.createElement("p");noMatch.className="nb-post-browser-empty";noMatch.setAttribute("role","status");noMatch.hidden=true;noMatch.style.margin="0 0 9px";side.insertBefore(noMatch,itemsWrap);
  const buttons=[];
- const pageSize=7;let currentPage=0;let selectedIndex=0;
+ const pageSize=7;let currentPage=0;let selectedIndex=0;let missingNotice=null;
  const isDesktop=()=>window.matchMedia("(min-width:1001px)").matches;
  const filteredIndexes=()=>buttons.map((button,index)=>({button,index})).filter(item=>!filter.value.trim()||item.button.textContent.toLocaleLowerCase().includes(filter.value.trim().toLocaleLowerCase())).map(item=>item.index);
  function renderPagination(){
   const matches=filteredIndexes(),totalPages=Math.max(1,Math.ceil(matches.length/pageSize));
+  noMatch.hidden=matches.length>0;noMatch.textContent=document.documentElement.lang==="te"?"సరిపోలిన పోస్టులు లేవు.":document.documentElement.lang==="hi"?"कोई मिलती-जुलती पोस्ट नहीं मिली।":"No matching posts.";
   currentPage=Math.max(0,Math.min(currentPage,totalPages-1));
   if(!isDesktop()){buttons.forEach((button,index)=>{button.hidden=!matches.includes(index);});pagination.hidden=true;pagination.replaceChildren();return;}
   const start=currentPage*pageSize,shown=new Set(matches.slice(start,start+pageSize));
@@ -129,15 +135,18 @@ function enhance(root){
   const pageItems=matches.slice(currentPage*pageSize,(currentPage+1)*pageSize);
   if(pageItems.length&&!pageItems.includes(selectedIndex))select(pageItems[0],true);else renderPagination();
  }
- function select(index,updateHash){
+ // scrollToReader is true only when the visitor picked a post. Drawing the list on
+ // page load, on a language switch or on a refresh must never move the page.
+ function select(index,updateHash,scrollToReader=false){
   if(!articles.length)return;
   index=Math.max(0,Math.min(index,articles.length-1));selectedIndex=index;
   if(isDesktop()){const position=filteredIndexes().indexOf(index);if(position>=0)currentPage=Math.floor(position/pageSize);}
   articles.forEach((article,i)=>{article.hidden=i!==index;});
   buttons.forEach((button,i)=>button.setAttribute("aria-current",i===index?"true":"false"));
+  if(updateHash&&missingNotice){missingNotice.remove();missingNotice=null;}
   renderPagination();
   if(updateHash&&articles[index].id&&location.hash!=="#"+encodeURIComponent(articles[index].id))history.pushState(null,"",location.pathname+location.search+"#"+encodeURIComponent(articles[index].id)); // pushState so Back returns to the previous post
-  if(window.matchMedia("(max-width:700px)").matches)reader.scrollIntoView({behavior:"smooth",block:"start"});
+  if(scrollToReader&&window.matchMedia("(max-width:700px)").matches)reader.scrollIntoView({behavior:"smooth",block:"start"});
  }
  articles.forEach((article,index)=>{
   const category=root.dataset.category||location.pathname.split("/").pop().replace(/\.html?$/,"");const meta=labelFor(article,category),button=document.createElement("button");button.type="button";button.className="nb-post-browser-item"+(category==="stocks"?" nb-post-browser-item-stocks":"");
@@ -148,7 +157,7 @@ function enhance(root){
   const copy=document.createElement("span");copy.className="nb-post-browser-item-copy";
   const titleLine=document.createElement("span");titleLine.dataset.postTitleLine="true";titleLine.style.cssText="display:flex;align-items:center;flex-wrap:wrap;gap:6px";const title=document.createElement("span");title.textContent=meta.title;titleLine.append(title);copy.append(titleLine);const statusMap={active:{label:document.documentElement.lang==="hi"?"सक्रिय / जारी":document.documentElement.lang==="te"?"యాక్టివ్ / కొనసాగుతోంది":"ACTIVE / RUNNING",border:"#16834a",bg:"#e8f5ec"},target_hit_closed:{label:document.documentElement.lang==="hi"?"लक्ष्य प्राप्त • ट्रेड बंद":document.documentElement.lang==="te"?"టార్గెట్ చేరింది • ట్రేడ్ ముగిసింది":"TARGET HIT & TRADE CLOSED",border:"#d69a19",bg:"#fff4d6"},stop_loss:{label:document.documentElement.lang==="hi"?"स्टॉप लॉस":document.documentElement.lang==="te"?"స్టాప్ లాస్":"STOP LOSS",border:"#d34b4b",bg:"#fdeaea"},trade_closed:{label:document.documentElement.lang==="hi"?"ट्रेड बंद":document.documentElement.lang==="te"?"ట్రేడ్ ముగిసింది":"TRADE CLOSED",border:"#737d86",bg:"#e1e4e8"},completed:{label:document.documentElement.lang==="hi"?"ट्रेड बंद":document.documentElement.lang==="te"?"ట్రేడ్ ముగిసింది":"TRADE CLOSED",border:"#737d86",bg:"#e1e4e8"},educational_chart:{label:document.documentElement.lang==="hi"?"शैक्षिक चार्ट":document.documentElement.lang==="te"?"విద్యా చార్ట్":"EDUCATIONAL CHART",border:"#477fc4",bg:"#dceafe"},market_view:{label:document.documentElement.lang==="hi"?"बाज़ार का नज़रिया":document.documentElement.lang==="te"?"మార్కెట్ వీక్షణ":"MARKET VIEW",border:"#8060b5",bg:"#e8defa"}};const status=statusMap[meta.tradeStatus];if(status){button.style.borderColor=status.border;button.style.borderLeft="5px solid "+status.border;button.style.background=status.bg;const chip=document.createElement("span");chip.dataset.tradeStatusChip="true";chip.textContent=status.label;chip.style.cssText="display:inline-block;padding:3px 7px;border-radius:12px;background:"+status.border+";color:#fff;font-size:.68rem;font-weight:800;white-space:normal";titleLine.append(chip);}const performance=formatPerformance(meta);if(performance){const metric=document.createElement("span");metric.className="nb-post-browser-performance";metric.dataset.tradePerformance="true";fillPerformanceMetric(metric,performance);button.append(metric);}
   const date=document.createElement("small");date.dataset.postDate="true";date.textContent=meta.date;date.hidden=!meta.date;copy.append(date);const tradeDates=document.createElement("span");tradeDates.dataset.tradeDatesSummary="true";tradeDates.style.cssText="display:grid;gap:3px;margin-top:5px;color:#46564c;font-size:.76rem;font-weight:500";meta.tradeDates.forEach(value=>{const line=document.createElement("small");line.textContent=value;line.style.cssText="display:block;color:#46564c;font-size:.76rem";tradeDates.append(line);});tradeDates.hidden=!meta.tradeDates.length;copy.append(tradeDates);button.append(copy);
-  button.addEventListener("click",()=>select(index,true));itemsWrap.append(button);buttons.push(button);
+  button.addEventListener("click",()=>select(index,true,true));itemsWrap.append(button);buttons.push(button);
  });
  // Post timestamps may be populated just after the browser list is built.
  // Keep each sidebar date synchronized with its article instead of taking a one-time snapshot.
@@ -177,8 +186,10 @@ function enhance(root){
  const layoutQuery=window.matchMedia("(min-width:1001px)");if(layoutQuery.addEventListener)layoutQuery.addEventListener("change",renderPagination);else if(layoutQuery.addListener)layoutQuery.addListener(renderPagination);
  new MutationObserver(renderPagination).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  let chosen=0;
- if(location.hash){const id=decodeURIComponent(location.hash.slice(1));const found=articles.findIndex(a=>a.id===id||a.querySelector("#"+CSS.escape(id)));if(found>=0)chosen=found;}
- select(chosen,false);
+ if(location.hash){const id=decodeURIComponent(location.hash.slice(1));const found=articles.findIndex(a=>a.id===id||a.querySelector("#"+CSS.escape(id)));if(found>=0)chosen=found;
+  // An old link to a post that no longer exists: say so instead of silently showing another post.
+  else if(!document.getElementById(id)){const gone=document.createElement("p");gone.className="nb-post-browser-empty";gone.setAttribute("role","status");gone.style.margin="0 0 12px";gone.textContent=document.documentElement.lang==="te"?"మీరు తెరిచిన పోస్ట్ ఇప్పుడు అందుబాటులో లేదు. తాజా పోస్ట్ చూపిస్తున్నాం.":document.documentElement.lang==="hi"?"आपने जो पोस्ट खोली वह अब उपलब्ध नहीं है। नवीनतम पोस्ट दिखाई जा रही है।":"The post you opened is no longer available. Showing the latest post.";reader.prepend(gone);missingNotice=gone;}}
+ select(chosen,false,Boolean(location.hash)&&chosen>0&&!root.dataset.browserReady);root.dataset.browserReady="1";
  window.addEventListener("popstate",()=>{const id=decodeURIComponent(location.hash.slice(1));const found=id?articles.findIndex(a=>a.id===id||a.querySelector("#"+CSS.escape(id))):0;if(found>=0)select(found,false);});
 }
 function watchPostRoot(root){

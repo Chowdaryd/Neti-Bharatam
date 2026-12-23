@@ -16,13 +16,10 @@
   ! Cache-Control
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
-# Scripts and styles: short cache so fixes reach visitors within minutes.
-/*.js
-  ! Cache-Control
-  Cache-Control: public, max-age=300, stale-while-revalidate=86400
-/*.css
-  ! Cache-Control
-  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+# Scripts and styles use the page rule above (max-age=0, must-revalidate): the
+# browser asks for a new copy on every visit and gets a tiny "not changed" reply
+# when there is none. Pages always arrive fresh, so an older cached script beside
+# a new page can break it right after an update.
 
 /admin.html
   ! Cache-Control
