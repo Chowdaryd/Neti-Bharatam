@@ -565,6 +565,20 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
   html{scroll-padding-top:calc(var(--nb-mobile-trending-height) + var(--nb-mobile-header-height) + 54px)}
 }
 
+/* Phones: logo, language buttons and a small Subscribe bell share one row and the
+   five main links sit below, so the header takes about half the height it did. */
+@media (max-width:760px){
+  .site-header{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px}
+  .site-header .brand{flex:1 1 0;min-width:0;justify-content:flex-start}
+  .site-header .brand img{width:100%;max-width:230px;height:auto;max-height:56px;object-fit:contain;object-position:left center}
+  .site-header .header-actions{display:contents}
+  .site-header .nb-language-switcher{order:1;margin:0;gap:1px}
+  .site-header .nb-language-switcher button{min-height:36px;padding:4px 7px;font-size:11px}
+  .site-header #nb-follow-launch{order:2;flex:0 0 40px;width:40px;min-height:40px;height:40px;padding:0;border-radius:50%;font-size:0;line-height:40px;text-align:center}
+  .site-header #nb-follow-launch::before{content:"🔔";font-size:18px}
+  .site-header .category-nav{order:3;flex:1 0 100%;width:100%}
+}
+
 /* Homepage dashboard: announcement first, performance, then market data. */
 .home-announcement{box-sizing:border-box;width:min(1320px,92%);margin:18px auto 20px;order:initial;flex:initial;max-width:1320px;animation:none}
 .home-announcement-label{animation:nb-announcement-blink 1s steps(2,end) infinite!important}
