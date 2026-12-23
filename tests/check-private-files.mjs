@@ -13,7 +13,7 @@ const matchesRoute = path => routes.include.some(rule => rule.endsWith("/*") ? p
 assert.ok(routes.include.length > 0 && routes.include.length + routes.exclude.length <= 100 && routes.include.every(rule => rule.length <= 100), "_routes.json must meet Cloudflare's limits");
 
 // Files the website really serves.
-const publicFile = name => /\.(html|css|svg|png|webp|txt|xml)$/.test(name) || ["config.js", "page.js", "script.js", "posts.js", "post-browser.js", "follow.js", "ticker.js", "_headers"].includes(name);
+const publicFile = name => /\.(html|css|svg|png|webp|txt|xml)$/.test(name) || ["config.js", "page.js", "script.js", "posts.js", "post-browser.js", "follow.js", "ticker.js", "live-pnl-note.js", "_headers"].includes(name);
 const publicDirs = new Set(["assets"]);
 const ignored = new Set([".git", "node_modules", "functions", "_routes.json"]);
 
