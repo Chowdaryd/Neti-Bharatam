@@ -20,7 +20,7 @@ const css=`
 .nb-post-browser-reader{min-width:0}
 .nb-post-browser-reader>.nifty-post,.nb-post-browser-reader>.nb-post-thread{margin:0}
 .nb-post-browser-empty{padding:18px;border:1px solid #dce7e0;border-radius:10px;background:#fff;color:#68776f}
-@media(max-width:700px){.nb-post-browser{grid-template-columns:minmax(0,1fr);gap:12px}.nb-post-browser-list{position:static;max-height:250px}.nb-post-browser-reader{min-width:0}}
+@media(max-width:700px){.nb-post-browser{grid-template-columns:minmax(0,1fr);gap:12px}.nb-post-browser-list{position:static;max-height:none;overflow:visible}.nb-post-browser-more{display:block;width:100%;min-height:44px;padding:9px 12px;border:1px solid #b9cbbf;border-radius:8px;background:#fff;color:#17613b;font:inherit;font-weight:700;cursor:pointer}.nb-post-browser-more[hidden]{display:none}.nb-post-browser-reader{min-width:0}}
 /* Desktop rules come after the base rules above: with equal specificity the later
    rule wins, so placed first they were cancelled and the page buttons stayed hidden. */
 @media(min-width:1001px){
@@ -105,6 +105,7 @@ function enhance(root){
  // Nifty keeps this list on a language change, so its labels are updated here.
  new MutationObserver(()=>{const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";heading.textContent=te?"పోస్టుల జాబితా":hi?"पोस्ट सूची":"Posts";filter.placeholder=te?"పోస్టుల పేర్లలో వెతకండి":hi?"पोस्ट खोजें":"Search posts";filter.setAttribute("aria-label",filter.placeholder);}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  const itemsWrap=document.createElement("div");itemsWrap.className="nb-post-browser-items";side.append(itemsWrap);
+ const moreButton=document.createElement("button");moreButton.type="button";moreButton.className="nb-post-browser-more";moreButton.hidden=true;side.append(moreButton);
  const pagination=document.createElement("nav");pagination.className="nb-post-browser-pagination";pagination.setAttribute("aria-label","Post pages");side.append(pagination);
  const reader=document.createElement("div");reader.className="nb-post-browser-reader";
  // Stories used to group older stories inside details; flatten those cards into the same selectable list.
@@ -114,12 +115,16 @@ function enhance(root){
  const buttons=[];
  const pageSize=7;let currentPage=0;let selectedIndex=0;let missingNotice=null;
  const isDesktop=()=>window.matchMedia("(min-width:1001px)").matches;
+ // Phones show the newest few posts and a "Show all" button instead of a small scrolling box.
+ const phoneQuery=window.matchMedia("(max-width:700px)"),phoneCount=4;let showAllPosts=false;
+ moreButton.addEventListener("click",()=>{showAllPosts=!showAllPosts;renderPagination();if(!showAllPosts)side.scrollIntoView({block:"start"});});
  const filteredIndexes=()=>buttons.map((button,index)=>({button,index})).filter(item=>!filter.value.trim()||item.button.textContent.toLocaleLowerCase().includes(filter.value.trim().toLocaleLowerCase())).map(item=>item.index);
  function renderPagination(){
   const matches=filteredIndexes(),totalPages=Math.max(1,Math.ceil(matches.length/pageSize));
   noMatch.hidden=matches.length>0;noMatch.textContent=document.documentElement.lang==="te"?"సరిపోలిన పోస్టులు లేవు.":document.documentElement.lang==="hi"?"कोई मिलती-जुलती पोस्ट नहीं मिली।":"No matching posts.";
   currentPage=Math.max(0,Math.min(currentPage,totalPages-1));
-  if(!isDesktop()){buttons.forEach((button,index)=>{button.hidden=!matches.includes(index);});pagination.hidden=true;pagination.replaceChildren();return;}
+  if(!isDesktop()){const canShorten=phoneQuery.matches&&!filter.value.trim()&&matches.length>phoneCount+1;const shorten=canShorten&&!showAllPosts;buttons.forEach((button,index)=>{const position=matches.indexOf(index);button.hidden=position<0||(shorten&&position>=phoneCount&&index!==selectedIndex);});moreButton.hidden=!canShorten;if(canShorten){const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";moreButton.setAttribute("aria-expanded",String(showAllPosts));moreButton.textContent=showAllPosts?(te?"తక్కువ చూపించండి":hi?"कम दिखाएँ":"Show fewer"):(te?"అన్ని పోస్టులు చూపించండి ("+matches.length+")":hi?"सभी पोस्ट दिखाएँ ("+matches.length+")":"Show all posts ("+matches.length+")");}pagination.hidden=true;pagination.replaceChildren();return;}
+  moreButton.hidden=true;
   const start=currentPage*pageSize,shown=new Set(matches.slice(start,start+pageSize));
   buttons.forEach((button,index)=>{button.hidden=!shown.has(index);});
   pagination.replaceChildren();pagination.hidden=matches.length<=pageSize;
@@ -184,6 +189,7 @@ function enhance(root){
  }
  filter.addEventListener("input",()=>{currentPage=0;const matches=filteredIndexes();if(isDesktop()&&matches.length&&!matches.includes(selectedIndex))select(matches[0],false);else renderPagination();});
  const layoutQuery=window.matchMedia("(min-width:1001px)");if(layoutQuery.addEventListener)layoutQuery.addEventListener("change",renderPagination);else if(layoutQuery.addListener)layoutQuery.addListener(renderPagination);
+ if(phoneQuery.addEventListener)phoneQuery.addEventListener("change",renderPagination);
  new MutationObserver(renderPagination).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  let chosen=0;
  if(location.hash){const id=decodeURIComponent(location.hash.slice(1));const found=articles.findIndex(a=>a.id===id||a.querySelector("#"+CSS.escape(id)));if(found>=0)chosen=found;

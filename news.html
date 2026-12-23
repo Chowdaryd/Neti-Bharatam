@@ -42,6 +42,9 @@
 .news-archive-card strong{display:block;line-height:1.5;font-size:18px}
 .news-archive-card small{display:block;margin-top:9px;color:var(--muted);font-size:14px}
 @media(max-width:600px){.news-archive{padding:14px 10px 24px}.news-archive-reader{height:78vh;min-height:520px}.news-archive-card{padding:13px}}
+/* Phones: the headlines and the article use the page itself, not small scrolling boxes. */
+@media(max-width:700px){.news-archive-list{max-height:none;overflow:visible}.news-archive-reader{height:auto;min-height:75vh;overflow:visible}.news-more-button{min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--green);font:inherit;font-weight:700;cursor:pointer}}
+@media(min-width:701px){.news-more-button{display:none}}
 </style>
   <link rel="icon" href="assets/netibharatam-logo.png">
   <link rel="canonical" href="https://neti-bharatam.pages.dev/news">
@@ -197,12 +200,16 @@
   filteredPosts=term?posts.filter(post=>[post.title,post.title_te,post.title_hi,post.body,post.body_te,post.body_hi].some(value=>String(value||"").toLocaleLowerCase().includes(term))):posts.slice();
   currentPage=1;renderList();renderPagination();
  };
+ // Phones show the first headlines of a page and a button for the rest, so the article below is not far away.
+ const phoneQuery=window.matchMedia("(max-width:700px)"),phoneCount=6;let showAllHeadlines=false;
+ phoneQuery.addEventListener?.("change",()=>{if(feedPosts)renderFeed();});
  const renderList=()=>{
   root.replaceChildren();
   if(!filteredPosts.length){const p=document.createElement("p");p.className="news-archive-empty";p.textContent=searchInput.value.trim()?label("No matching news found in the last 3 days.","గత 3 రోజుల్లో ఈ పదానికి సరిపోయే వార్తలు లేవు.","पिछले 3 दिनों में इस कीवर्ड से मेल खाती खबर नहीं मिली।"):label("No news articles have been published yet.","ఇంకా వార్తలు ప్రచురించలేదు.","अभी तक समाचार प्रकाशित नहीं हुए हैं।");root.append(p);pagination.replaceChildren();searchCount.textContent=searchInput.value.trim()?label("0 matching articles","0 సరిపోలిన వార్తలు","0 मिलते-जुलते लेख"):"";return;}
   searchCount.textContent=searchInput.value.trim()?label(filteredPosts.length+" matching articles","మొత్తం "+filteredPosts.length+" వార్తలు","कुल "+filteredPosts.length+" लेख"):label(filteredPosts.length+" articles from the last 3 days","గత 3 రోజుల్లో "+filteredPosts.length+" వార్తలు","पिछले 3 दिनों के "+filteredPosts.length+" लेख");
   const pagePosts=filteredPosts.slice((currentPage-1)*pageSize,currentPage*pageSize);
-  pagePosts.forEach(post=>{const button=document.createElement("button");button.type="button";button.className="news-archive-card";button.dataset.slug=post.slug;button.setAttribute("aria-current",String(post.slug===selectedSlug));button.style.cssText="width:100%;text-align:left;font:inherit;cursor:pointer";
+  const shorten=phoneQuery.matches&&!showAllHeadlines&&pagePosts.length>phoneCount+1;
+  pagePosts.forEach((post,index)=>{if(shorten&&index>=phoneCount&&post.slug!==selectedSlug)return;const button=document.createElement("button");button.type="button";button.className="news-archive-card";button.dataset.slug=post.slug;button.setAttribute("aria-current",String(post.slug===selectedSlug));button.style.cssText="width:100%;text-align:left;font:inherit;cursor:pointer";
    const term=String(searchInput.value||"").trim();
    const headline=(lang()==="hi"?post.title_hi:lang()==="te"?post.title_te:"")||post.title_en||post.title;
    const strong=document.createElement("strong");appendHighlighted(strong,headline,term);
@@ -210,6 +217,7 @@
    if(term){const excerpt=matchingExcerpt(post,term);if(excerpt){const preview=document.createElement("span");preview.className="news-match-excerpt";appendHighlighted(preview,excerpt,term);button.append(preview);}}
    button.addEventListener("click",()=>{showArticle(post);revealArticle();});root.append(button);
   });
+  if(shorten){const more=document.createElement("button");more.type="button";more.className="news-more-button";more.textContent=label("Show all "+pagePosts.length+" headlines","మొత్తం "+pagePosts.length+" వార్తలు చూపించండి","सभी "+pagePosts.length+" सुर्खियाँ दिखाएँ");more.addEventListener("click",()=>{showAllHeadlines=true;const next=root.querySelectorAll(".news-archive-card").length;renderList();root.querySelectorAll(".news-archive-card")[next]?.focus({preventScroll:true});});root.append(more);}
   renderPagination();
  };
  // Listen before the first request so a click during loading is not lost.
