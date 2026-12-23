@@ -9,7 +9,7 @@ const BLOCKED_FILES = new Set([
   "/cloudflare-worker.js", "/wrangler.toml", "/package.json", "/package-lock.json",
   "/WORKER-DEPLOYMENT.md", "/cloudflare-migration.sql", "/follow-migration.sql", "/_routes.json"
 ]);
-const BLOCKED_FOLDERS = ["/quiz-bank/", "/stories/", "/science/", "/maths/", "/migrations/", "/tests/", "/opstra-sync-extension/", "/functions/", "/.github/"];
+const BLOCKED_FOLDERS = ["/quiz-bank/", "/stories/", "/science/", "/maths/", "/migrations/", "/tests/", "/opstra-sync-extension/", "/opstra-pnl-extension/", "/functions/", "/.github/"];
 
 export function isBlockedPath(pathname) {
   const path = decodeURIComponent(String(pathname || "/")).replace(/\/{2,}/g, "/");

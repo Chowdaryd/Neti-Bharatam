@@ -16,6 +16,7 @@
     "/migrations/*",
     "/tests/*",
     "/opstra-sync-extension/*",
+    "/opstra-pnl-extension/*",
     "/functions/*",
     "/.github/*"
   ],
