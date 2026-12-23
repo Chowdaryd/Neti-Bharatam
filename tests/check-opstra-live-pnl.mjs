@@ -210,6 +210,8 @@ assert.deepEqual(JSON.parse(JSON.stringify(parsePortfolioJson(paperJson, "paper"
   { portfolio: "paper", underlying: "BANKNIFTY", name: "BN strangle", total_pnl: -2310.75, expiry_month: "Feb", open: true }
 ]);
 assert.deepEqual(JSON.parse(JSON.stringify(parsePortfolioJson({ data: [] }, "paper"))), []);
+assert.deepEqual(JSON.parse(JSON.stringify(parsePortfolioJson({ data: [null, { ticker: "NIFTY" }, { ticker: "NIFTY", strategyName: "Nifty-Feb", totalPNL: null }, { ticker: "NIFTY", strategyName: "Nifty-Feb", totalPNL: "" }, { ticker: "NIFTY", strategyName: "Nifty-Feb", tradestatus: "OPEN", totalPNL: "250.5" }] }, "real"))),
+  [{ portfolio: "real", underlying: "NIFTY", name: "Nifty-Feb", total_pnl: 250.5, expiry_month: "Feb", open: true }], "a missing P&L is never sent as 0");
 assert.deepEqual(JSON.parse(JSON.stringify(parsePortfolioJson(null, "paper"))), []);
 assert.match(content, /const PORTFOLIOS = \["real", "paper"\]/, "both Real and Paper portfolios are read");
 assert.match(content, /already sends to this month's thread/, "a month open in both portfolios is sent once (Real first)");

@@ -78,7 +78,9 @@
   function parsePortfolioJson(json, portfolio) {
     const list = json && Array.isArray(json.data) ? json.data : [];
     return list.map(item => {
-      const pnl = Number(item && item.totalPNL);
+      const raw = item && item.totalPNL;
+      // A missing P&L is skipped, never sent as ₹0.
+      const pnl = typeof raw === "number" || (typeof raw === "string" && raw.trim() !== "") ? Number(raw) : NaN;
       if (!item || !/^(BANKNIFTY|NIFTY|SENSEX)$/i.test(item.ticker || "") || !Number.isFinite(pnl)) return null;
       const legs = (Array.isArray(item.positions) ? item.positions : []).map(p => String(p && p.expiry || "") + " " + String(p && p.strike || "") + " " + String(p && p.optiontype || "")).join("\n");
       const name = String(item.strategyName || "").trim();

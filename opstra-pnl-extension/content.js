@@ -128,7 +128,7 @@
   }
   const PORTFOLIOS = ["real", "paper"];
   let opstraUser = "";
-  async function portfolioData() {
+  async function portfolioData(retried) {
     if (!opstraUser) {
       const session = await fetch("/api/session/", { credentials: "include" }).then(r => r.ok ? r.json() : null).catch(() => null);
       opstraUser = session && typeof session.sub === "string" ? session.sub : "";
@@ -143,8 +143,13 @@
       read++;
       rows.push(...window.NBOpstra.parsePortfolioJson(json, portfolio));
     }
-    if (!read) opstraUser = "";   // logged out or a new login: look the user up again next time
-    return read ? rows : null;
+    if (!read) {
+      // Logged out, or logged in again as someone else: look the user up again (once).
+      const hadUser = !!opstraUser;
+      opstraUser = "";
+      return hadUser && !retried ? portfolioData(true) : null;
+    }
+    return rows;
   }
   function sendReading(reading) {
     return new Promise(resolve => chrome.runtime.sendMessage({ type: "opstra-pnl", reading }, response => {
