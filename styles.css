@@ -897,3 +897,24 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
   .digital-performance .visitor-note strong{font-size:12px}
   .digital-performance .visitor-note small{font-size:10px}
 }
+
+
+/* Desktop, laptop and tablet header: the logo keeps its own width and the menu,
+   Subscribe button and language buttons wrap onto a second line when they do not
+   fit, instead of squeezing the logo to nothing or widening the page. */
+@media (min-width:761px){
+  .site-header{flex-wrap:nowrap;gap:clamp(12px,1.6vw,28px);padding:10px clamp(14px,2.4vw,60px)}
+  .site-header .brand{flex:0 0 clamp(150px,17vw,320px)}
+  .site-header .brand img{width:100%;height:auto;max-height:88px}
+  .site-header .header-actions{flex:1 1 0;min-width:0;flex-wrap:wrap;gap:8px 12px}
+  .site-header .category-nav{flex-wrap:wrap;gap:8px clamp(6px,.8vw,14px)}
+  .site-header .nb-language-switcher{margin-left:0}
+}
+@media (min-width:761px) and (max-width:1700px){
+  .site-header .nav-button{min-height:42px;padding:8px 11px;gap:6px;font-size:13px}
+  .site-header #nb-follow-launch{padding:9px 13px;font-size:13px}
+}
+/* page.js measures the pinned strips, so the section links always sit right below them. */
+@media (min-width:701px){
+  .section-subnav-wrap{top:calc(var(--nb-trending-height,42px) + var(--nb-header-height,82px))}
+}
