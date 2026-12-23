@@ -45,5 +45,32 @@
     const minutes = Number(parts.hour) * 60 + Number(parts.minute);
     return minutes >= 555 && minutes <= 935;
   }
-  root.NBOpstra = { parseOpstraText, nseMarketOpen };
+  // Month named in a strategy name: "Nifty-January" -> Jan, "Nifty-Feb" -> Feb.
+  function monthFromName(name) {
+    const words = String(name || "").split(/[^A-Za-z]+/).filter(Boolean).map(w => w.toLowerCase());
+    const FULL = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+    const found = new Set();
+    for (const word of words) {
+      const index = FULL.findIndex((full, i) => word === full || word === MONTHS[i].toLowerCase() || (i === 8 && word === "sept"));
+      if (index >= 0) found.add(MONTHS[index]);
+    }
+    return found.size === 1 ? [...found][0] : null;
+  }
+  // One collapsed row of Opstra's Options Portfolio, as its innerText:
+  // "NIFTY / 08-Dec-2026 11:44 / 25663 (-0.42%) / Nifty-January / ₹ +15704.00".
+  // The month comes from the strategy name, or from the legs if those are given.
+  function parsePortfolioRowText(text, legsText = "") {
+    const lines = String(text || "").split(/\n+/).map(line => line.trim()).filter(Boolean);
+    const underlyingIndex = lines.findIndex(line => /^(BANKNIFTY|NIFTY|SENSEX)$/.test(line));
+    const dateIndex = lines.findIndex(line => /^\d{1,2}-[A-Za-z]{3}-\d{4}(?:\s+\d{1,2}:\d{2})?$/.test(line));
+    const pnlIndex = lines.findIndex(line => /^₹/.test(line));
+    if (underlyingIndex < 0 || dateIndex < 0 || pnlIndex < 0) return null;
+    const pnlMatch = lines[pnlIndex].match(new RegExp("^(" + VALUE + ")$"));
+    if (!pnlMatch) return null;
+    const between = lines.slice(dateIndex + 1, pnlIndex).filter(line => !/^[0-9][0-9.,]*\s*\(.*\)$/.test(line));
+    const name = between[between.length - 1] || "";
+    const expiryMonth = monthFromName(name) || parseOpstraText(legsText).expiry_month;
+    return { underlying: lines[underlyingIndex], name, total_pnl: toNumber(pnlMatch[1]), expiry_month: expiryMonth };
+  }
+  root.NBOpstra = { parseOpstraText, parsePortfolioRowText, monthFromName, nseMarketOpen };
 })(typeof window !== "undefined" ? window : globalThis);

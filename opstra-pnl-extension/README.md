@@ -11,7 +11,12 @@ Copies the **Total P&L** that Opstra shows for an open paper-trade strategy to t
 2. On the PC that runs Opstra: Chrome → `chrome://extensions` → Developer mode → Load unpacked → choose this `opstra-pnl-extension` folder.
 3. Open the extension's **Options**, paste the same sync key, Save.
 
-## Daily use
+## Daily use: Portfolio page (recommended, one tab for every trade)
+Open Opstra → **Portfolio** (Real Portfolio) and leave that tab open. Every minute during market hours the extension clicks Opstra's REFRESH and sends each **open** (green dot) trade's P&L to its thread. Closed (red dot) trades and the overall "Portfolio P&L" are never sent. The month comes from the strategy name, so keep the month in it ("Nifty-January", "Nifty-Feb"). A **Send all P&L to NetiBharatam** button at the bottom-left sends everything once at any time.
+
+If the Portfolio page comes up blank (Opstra does that when the page is reloaded), the extension goes to Home and clicks Portfolio by itself.
+
+## Daily use: one strategy page
 Open the strategy in Opstra (Builder → your saved strategy, e.g. "Nifty-January") and leave that tab open in Chrome during market hours (Mon–Fri 9:15 AM–3:35 PM IST).
 
 Opstra's strategy page does not refresh its prices by itself, so the extension reloads that tab once a minute, reads Total P&L and sends it only when it changed. It never reloads while you are clicking or typing in the tab (it waits until 3 minutes after your last action), so editing a strategy is safe. Options shows the last result.
