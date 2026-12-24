@@ -48,7 +48,9 @@ function aiReply(mode, prompt) {
   if (mode === "down") throw new Error("AI unavailable");
   if (mode === "broken") return { response: "Sorry, no." };
   const id = ++aiCount, theme = (prompt.match(/date (\d{4}-\d{2}-\d{2})/) || [])[1];
-  return { response: `TITLE_EN: AI ${weekday(theme)} story ${id}\nTITLE_TE: ఏఐ కథ ${id}\nBODY_EN:\n${lines("English line " + id, 21)}\nEND_BODY_EN\nBODY_TE:\n${lines("తెలుగు వాక్యం " + id, 21)}\nEND_BODY_TE\n` };
+  // Every reply is about something else, as real stories are: its words are its own.
+  const own = [..."pqrst"].map(letter => letter + String(id).padStart(4, "0").replace(/\d/g, digit => "abcdefghij"[digit]) + "o").join(" ");
+  return { response: `TITLE_EN: AI ${weekday(theme)} story ${id} ${own}\nTITLE_TE: ఏఐ కథ ${id}\nBODY_EN:\n${lines(own, 21)}\nEND_BODY_EN\nBODY_TE:\n${lines("తెలుగు వాక్యం " + id, 21)}\nEND_BODY_TE\n` };
 }
 const tokenHash = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("a".repeat(64)))).toString("hex");
 const themeOf = title => bank.stories.find(item => item.title_en === title)?.weekday || (title.match(/^AI (\w{3}) story/) || [])[1] || null;
