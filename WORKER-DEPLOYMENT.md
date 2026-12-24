@@ -25,7 +25,7 @@ The Wrangler configuration preserves the existing Worker name, D1 binding, Worke
 | PIB news sync, US jobs data, news archive cleanup | every 15 minutes |
 | Weekly quiz draft | Sundays 4 PM, retried each quarter hour |
 | Stories / Science / Maths publish | 4 PM / 5 PM / 6 PM, retried at minutes 0–8 |
-| Education 60-day cleanup, rate-limit cleanup, cron/audit log retention | daily at 00:15 |
+| Education three-month cleanup, rate-limit cleanup, cron/audit log retention | daily at 00:15 |
 
 Do not add an empty `crons = []` array: that would remove the trigger.
 

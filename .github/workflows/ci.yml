@@ -37,6 +37,8 @@ jobs:
         run: npm run test:d1-query-savings
       - name: Verify D1 read throttling guards
         run: npm run test:d1-reads
+      - name: Verify Education never repeats a topic and keeps three months
+        run: npm run test:education-repeats
       - name: Verify junk query parameters cannot bypass the API cache
         run: npm run test:cache-keys
       - name: Verify contextual Hindi and Telugu translations
