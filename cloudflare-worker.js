@@ -2657,12 +2657,14 @@ async function buildQuizFromStories(env,weekStart) {
   }
   return {week_start:weekStart,questions,source_stories:sets.filter((set,i)=>take[i]).map(set=>set.title),from_stories:true};
 }
-export async function generateWeeklyQuiz(env,date=new Date()) {
+// reload: an explicit Admin request to read the file again and replace a draft that
+// is already saved, so a mistake found in Sunday's review can be corrected.
+export async function generateWeeklyQuiz(env,date=new Date(),{reload=false}={}) {
   await ensureQuizSchema(env);
   const weekStart=quizWeekStart(date);
-  const existing=await env.DB.prepare("SELECT id,status FROM weekly_quizzes WHERE week_start=?").bind(weekStart).first();
+  const existing=await env.DB.prepare("SELECT id,status,questions_json FROM weekly_quizzes WHERE week_start=?").bind(weekStart).first();
   if(existing?.status==="published") return {generated:false,already_published:true,week_start:weekStart};
-  if(existing?.status==="draft") return {generated:false,already_prepared:true,week_start:weekStart};
+  if(existing?.status==="draft"&&!reload) return {generated:false,already_prepared:true,week_start:weekStart};
   // Weekly quiz questions are prepared and reviewed in a GitHub bank.
   // This path intentionally makes no Workers AI calls, so Sunday preparation
   // remains available even when the free Workers AI allocation is exhausted.
@@ -2684,8 +2686,12 @@ export async function generateWeeklyQuiz(env,date=new Date()) {
   if(bank?.week_start!==weekStart) throw new Error("Quiz bank week_start must match "+weekStart+".");
   const questions=Array.isArray(bank)?bank:bank?.questions;
   if(!validQuizQuestions(questions)) throw new Error("The prepared quiz bank must contain exactly 25 complete bilingual questions, each with four bilingual options and a valid answer index.");
-  await env.DB.prepare("INSERT INTO weekly_quizzes (week_start,questions_json,status) VALUES (?,?,'draft') ON CONFLICT(week_start) DO UPDATE SET questions_json=excluded.questions_json,status='draft' WHERE weekly_quizzes.status<>'published'").bind(weekStart,JSON.stringify(questions)).run();
-  return {generated:true,published:false,draft:true,week_start:weekStart,question_count:questions.length,source:bank.from_stories?"Questions of this week's stories":"GitHub prepared quiz bank",source_story_count:Array.isArray(bank.source_stories)?bank.source_stories.length:7};
+  const questionsJson=JSON.stringify(questions);
+  if(existing?.questions_json===questionsJson) return {generated:false,already_prepared:true,unchanged:true,week_start:weekStart};
+  const saved=await env.DB.prepare("INSERT INTO weekly_quizzes (week_start,questions_json,status) VALUES (?,?,'draft') ON CONFLICT(week_start) DO UPDATE SET questions_json=excluded.questions_json,status='draft' WHERE weekly_quizzes.status<>'published'").bind(weekStart,questionsJson).run();
+  // The 8:00 PM job published the quiz while the file was being read.
+  if(Number(saved.meta?.changes||0)===0) return {generated:false,already_published:true,week_start:weekStart};
+  return {generated:true,published:false,draft:true,replaced:existing?.status==="draft",week_start:weekStart,question_count:questions.length,source:bank.from_stories?"Questions of this week's stories":"GitHub prepared quiz bank",source_story_count:Array.isArray(bank.source_stories)?bank.source_stories.length:7};
 }
 
 
@@ -4034,8 +4040,12 @@ export default {
           if(clock.weekday!=="Sun" || minutes<960) return json({error:"Manual quiz generation is available only after 4:00 PM IST on Sunday."},403,allowedOrigin);
           const weekStart=quizWeekStart(), existing=await env.DB.prepare("SELECT status FROM weekly_quizzes WHERE week_start=?").bind(weekStart).first();
           if(existing?.status==="published") return json({error:"This week's quiz is already published."},409,allowedOrigin);
-          if(existing?.status==="draft") return json({success:true,already_prepared:true,week_start:weekStart},200,allowedOrigin);
-          try { return json({success:true,...await generateWeeklyQuiz(env)},200,allowedOrigin); }
+          // Reads the file again even when a draft exists. If that fails, the saved draft stays.
+          try {
+            const result=await generateWeeklyQuiz(env,new Date(),{reload:true});
+            if(result.already_published) return json({error:"This week's quiz is already published."},409,allowedOrigin);
+            return json({success:true,...result},200,allowedOrigin);
+          }
           catch(error) { console.error("Manual weekly quiz draft generation failed:",error); return json({error:error?.message||"Weekly quiz draft generation failed."},502,allowedOrigin); }
         }
 

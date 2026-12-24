@@ -35,8 +35,9 @@ The `questions` array must contain exactly 25 questions. `source_stories` should
 1. Prepare questions using only the Stories actually published during that week. Do not assume a Story exists for every calendar day; record the exact source Story titles in `source_stories`.
 2. Review factual accuracy, Telugu/English meaning alignment, age suitability (8–15), and duplicate questions.
 3. Add the dated JSON file to this folder before Sunday 4:00 PM IST.
-4. At 4:00 PM IST, the Worker loads the bank and saves it as an Admin-reviewable D1 draft. The Admin's **Generate / Retry Draft** action can retry loading the same file after 4:00 PM.
+4. At 4:00 PM IST, the Worker loads the bank and saves it as an Admin-reviewable D1 draft. The Admin's **Generate / Retry Draft** action reads the file again after 4:00 PM.
 5. Review the 25 questions in Admin. The scheduled job publishes the draft by itself at 8:00 PM IST, with retries until 8:10 PM. **Publish Prepared Quiz** stays available if the job fails.
+6. To correct a question after 4:00 PM, edit the dated JSON file on `main`, wait 5 minutes (GitHub caches the file), then press **Generate / Retry Draft**. The saved draft is replaced with the corrected file. If the file cannot be read or is invalid, the saved draft stays. A published quiz is never replaced.
 
 The quiz preparation path does not call Workers AI and does not consume Workers AI neurons.
 

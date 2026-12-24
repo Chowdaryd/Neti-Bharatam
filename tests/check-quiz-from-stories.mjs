@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
 
 const question = (label, i) => ({ en: label + " question " + i, te: label + " ప్రశ్న " + i, options: [0, 1, 2, 3].map(n => ({ en: "Option " + n, te: "ఎంపిక " + n })), answer: i % 4 });
 const files = {};
@@ -41,7 +42,19 @@ function setup() {
     .run(title, "[[EN]]" + title + "[[TE]]కథ", new Date(istTime + ":00+05:30").toISOString().slice(0, 19).replace("T", " "));
   const quiz = week => sqlite.prepare("SELECT status,questions_json FROM weekly_quizzes WHERE week_start=?").get(week);
   const log = task => sqlite.prepare("SELECT status,details FROM cron_execution_log WHERE task=? AND status<>'started' ORDER BY id DESC LIMIT 1").get(task);
-  return { tick, story, quiz, log };
+  // Presses "Generate / Retry Draft" in Admin at the given India time, with a real session.
+  const press = async istTime => {
+    sqlite.exec("CREATE TABLE IF NOT EXISTS admin_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, token_hash TEXT, expires_at TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+    sqlite.prepare("INSERT INTO admin_sessions (token_hash,expires_at) VALUES (?,'2999-01-01 00:00:00')").run(createHash("sha256").update("a".repeat(64)).digest("hex"));
+    const RealDate = Date, now = RealDate.parse(istTime + ":00+05:30");
+    globalThis.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [now])); } static now() { return now; } };
+    try {
+      const origin = "https://neti-bharatam.pages.dev";
+      const response = await worker.fetch(new Request("https://api.test/admin/quiz/draft/generate", { method: "POST", headers: { Origin: origin, Authorization: "Bearer " + "a".repeat(64), "Content-Type": "application/json" }, body: "{}" }), { DB, ADMIN_TOKEN: "test" }, { waitUntil() {} });
+      return { status: response.status, ...await response.json() };
+    } finally { globalThis.Date = RealDate; }
+  };
+  return { tick, story, quiz, log, press };
 }
 
 // 1. A hand-made file: draft at 4:00 PM, not public before 8:00 PM, published at 8:00 PM.
@@ -97,6 +110,34 @@ assert.equal(day.quiz("2026-12-21"), undefined, "a GitHub error is not mistaken 
 files["2026-12-21"] = { week_start: "2026-12-21", questions: Array.from({ length: 25 }, (_, i) => question("File", i)) };
 await day.tick("2026-12-27T20:00");
 assert.equal(day.quiz("2026-12-21").status, "published");
+
+// 5b. Admin review: a corrected file replaces the saved draft, and nothing else can.
+day = setup();
+const fileQuiz = label => ({ week_start: "2026-12-21", questions: Array.from({ length: 25 }, (_, i) => question(label, i)) });
+const savedLabel = () => JSON.parse(day.quiz("2026-12-21").questions_json)[0].en;
+files["2026-12-21"] = fileQuiz("Mistake");
+await day.tick("2026-12-27T16:00");
+assert.equal((await day.press("2026-12-27T15:30")).status, 403, "closed before 4:00 PM");
+let result = await day.press("2026-12-27T16:30");
+assert.equal(result.unchanged, true, "the same file changes nothing");
+files["2026-12-21"] = { week_start: "2026-12-21", questions: [] };
+assert.equal((await day.press("2026-12-27T17:00")).status, 502);
+files["2026-12-21"] = 500;
+assert.equal((await day.press("2026-12-27T17:01")).status, 502);
+assert.equal(savedLabel(), "Mistake question 0", "a broken or unreadable file keeps the saved draft");
+files["2026-12-21"] = fileQuiz("Corrected");
+await day.tick("2026-12-27T17:05");
+assert.equal(savedLabel(), "Mistake question 0", "cron jobs never replace a draft");
+result = await day.press("2026-12-27T17:10");
+assert.equal(result.status, 200);
+assert.equal(result.replaced, true);
+assert.equal(savedLabel(), "Corrected question 0");
+assert.equal(day.quiz("2026-12-21").status, "draft", "reloading does not publish");
+await day.tick("2026-12-27T20:00");
+assert.equal(day.quiz("2026-12-21").status, "published");
+files["2026-12-21"] = fileQuiz("Too late");
+assert.equal((await day.press("2026-12-27T20:05")).status, 409);
+assert.equal(savedLabel(), "Corrected question 0", "a published quiz is never replaced");
 
 // 6. Every stored question set is complete in English, Telugu and Hindi. A title that
 // is not in the story bank (yet) is printed: its questions would never be used.
