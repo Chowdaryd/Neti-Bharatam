@@ -2612,7 +2612,7 @@ function extractBilingual(value) {
   const m=s.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
   return m?{en:m[1].trim(),te:m[2].trim()}:{en:s,te:""};
 }
-// Builds the 25-question bilingual quiz from the six published stories of the week.
+// Reads one quiz-bank file: a week's hand-made quiz ("2026-12-21") or "story-questions".
 export async function fetchQuizBank(env,weekStart) {
   const privateRepo=String(env.QUIZ_BANK_REPO||"").trim();
   if(privateRepo) {
@@ -2627,7 +2627,37 @@ export async function fetchQuizBank(env,weekStart) {
   }
   return fetch("https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/quiz-bank/"+weekStart+".json",{headers:{"Accept":"application/json"},cf:{cacheTtl:60}});
 }
-async function generateWeeklyQuiz(env,date=new Date()) {
+// Fallback when no hand-made file exists for the week: takes the reviewed
+// questions stored for each story in quiz-bank/story-questions.json, using only
+// the stories really published from Monday to Saturday. No Workers AI calls.
+async function buildQuizFromStories(env,weekStart) {
+  const response=await fetchQuizBank(env,"story-questions");
+  if(!response.ok) throw new Error("the story question bank could not be read (HTTP "+response.status+")");
+  let bank;
+  try { bank=await response.json(); }
+  catch { throw new Error("quiz-bank/story-questions.json is not valid JSON"); }
+  const titleKey=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/\s+/g," ").trim();
+  const byTitle=new Map((bank?.stories||[]).map(item=>[titleKey(item.title_en),Array.isArray(item.questions)?item.questions:[]]));
+  // One indexed read of the week's stories (at most a handful of rows).
+  const posts=(await env.DB.prepare("SELECT title FROM posts WHERE category='stories' AND status='published' AND created_at>=? AND created_at<? ORDER BY created_at")
+    .bind(indiaDayStartUtc(weekStart),indiaDayStartUtc(datePlusDays(weekStart,6))).all()).results||[];
+  const titles=[...new Set(posts.map(post=>extractBilingual(post.title).en))];
+  const sets=titles.map(title=>({title,questions:byTitle.get(titleKey(title))||[]}));
+  // Share the 25 places evenly, then put the questions back in story order.
+  const take=sets.map(()=>0);
+  let total=0;
+  for(let added=true;added&&total<25;) {
+    added=false;
+    for(let i=0;i<sets.length&&total<25;i++) if(take[i]<sets[i].questions.length) { take[i]++;total++;added=true; }
+  }
+  const questions=sets.flatMap((set,i)=>set.questions.slice(0,take[i]));
+  if(questions.length<25) {
+    const without=sets.filter(set=>!set.questions.length).map(set=>set.title);
+    throw new Error("the week's "+titles.length+" published stories have only "+questions.length+" of 25 questions"+(without.length?"; no questions yet for: "+without.join(", "):""));
+  }
+  return {week_start:weekStart,questions,source_stories:sets.filter((set,i)=>take[i]).map(set=>set.title),from_stories:true};
+}
+export async function generateWeeklyQuiz(env,date=new Date()) {
   await ensureQuizSchema(env);
   const weekStart=quizWeekStart(date);
   const existing=await env.DB.prepare("SELECT id,status FROM weekly_quizzes WHERE week_start=?").bind(weekStart).first();
@@ -2640,25 +2670,29 @@ async function generateWeeklyQuiz(env,date=new Date()) {
   // to read the bank from a PRIVATE repository with GITHUB_TOKEN, so answers
   // are never public before the quiz. Without it, the public repo is used.
   const bankResponse=await fetchQuizBank(env,weekStart);
-  if(!bankResponse.ok) {
-    if(bankResponse.status===404) throw new Error("Prepared quiz bank is missing for week starting "+weekStart+". Add quiz-bank/"+weekStart+".json with 25 reviewed bilingual questions, then use Generate / Retry Draft in Admin.");
+  if(!bankResponse.ok&&bankResponse.status!==404) {
     throw new Error("Could not load the prepared quiz bank (HTTP "+bankResponse.status+"). Please retry from Admin.");
   }
   let bank;
-  try { bank=await bankResponse.json(); }
-  catch { throw new Error("The prepared quiz bank for "+weekStart+" is not valid JSON."); }
+  if(bankResponse.status===404) {
+    try { bank=await buildQuizFromStories(env,weekStart); }
+    catch(error) { throw new Error("Prepared quiz bank is missing for week starting "+weekStart+", and a quiz could not be made from this week's stories: "+(error?.message||error)+". Add quiz-bank/"+weekStart+".json with 25 reviewed bilingual questions, then use Generate / Retry Draft in Admin."); }
+  } else {
+    try { bank=await bankResponse.json(); }
+    catch { throw new Error("The prepared quiz bank for "+weekStart+" is not valid JSON."); }
+  }
   if(bank?.week_start!==weekStart) throw new Error("Quiz bank week_start must match "+weekStart+".");
   const questions=Array.isArray(bank)?bank:bank?.questions;
   if(!validQuizQuestions(questions)) throw new Error("The prepared quiz bank must contain exactly 25 complete bilingual questions, each with four bilingual options and a valid answer index.");
   await env.DB.prepare("INSERT INTO weekly_quizzes (week_start,questions_json,status) VALUES (?,?,'draft') ON CONFLICT(week_start) DO UPDATE SET questions_json=excluded.questions_json,status='draft' WHERE weekly_quizzes.status<>'published'").bind(weekStart,JSON.stringify(questions)).run();
-  return {generated:true,published:false,draft:true,week_start:weekStart,question_count:questions.length,source:"GitHub prepared quiz bank",source_story_count:Array.isArray(bank.source_stories)?bank.source_stories.length:7};
+  return {generated:true,published:false,draft:true,week_start:weekStart,question_count:questions.length,source:bank.from_stories?"Questions of this week's stories":"GitHub prepared quiz bank",source_story_count:Array.isArray(bank.source_stories)?bank.source_stories.length:7};
 }
 
 
 // Publish the prepared Sunday quiz automatically. The short retry window makes
 // the job resilient to a transient Cron/D1 failure around 8:00 PM IST.
 // The status-guarded UPDATE is idempotent: once published, later ticks do nothing.
-async function publishWeeklyQuizAutomatically(env,date=new Date()) {
+export async function publishWeeklyQuizAutomatically(env,date=new Date()) {
   await ensureQuizSchema(env);
   const weekStart=quizWeekStart(date);
   let quiz=await env.DB.prepare("SELECT id,questions_json,status FROM weekly_quizzes WHERE week_start=?").bind(weekStart).first();
@@ -3532,7 +3566,7 @@ export default {
       // Load the reviewed GitHub quiz bank once at 4 PM IST on Sunday.
       // Admin can retry manually after 4 PM if the bank is added or corrected.
       if (clock.weekday === "Sun" && hour === 16 && minute === 0) {
-        ctx.waitUntil(runCronTask(env, cron, "Weekly quiz draft generation", () => generateWeeklyQuiz(env)));
+        ctx.waitUntil(runCronTask(env, cron, "Weekly quiz draft generation", () => generateWeeklyQuiz(env, new Date(scheduledAt))));
       }
 
     }

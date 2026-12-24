@@ -1,0 +1,1744 @@
+{
+  "stories": [
+    {
+      "title_en": "Vikramarka and Betal: Four Brothers and a Lion",
+      "questions": [
+        {
+          "en": "What did the youngest brother know how to do?",
+          "te": "చిన్న తమ్ముడు ఏ విద్య నేర్చుకున్నాడు?",
+          "hi": "सबसे छोटे भाई ने कौन-सी विद्या सीखी थी?",
+          "options": [
+            {
+              "en": "Add flesh",
+              "te": "కండలు తెప్పించడం",
+              "hi": "मांस चढ़ाना"
+            },
+            {
+              "en": "Rebuild a skeleton",
+              "te": "అస్థిపంజరాన్ని తయారు చేయడం",
+              "hi": "कंकाल बनाना"
+            },
+            {
+              "en": "Give life to a body",
+              "te": "ప్రాణం పోయడం",
+              "hi": "प्राण डालना"
+            },
+            {
+              "en": "Add skin and hair",
+              "te": "చర్మం, వెంట్రుకలు తెప్పించడం",
+              "hi": "त्वचा और बाल लगाना"
+            }
+          ],
+          "answer": 2
+        },
+        {
+          "en": "Which animal did the old bone belong to?",
+          "te": "ఆ పాత ఎముక ఏ జంతువుది?",
+          "hi": "वह पुरानी हड्डी किस जानवर की थी?",
+          "options": [
+            {
+              "en": "A deer",
+              "te": "జింక",
+              "hi": "हिरण"
+            },
+            {
+              "en": "A bear",
+              "te": "ఎలుగుబంటి",
+              "hi": "भालू"
+            },
+            {
+              "en": "An elephant",
+              "te": "ఏనుగు",
+              "hi": "हाथी"
+            },
+            {
+              "en": "A lion",
+              "te": "సింహం",
+              "hi": "शेर (सिंह)"
+            }
+          ],
+          "answer": 3
+        },
+        {
+          "en": "According to Vikramarka, who was most to blame?",
+          "te": "విక్రమార్కుడి ప్రకారం అందరికంటే ఎక్కువ తప్పు ఎవరిది?",
+          "hi": "विक्रमार्क के अनुसार सबसे अधिक दोष किसका था?",
+          "options": [
+            {
+              "en": "The eldest brother",
+              "te": "పెద్ద అన్నది",
+              "hi": "सबसे बड़े भाई का"
+            },
+            {
+              "en": "The youngest brother",
+              "te": "చిన్న తమ్ముడిది",
+              "hi": "सबसे छोटे भाई का"
+            },
+            {
+              "en": "All four equally",
+              "te": "నలుగురిదీ సమానంగా",
+              "hi": "चारों का बराबर"
+            },
+            {
+              "en": "The second brother",
+              "te": "రెండో సోదరుడిది",
+              "hi": "दूसरे भाई का"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "Why was his blame greater than that of the others?",
+          "te": "మిగతావారికంటే అతని తప్పు ఎందుకు ఎక్కువ?",
+          "hi": "उसका दोष दूसरों से अधिक क्यों था?",
+          "options": [
+            {
+              "en": "He could see it was a lion, but still gave it life",
+              "te": "అది సింహమని కనిపిస్తున్నా ప్రాణం పోశాడు",
+              "hi": "उसे दिख रहा था कि वह शेर है, फिर भी उसने प्राण डाले"
+            },
+            {
+              "en": "He ran away from his brothers",
+              "te": "అన్నలను వదిలి పారిపోయాడు",
+              "hi": "वह भाइयों को छोड़कर भाग गया"
+            },
+            {
+              "en": "He had learnt nothing",
+              "te": "అతను ఏ విద్యా నేర్చుకోలేదు",
+              "hi": "उसने कुछ नहीं सीखा था"
+            },
+            {
+              "en": "He found the bone first",
+              "te": "ఎముకను ముందుగా అతనే చూశాడు",
+              "hi": "हड्डी सबसे पहले उसी को मिली थी"
+            }
+          ],
+          "answer": 0
+        },
+        {
+          "en": "What happened when Vikramarka answered Betal?",
+          "te": "విక్రమార్కుడు జవాబు చెప్పగానే ఏమైంది?",
+          "hi": "विक्रमार्क के उत्तर देते ही क्या हुआ?",
+          "options": [
+            {
+              "en": "The sage came to meet him",
+              "te": "ముని అతన్ని కలవడానికి వచ్చాడు",
+              "hi": "मुनि उससे मिलने आए"
+            },
+            {
+              "en": "Betal gave him gold",
+              "te": "బేతాళుడు అతనికి బంగారం ఇచ్చాడు",
+              "hi": "बेताल ने उसे सोना दिया"
+            },
+            {
+              "en": "Betal flew back to his tree",
+              "te": "బేతాళుడు మళ్లీ చెట్టు మీదకు ఎగిరిపోయాడు",
+              "hi": "बेताल उड़कर अपने पेड़ पर लौट गया"
+            },
+            {
+              "en": "The lion came back",
+              "te": "సింహం తిరిగి వచ్చింది",
+              "hi": "शेर वापस आ गया"
+            }
+          ],
+          "answer": 2
+        }
+      ]
+    },
+    {
+      "title_en": "Rudrama Devi: The Queen Who Ruled as Rudradeva Maharaja",
+      "questions": [
+        {
+          "en": "Which name did Rudrama Devi use in her inscriptions?",
+          "te": "రుద్రమదేవి తన శాసనాల్లో ఏ పేరును ఉపయోగించింది?",
+          "hi": "रुद्रमा देवी ने अपने शिलालेखों में कौन-सा नाम इस्तेमाल किया?",
+          "options": [
+            {
+              "en": "Virabhadra",
+              "te": "వీరభద్రుడు",
+              "hi": "वीरभद्र"
+            },
+            {
+              "en": "Rudradeva Maharaja",
+              "te": "రుద్రదేవ మహారాజు",
+              "hi": "रुद्रदेव महाराज"
+            },
+            {
+              "en": "Prataparudra",
+              "te": "ప్రతాపరుద్రుడు",
+              "hi": "प्रतापरुद्र"
+            },
+            {
+              "en": "Ganapatideva",
+              "te": "గణపతిదేవుడు",
+              "hi": "गणपतिदेव"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "What is Orugallu, the Kakatiya capital, called today?",
+          "te": "కాకతీయుల రాజధాని ఓరుగల్లును నేడు ఏమని పిలుస్తారు?",
+          "hi": "काकतीयों की राजधानी ओरुगल्लु को आज क्या कहते हैं?",
+          "options": [
+            {
+              "en": "Vijayawada",
+              "te": "విజయవాడ",
+              "hi": "विजयवाड़ा"
+            },
+            {
+              "en": "Tirupati",
+              "te": "తిరుపతి",
+              "hi": "तिरुपति"
+            },
+            {
+              "en": "Warangal",
+              "te": "వరంగల్",
+              "hi": "वारंगल"
+            },
+            {
+              "en": "Hyderabad",
+              "te": "హైదరాబాద్",
+              "hi": "हैदराबाद"
+            }
+          ],
+          "answer": 2
+        },
+        {
+          "en": "Who chose Rudrama Devi to lead the kingdom?",
+          "te": "రాజ్యాన్ని నడిపించడానికి రుద్రమదేవిని ఎవరు ఎంచుకున్నారు?",
+          "hi": "राज्य चलाने के लिए रुद्रमा देवी को किसने चुना?",
+          "options": [
+            {
+              "en": "Ambadeva",
+              "te": "అంబదేవుడు",
+              "hi": "अंबदेव ने"
+            },
+            {
+              "en": "King Mahadeva of Devagiri",
+              "te": "దేవగిరి రాజు మహాదేవుడు",
+              "hi": "देवगिरि के राजा महादेव ने"
+            },
+            {
+              "en": "Her husband, Virabhadra",
+              "te": "ఆమె భర్త వీరభద్రుడు",
+              "hi": "उनके पति वीरभद्र ने"
+            },
+            {
+              "en": "Her father, Ganapatideva",
+              "te": "ఆమె తండ్రి గణపతిదేవుడు",
+              "hi": "उनके पिता गणपतिदेव ने"
+            }
+          ],
+          "answer": 3
+        },
+        {
+          "en": "How did she make Warangal Fort stronger?",
+          "te": "ఆమె ఓరుగల్లు కోటను ఎలా బలపరిచింది?",
+          "hi": "उन्होंने वारंगल के किले को कैसे मज़बूत किया?",
+          "options": [
+            {
+              "en": "She built it again in wood",
+              "te": "కోటను కర్రతో మళ్లీ కట్టించింది",
+              "hi": "उसे लकड़ी से दोबारा बनवाया"
+            },
+            {
+              "en": "She raised the stone wall and added 45 bastions",
+              "te": "రాతి గోడను ఎత్తు పెంచి 45 బురుజులు చేర్చింది",
+              "hi": "पत्थर की दीवार ऊँची की और 45 बुर्ज जोड़े"
+            },
+            {
+              "en": "She removed the moat",
+              "te": "కందకాన్ని తీసేయించింది",
+              "hi": "खाई हटवा दी"
+            },
+            {
+              "en": "She moved the fort to a hill",
+              "te": "కోటను కొండపైకి మార్చింది",
+              "hi": "किले को पहाड़ी पर ले गईं"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "Whom did she adopt as her heir?",
+          "te": "ఆమె ఎవరిని వారసుడిగా దత్తత తీసుకుంది?",
+          "hi": "उन्होंने किसे गोद लेकर उत्तराधिकारी बनाया?",
+          "options": [
+            {
+              "en": "Her grandson Prataparudra",
+              "te": "మనవడు ప్రతాపరుద్రుడిని",
+              "hi": "अपने नाती प्रतापरुद्र को"
+            },
+            {
+              "en": "The chief Ambadeva",
+              "te": "సామంతుడు అంబదేవుడిని",
+              "hi": "सामंत अंबदेव को"
+            },
+            {
+              "en": "King Mahadeva",
+              "te": "రాజు మహాదేవుడిని",
+              "hi": "राजा महादेव को"
+            },
+            {
+              "en": "Her general Mallikarjuna",
+              "te": "సేనాని మల్లికార్జునుడిని",
+              "hi": "अपने सेनापति मल्लिकार्जुन को"
+            }
+          ],
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "title_en": "How India Wrote Its Constitution",
+      "questions": [
+        {
+          "en": "Who was the chairman of the Drafting Committee?",
+          "te": "ముసాయిదా కమిటీ అధ్యక్షుడు ఎవరు?",
+          "hi": "प्रारूप समिति के अध्यक्ष कौन थे?",
+          "options": [
+            {
+              "en": "Prem Behari Narain Raizada",
+              "te": "ప్రేమ్ బిహారీ నారాయణ్ రాయ్‌జాదా",
+              "hi": "प्रेम बिहारी नारायण रायज़ादा"
+            },
+            {
+              "en": "Dr. Rajendra Prasad",
+              "te": "డాక్టర్ రాజేంద్ర ప్రసాద్",
+              "hi": "डॉ. राजेंद्र प्रसाद"
+            },
+            {
+              "en": "Dr. B. R. Ambedkar",
+              "te": "డాక్టర్ బి. ఆర్. అంబేద్కర్",
+              "hi": "डॉ. बी. आर. अंबेडकर"
+            },
+            {
+              "en": "Nandalal Bose",
+              "te": "నందలాల్ బోస్",
+              "hi": "नंदलाल बोस"
+            }
+          ],
+          "answer": 2
+        },
+        {
+          "en": "When did the Constitution of India come into force?",
+          "te": "భారత రాజ్యాంగం ఎప్పుడు అమల్లోకి వచ్చింది?",
+          "hi": "भारत का संविधान कब लागू हुआ?",
+          "options": [
+            {
+              "en": "26 November 1949",
+              "te": "1949 నవంబరు 26",
+              "hi": "26 नवंबर 1949"
+            },
+            {
+              "en": "15 August 1947",
+              "te": "1947 ఆగస్టు 15",
+              "hi": "15 अगस्त 1947"
+            },
+            {
+              "en": "9 December 1946",
+              "te": "1946 డిసెంబరు 9",
+              "hi": "9 दिसंबर 1946"
+            },
+            {
+              "en": "26 January 1950",
+              "te": "1950 జనవరి 26",
+              "hi": "26 जनवरी 1950"
+            }
+          ],
+          "answer": 3
+        },
+        {
+          "en": "What do we celebrate on 26 November?",
+          "te": "నవంబరు 26న మనం ఏ దినోత్సవాన్ని జరుపుకుంటాం?",
+          "hi": "26 नवंबर को हम कौन-सा दिवस मनाते हैं?",
+          "options": [
+            {
+              "en": "Constitution Day",
+              "te": "రాజ్యాంగ దినోత్సవం",
+              "hi": "संविधान दिवस"
+            },
+            {
+              "en": "Independence Day",
+              "te": "స్వాతంత్ర్య దినోత్సవం",
+              "hi": "स्वतंत्रता दिवस"
+            },
+            {
+              "en": "Children's Day",
+              "te": "బాలల దినోత్సవం",
+              "hi": "बाल दिवस"
+            },
+            {
+              "en": "Republic Day",
+              "te": "గణతంత్ర దినోత్సవం",
+              "hi": "गणतंत्र दिवस"
+            }
+          ],
+          "answer": 0
+        },
+        {
+          "en": "How was the English text of the original copy made?",
+          "te": "అసలు ఆంగ్ల ప్రతిని ఎలా తయారు చేశారు?",
+          "hi": "मूल अंग्रेज़ी प्रति कैसे तैयार हुई?",
+          "options": [
+            {
+              "en": "It was printed by a machine",
+              "te": "యంత్రంతో ముద్రించారు",
+              "hi": "उसे मशीन से छापा गया"
+            },
+            {
+              "en": "It was written by hand",
+              "te": "చేతితో రాశారు",
+              "hi": "उसे हाथ से लिखा गया"
+            },
+            {
+              "en": "It was typed in London",
+              "te": "లండన్‌లో టైప్ చేశారు",
+              "hi": "उसे लंदन में टाइप किया गया"
+            },
+            {
+              "en": "It was carved on stone",
+              "te": "రాతిపై చెక్కారు",
+              "hi": "उसे पत्थर पर उकेरा गया"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "In a Republic, how does a person become the head of the country?",
+          "te": "గణతంత్ర దేశంలో దేశాధినేత ఎలా అవుతారు?",
+          "hi": "गणतंत्र में देश का प्रमुख कैसे बनता है?",
+          "options": [
+            {
+              "en": "By being the oldest person",
+              "te": "అందరికంటే పెద్ద వయసు ఉండటం ద్వారా",
+              "hi": "सबसे अधिक आयु होने से"
+            },
+            {
+              "en": "By being elected",
+              "te": "ఎన్నిక ద్వారా",
+              "hi": "चुने जाने से"
+            },
+            {
+              "en": "By winning a war",
+              "te": "యుద్ధంలో గెలవడం ద్వారా",
+              "hi": "युद्ध जीतने से"
+            },
+            {
+              "en": "By being born in a royal family",
+              "te": "రాజవంశంలో పుట్టడం ద్వారా",
+              "hi": "राजपरिवार में जन्म लेने से"
+            }
+          ],
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "title_en": "Why the New Year Does Not Arrive Everywhere at Once",
+      "questions": [
+        {
+          "en": "Where do people welcome the New Year first?",
+          "te": "కొత్త సంవత్సరాన్ని అందరికంటే ముందు ఎక్కడి ప్రజలు స్వాగతిస్తారు?",
+          "hi": "नए साल का स्वागत सबसे पहले कहाँ के लोग करते हैं?",
+          "options": [
+            {
+              "en": "India",
+              "te": "భారతదేశం",
+              "hi": "भारत"
+            },
+            {
+              "en": "Japan",
+              "te": "జపాన్",
+              "hi": "जापान"
+            },
+            {
+              "en": "Kiritimati",
+              "te": "కిరిటిమతి",
+              "hi": "किरितिमाती"
+            },
+            {
+              "en": "American Samoa",
+              "te": "అమెరికన్ సమోవా",
+              "hi": "अमेरिकी समोआ"
+            }
+          ],
+          "answer": 2
+        },
+        {
+          "en": "Why can't every place have midnight at the same time?",
+          "te": "అన్నిచోట్లా ఒకేసారి అర్ధరాత్రి ఎందుకు కాదు?",
+          "hi": "हर जगह एक साथ आधी रात क्यों नहीं हो सकती?",
+          "options": [
+            {
+              "en": "The round Earth turns, so one side has day while the other has night",
+              "te": "గుండ్రని భూమి తిరగడం వల్ల ఒక వైపు పగలైతే మరో వైపు రాత్రి",
+              "hi": "गोल पृथ्वी घूमती है, इसलिए एक ओर दिन और दूसरी ओर रात होती है"
+            },
+            {
+              "en": "Clocks run faster in cold places",
+              "te": "చల్లని చోట్ల గడియారాలు వేగంగా నడుస్తాయి",
+              "hi": "ठंडी जगहों पर घड़ियाँ तेज़ चलती हैं"
+            },
+            {
+              "en": "The Moon covers the Sun",
+              "te": "చంద్రుడు సూర్యుడిని కప్పేస్తాడు",
+              "hi": "चंद्रमा सूर्य को ढक लेता है"
+            },
+            {
+              "en": "Oceans are wider than land",
+              "te": "సముద్రాలు నేల కంటే విశాలమైనవి",
+              "hi": "महासागर ज़मीन से चौड़े हैं"
+            }
+          ],
+          "answer": 0
+        },
+        {
+          "en": "How far ahead of UTC is India's time?",
+          "te": "భారతదేశ సమయం యూటీసీ (UTC) కంటే ఎంత ముందుంటుంది?",
+          "hi": "भारत का समय यूटीसी (UTC) से कितना आगे है?",
+          "options": [
+            {
+              "en": "4 hours 30 minutes",
+              "te": "4 గంటల 30 నిమిషాలు",
+              "hi": "4 घंटे 30 मिनट"
+            },
+            {
+              "en": "10 hours",
+              "te": "10 గంటలు",
+              "hi": "10 घंटे"
+            },
+            {
+              "en": "24 hours",
+              "te": "24 గంటలు",
+              "hi": "24 घंटे"
+            },
+            {
+              "en": "5 hours 30 minutes",
+              "te": "5 గంటల 30 నిమిషాలు",
+              "hi": "5 घंटे 30 मिनट"
+            }
+          ],
+          "answer": 3
+        },
+        {
+          "en": "What changes when you cross the International Date Line?",
+          "te": "అంతర్జాతీయ దినరేఖను దాటితే ఏది మారుతుంది?",
+          "hi": "अंतरराष्ट्रीय तिथि रेखा पार करने पर क्या बदलता है?",
+          "options": [
+            {
+              "en": "The number of hours in a day",
+              "te": "రోజులోని గంటల సంఖ్య",
+              "hi": "दिन के घंटों की संख्या"
+            },
+            {
+              "en": "The shape of the Earth",
+              "te": "భూమి ఆకారం",
+              "hi": "पृथ्वी का आकार"
+            },
+            {
+              "en": "The season",
+              "te": "రుతువు",
+              "hi": "ऋतु"
+            },
+            {
+              "en": "The date",
+              "te": "తేదీ",
+              "hi": "तारीख"
+            }
+          ],
+          "answer": 3
+        },
+        {
+          "en": "Which date never happened in Samoa?",
+          "te": "సమోవాలో ఏ తేదీ అసలు రాలేదు?",
+          "hi": "समोआ में कौन-सी तारीख आई ही नहीं?",
+          "options": [
+            {
+              "en": "31 December 2011",
+              "te": "2011 డిసెంబరు 31",
+              "hi": "31 दिसंबर 2011"
+            },
+            {
+              "en": "30 December 2011",
+              "te": "2011 డిసెంబరు 30",
+              "hi": "30 दिसंबर 2011"
+            },
+            {
+              "en": "29 December 2011",
+              "te": "2011 డిసెంబరు 29",
+              "hi": "29 दिसंबर 2011"
+            },
+            {
+              "en": "1 January 1995",
+              "te": "1995 జనవరి 1",
+              "hi": "1 जनवरी 1995"
+            }
+          ],
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "title_en": "Ganesha's Broken Tusk: How the Mahabharata Was Written",
+      "questions": [
+        {
+          "en": "Who recited the Mahabharata while Ganesha wrote it?",
+          "te": "వినాయకుడు రాస్తుండగా మహాభారతాన్ని ఎవరు చెప్పారు?",
+          "hi": "गणेश जी लिख रहे थे, तब महाभारत किसने सुनाई?",
+          "options": [
+            {
+              "en": "Sage Vyasa",
+              "te": "వ్యాస మహర్షి",
+              "hi": "महर्षि व्यास ने"
+            },
+            {
+              "en": "Lord Brahma",
+              "te": "బ్రహ్మదేవుడు",
+              "hi": "ब्रह्मा जी ने"
+            },
+            {
+              "en": "Sage Narada",
+              "te": "నారద మహర్షి",
+              "hi": "नारद मुनि ने"
+            },
+            {
+              "en": "King Vikramarka",
+              "te": "విక్రమార్క మహారాజు",
+              "hi": "राजा विक्रमार्क ने"
+            }
+          ],
+          "answer": 0
+        },
+        {
+          "en": "What was Ganesha's condition?",
+          "te": "వినాయకుడు పెట్టిన షరతు ఏమిటి?",
+          "hi": "गणेश जी की शर्त क्या थी?",
+          "options": [
+            {
+              "en": "His name must come first",
+              "te": "తన పేరే ముందు ఉండాలి",
+              "hi": "उनका नाम सबसे पहले होना चाहिए"
+            },
+            {
+              "en": "He will write only at night",
+              "te": "రాత్రిపూట మాత్రమే రాస్తాను",
+              "hi": "वे केवल रात में लिखेंगे"
+            },
+            {
+              "en": "He must be given sweets every hour",
+              "te": "ప్రతి గంటకూ మిఠాయిలు ఇవ్వాలి",
+              "hi": "हर घंटे मिठाई मिलनी चाहिए"
+            },
+            {
+              "en": "His pen must not stop once he starts",
+              "te": "మొదలుపెట్టాక తన కలం ఆగకూడదు",
+              "hi": "एक बार शुरू होने पर उनकी कलम रुकनी नहीं चाहिए"
+            }
+          ],
+          "answer": 3
+        },
+        {
+          "en": "What did Vyasa ask Ganesha to do before writing each line?",
+          "te": "ప్రతి వాక్యం రాసే ముందు ఏం చేయాలని వ్యాసుడు వినాయకుడిని కోరాడు?",
+          "hi": "हर पंक्ति लिखने से पहले व्यास जी ने गणेश जी से क्या करने को कहा?",
+          "options": [
+            {
+              "en": "Draw a picture of it",
+              "te": "దానికి బొమ్మ గీయాలి",
+              "hi": "उसका चित्र बनाना"
+            },
+            {
+              "en": "Show it to Brahma",
+              "te": "బ్రహ్మకు చూపించాలి",
+              "hi": "उसे ब्रह्मा जी को दिखाना"
+            },
+            {
+              "en": "Read it aloud three times",
+              "te": "మూడుసార్లు గట్టిగా చదవాలి",
+              "hi": "उसे तीन बार ज़ोर से पढ़ना"
+            },
+            {
+              "en": "Understand its full meaning",
+              "te": "దాని పూర్తి అర్థం తెలుసుకోవాలి",
+              "hi": "उसका पूरा अर्थ समझना"
+            }
+          ],
+          "answer": 3
+        },
+        {
+          "en": "What did Ganesha use when his pen broke?",
+          "te": "కలం విరిగినప్పుడు వినాయకుడు దేనితో రాశాడు?",
+          "hi": "कलम टूटने पर गणेश जी ने किससे लिखा?",
+          "options": [
+            {
+              "en": "A pen given by Brahma",
+              "te": "బ్రహ్మ ఇచ్చిన కలంతో",
+              "hi": "ब्रह्मा जी की दी हुई कलम से"
+            },
+            {
+              "en": "The tip of his own tusk",
+              "te": "తన దంతం కొనతో",
+              "hi": "अपने ही दाँत की नोक से"
+            },
+            {
+              "en": "A peacock feather",
+              "te": "నెమలి ఈకతో",
+              "hi": "मोरपंख से"
+            },
+            {
+              "en": "A piece of bamboo",
+              "te": "వెదురు ముక్కతో",
+              "hi": "बाँस के टुकड़े से"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "What does the name Ekadanta mean?",
+          "te": "ఏకదంతుడు అనే పేరుకు అర్థం ఏమిటి?",
+          "hi": "एकदंत नाम का अर्थ क्या है?",
+          "options": [
+            {
+              "en": "The one who writes fast",
+              "te": "వేగంగా రాసేవాడు",
+              "hi": "तेज़ लिखने वाला"
+            },
+            {
+              "en": "The one with a big belly",
+              "te": "పెద్ద బొజ్జ ఉన్నవాడు",
+              "hi": "बड़े पेट वाला"
+            },
+            {
+              "en": "The one with a single tusk",
+              "te": "ఒకే దంతం ఉన్నవాడు",
+              "hi": "एक दाँत वाला"
+            },
+            {
+              "en": "The one who rides a mouse",
+              "te": "ఎలుక వాహనం గలవాడు",
+              "hi": "चूहे की सवारी करने वाला"
+            }
+          ],
+          "answer": 2
+        }
+      ]
+    },
+    {
+      "title_en": "Four Friends and the Hunter's Net",
+      "questions": [
+        {
+          "en": "Who cut the ropes and freed the deer?",
+          "te": "తాళ్లను కొరికి జింకను ఎవరు విడిపించారు?",
+          "hi": "रस्सियाँ काटकर हिरण को किसने छुड़ाया?",
+          "options": [
+            {
+              "en": "The tortoise",
+              "te": "తాబేలు",
+              "hi": "कछुए ने"
+            },
+            {
+              "en": "The crow",
+              "te": "కాకి",
+              "hi": "कौए ने"
+            },
+            {
+              "en": "The mouse",
+              "te": "ఎలుక",
+              "hi": "चूहे ने"
+            },
+            {
+              "en": "The hunter",
+              "te": "వేటగాడు",
+              "hi": "शिकारी ने"
+            }
+          ],
+          "answer": 2
+        },
+        {
+          "en": "How did the mouse reach the deer quickly?",
+          "te": "ఎలుక జింక దగ్గరకు త్వరగా ఎలా చేరుకుంది?",
+          "hi": "चूहा हिरण के पास जल्दी कैसे पहुँचा?",
+          "options": [
+            {
+              "en": "By swimming across the lake",
+              "te": "సరస్సును ఈది",
+              "hi": "झील तैरकर"
+            },
+            {
+              "en": "On the tortoise's back",
+              "te": "తాబేలు వీపుపై ఎక్కి",
+              "hi": "कछुए की पीठ पर बैठकर"
+            },
+            {
+              "en": "On the crow's back",
+              "te": "కాకి వీపుపై ఎక్కి",
+              "hi": "कौए की पीठ पर बैठकर"
+            },
+            {
+              "en": "By running along the road",
+              "te": "దారి వెంట పరుగెత్తి",
+              "hi": "सड़क पर दौड़कर"
+            }
+          ],
+          "answer": 2
+        },
+        {
+          "en": "Whom did the hunter catch when he came back?",
+          "te": "తిరిగి వచ్చిన వేటగాడు ఎవరిని పట్టుకున్నాడు?",
+          "hi": "लौटने पर शिकारी ने किसे पकड़ा?",
+          "options": [
+            {
+              "en": "The crow",
+              "te": "కాకిని",
+              "hi": "कौए को"
+            },
+            {
+              "en": "The tortoise",
+              "te": "తాబేలును",
+              "hi": "कछुए को"
+            },
+            {
+              "en": "The mouse",
+              "te": "ఎలుకను",
+              "hi": "चूहे को"
+            },
+            {
+              "en": "The deer",
+              "te": "జింకను",
+              "hi": "हिरण को"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "How did the deer trick the hunter?",
+          "te": "జింక వేటగాడిని ఎలా మోసగించింది?",
+          "hi": "हिरण ने शिकारी को कैसे चकमा दिया?",
+          "options": [
+            {
+              "en": "It lay down as if it were dead",
+              "te": "చనిపోయినట్టు పడుకుంది",
+              "hi": "वह मरे होने का नाटक करके लेट गया"
+            },
+            {
+              "en": "It hid inside a hole",
+              "te": "కన్నంలో దాక్కుంది",
+              "hi": "वह बिल में छिप गया"
+            },
+            {
+              "en": "It jumped into the lake",
+              "te": "సరస్సులోకి దూకింది",
+              "hi": "वह झील में कूद गया"
+            },
+            {
+              "en": "It wore a lion's skin",
+              "te": "సింహం చర్మం కప్పుకుంది",
+              "hi": "उसने शेर की खाल ओढ़ ली"
+            }
+          ],
+          "answer": 0
+        },
+        {
+          "en": "Which old collection does this tale come from?",
+          "te": "ఈ కథ ఏ ప్రాచీన కథల సంపుటిలోనిది?",
+          "hi": "यह कहानी किस प्राचीन कथा-संग्रह की है?",
+          "options": [
+            {
+              "en": "The Ramayana",
+              "te": "రామాయణం",
+              "hi": "रामायण"
+            },
+            {
+              "en": "The Mahabharata",
+              "te": "మహాభారతం",
+              "hi": "महाभारत"
+            },
+            {
+              "en": "The Arthashastra",
+              "te": "అర్థశాస్త్రం",
+              "hi": "अर्थशास्त्र"
+            },
+            {
+              "en": "The Panchatantra",
+              "te": "పంచతంత్రం",
+              "hi": "पंचतंत्र"
+            }
+          ],
+          "answer": 3
+        }
+      ]
+    },
+    {
+      "title_en": "Vikramarka and Betal: Who Was the Greater Giver?",
+      "questions": [
+        {
+          "en": "In whose place did Prince Jimutavahana go to the rock?",
+          "te": "జీమూతవాహనుడు ఎవరికి బదులుగా బండరాయి దగ్గరకు వెళ్లాడు?",
+          "hi": "राजकुमार जीमूतवाहन किसके बदले चट्टान पर गए?",
+          "options": [
+            {
+              "en": "Betal",
+              "te": "బేతాళుడు",
+              "hi": "बेताल"
+            },
+            {
+              "en": "Garuda",
+              "te": "గరుత్మంతుడు",
+              "hi": "गरुड़"
+            },
+            {
+              "en": "Shankhachuda",
+              "te": "శంఖచూడుడు",
+              "hi": "शंखचूड़"
+            },
+            {
+              "en": "Vikramarka",
+              "te": "విక్రమార్కుడు",
+              "hi": "विक्रमार्क"
+            }
+          ],
+          "answer": 2
+        },
+        {
+          "en": "Why was the old woman crying?",
+          "te": "ముసలి తల్లి ఎందుకు ఏడుస్తోంది?",
+          "hi": "बूढ़ी माँ क्यों रो रही थी?",
+          "options": [
+            {
+              "en": "Her son had gone to war",
+              "te": "ఆమె కొడుకు యుద్ధానికి వెళ్లాడు",
+              "hi": "उसका बेटा युद्ध में गया था"
+            },
+            {
+              "en": "It was her only son's turn to be Garuda's food",
+              "te": "గరుత్మంతుడికి ఆహారంగా వెళ్లే వంతు ఆమె ఒక్కగానొక్క కొడుకుది",
+              "hi": "गरुड़ का भोजन बनने की बारी उसके इकलौते बेटे की थी"
+            },
+            {
+              "en": "She had lost her way",
+              "te": "ఆమె దారి తప్పింది",
+              "hi": "वह रास्ता भटक गई थी"
+            },
+            {
+              "en": "Her house had fallen",
+              "te": "ఆమె ఇల్లు కూలిపోయింది",
+              "hi": "उसका घर गिर गया था"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "What did Shankhachuda do when Garuda carried the prince away?",
+          "te": "గరుత్మంతుడు రాకుమారుడిని తీసుకెళ్లినప్పుడు శంఖచూడుడు ఏం చేశాడు?",
+          "hi": "गरुड़ जब राजकुमार को ले गए तब शंखचूड़ ने क्या किया?",
+          "options": [
+            {
+              "en": "He called the king's army",
+              "te": "రాజు సైన్యాన్ని పిలిచాడు",
+              "hi": "उसने राजा की सेना बुलाई"
+            },
+            {
+              "en": "He hid in the temple",
+              "te": "గుడిలో దాక్కున్నాడు",
+              "hi": "वह मंदिर में छिप गया"
+            },
+            {
+              "en": "He ran up the mountain and offered himself",
+              "te": "కొండపైకి పరుగెత్తి, తననే తీసుకోమన్నాడు",
+              "hi": "वह पहाड़ पर दौड़ा और स्वयं को सौंपने लगा"
+            },
+            {
+              "en": "He went home to his mother",
+              "te": "తల్లి దగ్గరకు ఇంటికి వెళ్లాడు",
+              "hi": "वह माँ के पास घर चला गया"
+            }
+          ],
+          "answer": 2
+        },
+        {
+          "en": "What did Garuda promise at the end?",
+          "te": "చివరికి గరుత్మంతుడు ఏమని మాట ఇచ్చాడు?",
+          "hi": "अंत में गरुड़ ने क्या वचन दिया?",
+          "options": [
+            {
+              "en": "Never to harm the Nagas again",
+              "te": "ఇకపై నాగులకు హాని చేయనని",
+              "hi": "अब कभी नागों को हानि नहीं पहुँचाएँगे"
+            },
+            {
+              "en": "To give the prince a kingdom",
+              "te": "రాకుమారుడికి రాజ్యం ఇస్తానని",
+              "hi": "राजकुमार को राज्य देंगे"
+            },
+            {
+              "en": "To live beside the sea",
+              "te": "సముద్రం పక్కనే నివసిస్తానని",
+              "hi": "समुद्र के किनारे रहेंगे"
+            },
+            {
+              "en": "To carry Betal home",
+              "te": "బేతాళుడిని ఇంటికి చేరుస్తానని",
+              "hi": "बेताल को घर पहुँचाएँगे"
+            }
+          ],
+          "answer": 0
+        },
+        {
+          "en": "Whose courage did Vikramarka call greater?",
+          "te": "విక్రమార్కుడు ఎవరి ధైర్యం గొప్పదని చెప్పాడు?",
+          "hi": "विक्रमार्क ने किसका साहस बड़ा बताया?",
+          "options": [
+            {
+              "en": "The old mother's",
+              "te": "ముసలి తల్లిది",
+              "hi": "बूढ़ी माँ का"
+            },
+            {
+              "en": "Garuda's",
+              "te": "గరుత్మంతుడిది",
+              "hi": "गरुड़ का"
+            },
+            {
+              "en": "Jimutavahana's",
+              "te": "జీమూతవాహనుడిది",
+              "hi": "जीमूतवाहन का"
+            },
+            {
+              "en": "Shankhachuda's",
+              "te": "శంఖచూడుడిది",
+              "hi": "शंखचूड़ का"
+            }
+          ],
+          "answer": 3
+        }
+      ]
+    },
+    {
+      "title_en": "A Handful of Salt: The Dandi March",
+      "questions": [
+        {
+          "en": "From where did Gandhi begin the march to Dandi?",
+          "te": "గాంధీజీ దండి యాత్రను ఎక్కడి నుంచి మొదలుపెట్టారు?",
+          "hi": "गांधी जी ने दांडी यात्रा कहाँ से शुरू की?",
+          "options": [
+            {
+              "en": "New Delhi",
+              "te": "న్యూఢిల్లీ",
+              "hi": "नई दिल्ली"
+            },
+            {
+              "en": "Santiniketan",
+              "te": "శాంతినికేతన్",
+              "hi": "शांतिनिकेतन"
+            },
+            {
+              "en": "Vedaranyam",
+              "te": "వేదారణ్యం",
+              "hi": "वेदारण्यम"
+            },
+            {
+              "en": "Sabarmati Ashram",
+              "te": "సబర్మతి ఆశ్రమం",
+              "hi": "साबरमती आश्रम"
+            }
+          ],
+          "answer": 3
+        },
+        {
+          "en": "Why did the salt tax hurt the poor most?",
+          "te": "ఉప్పు పన్ను పేదలను ఎందుకు ఎక్కువగా బాధించింది?",
+          "hi": "नमक कर से गरीबों को सबसे अधिक कष्ट क्यों हुआ?",
+          "options": [
+            {
+              "en": "The rich made their own salt freely",
+              "te": "ధనికులు స్వేచ్ఛగా ఉప్పు తయారు చేసుకునేవారు",
+              "hi": "अमीर लोग खुलकर अपना नमक बनाते थे"
+            },
+            {
+              "en": "Salt was sold only in cities",
+              "te": "ఉప్పును నగరాల్లోనే అమ్మేవారు",
+              "hi": "नमक केवल शहरों में बिकता था"
+            },
+            {
+              "en": "Everyone needs salt, and even a small extra cost was heavy for them",
+              "te": "ఉప్పు అందరికీ కావాలి; కొద్దిపాటి అదనపు ఖర్చు కూడా వారికి భారమే",
+              "hi": "नमक सबको चाहिए और थोड़ा-सा अतिरिक्त खर्च भी उन पर भारी था"
+            },
+            {
+              "en": "Only the poor ate salt",
+              "te": "పేదలు మాత్రమే ఉప్పు తినేవారు",
+              "hi": "केवल गरीब ही नमक खाते थे"
+            }
+          ],
+          "answer": 2
+        },
+        {
+          "en": "What did Gandhi do on 6 April 1930?",
+          "te": "1930 ఏప్రిల్ 6న గాంధీజీ ఏం చేశారు?",
+          "hi": "6 अप्रैल 1930 को गांधी जी ने क्या किया?",
+          "options": [
+            {
+              "en": "He wrote to Lord Irwin",
+              "te": "లార్డ్ ఇర్విన్‌కు లేఖ రాశారు",
+              "hi": "लॉर्ड इरविन को पत्र लिखा"
+            },
+            {
+              "en": "He made salt from the salty mud at the shore",
+              "te": "సముద్ర తీరంలోని ఉప్పు మట్టి నుంచి ఉప్పు తయారు చేశారు",
+              "hi": "समुद्र तट की नमकीन मिट्टी से नमक बनाया"
+            },
+            {
+              "en": "He was released from jail",
+              "te": "జైలు నుంచి విడుదలయ్యారు",
+              "hi": "जेल से रिहा हुए"
+            },
+            {
+              "en": "He started from the ashram",
+              "te": "ఆశ్రమం నుంచి బయలుదేరారు",
+              "hi": "आश्रम से चले"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "Who led a similar march to Vedaranyam in the south?",
+          "te": "దక్షిణాదిలో వేదారణ్యానికి ఇలాంటి యాత్రను ఎవరు నడిపించారు?",
+          "hi": "दक्षिण में वेदारण्यम तक ऐसी ही यात्रा का नेतृत्व किसने किया?",
+          "options": [
+            {
+              "en": "C. Rajagopalachari",
+              "te": "సి. రాజగోపాలాచారి",
+              "hi": "सी. राजगोपालाचारी"
+            },
+            {
+              "en": "Dr. Rajendra Prasad",
+              "te": "డాక్టర్ రాజేంద్ర ప్రసాద్",
+              "hi": "डॉ. राजेंद्र प्रसाद"
+            },
+            {
+              "en": "Dr. B. R. Ambedkar",
+              "te": "డాక్టర్ బి. ఆర్. అంబేద్కర్",
+              "hi": "डॉ. बी. आर. अंबेडकर"
+            },
+            {
+              "en": "Lord Irwin",
+              "te": "లార్డ్ ఇర్విన్",
+              "hi": "लॉर्ड इरविन"
+            }
+          ],
+          "answer": 0
+        },
+        {
+          "en": "What was the firm rule of this movement?",
+          "te": "ఈ ఉద్యమంలోని గట్టి నియమం ఏమిటి?",
+          "hi": "इस आंदोलन का पक्का नियम क्या था?",
+          "options": [
+            {
+              "en": "Never talk to newspapers",
+              "te": "పత్రికలతో మాట్లాడకూడదు",
+              "hi": "अखबारों से कभी बात मत करो"
+            },
+            {
+              "en": "Walk only at night",
+              "te": "రాత్రిపూట మాత్రమే నడవాలి",
+              "hi": "केवल रात में चलो"
+            },
+            {
+              "en": "Do not hit back, and do not run away",
+              "te": "తిరిగి కొట్టవద్దు, పారిపోవద్దు",
+              "hi": "न पलटकर मारो, न भागो"
+            },
+            {
+              "en": "Fight with weapons",
+              "te": "ఆయుధాలతో పోరాడాలి",
+              "hi": "हथियारों से लड़ो"
+            }
+          ],
+          "answer": 2
+        }
+      ]
+    },
+    {
+      "title_en": "Anjali's School Bag and Article 21A",
+      "questions": [
+        {
+          "en": "What does Article 21A promise?",
+          "te": "అధికరణ 21A ఏ హక్కును ఇస్తుంది?",
+          "hi": "अनुच्छेद 21A क्या वचन देता है?",
+          "options": [
+            {
+              "en": "Free bus travel for all students",
+              "te": "విద్యార్థులందరికీ ఉచిత బస్సు ప్రయాణం",
+              "hi": "सभी छात्रों को मुफ़्त बस यात्रा"
+            },
+            {
+              "en": "Free and compulsory education for children from 6 to 14",
+              "te": "6 నుంచి 14 ఏళ్ల పిల్లలకు ఉచిత, నిర్బంధ విద్య",
+              "hi": "6 से 14 वर्ष के बच्चों को निःशुल्क और अनिवार्य शिक्षा"
+            },
+            {
+              "en": "A job after school",
+              "te": "చదువు తర్వాత ఉద్యోగం",
+              "hi": "पढ़ाई के बाद नौकरी"
+            },
+            {
+              "en": "The right to vote at 14",
+              "te": "14 ఏళ్లకే ఓటు హక్కు",
+              "hi": "14 वर्ष में मतदान का अधिकार"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "What can a person do if a Fundamental Right is taken away?",
+          "te": "ప్రాథమిక హక్కుకు భంగం కలిగితే ఏం చేయవచ్చు?",
+          "hi": "मौलिक अधिकार छीने जाने पर व्यक्ति क्या कर सकता है?",
+          "options": [
+            {
+              "en": "Buy it back",
+              "te": "డబ్బిచ్చి తిరిగి కొనుక్కోవచ్చు",
+              "hi": "उसे पैसे देकर वापस खरीद सकता है"
+            },
+            {
+              "en": "Nothing at all",
+              "te": "ఏమీ చేయలేరు",
+              "hi": "कुछ भी नहीं"
+            },
+            {
+              "en": "Go to court to protect it",
+              "te": "దాన్ని కాపాడుకోవడానికి కోర్టుకు వెళ్లవచ్చు",
+              "hi": "उसकी रक्षा के लिए न्यायालय जा सकता है"
+            },
+            {
+              "en": "Wait until the age of 60",
+              "te": "60 ఏళ్లు వచ్చే వరకు ఆగాలి",
+              "hi": "60 वर्ष की आयु तक रुक सकता है"
+            }
+          ],
+          "answer": 2
+        },
+        {
+          "en": "Which amendment added Article 21A in 2002?",
+          "te": "2002లో ఏ సవరణ ద్వారా అధికరణ 21A చేరింది?",
+          "hi": "2002 में किस संशोधन से अनुच्छेद 21A जुड़ा?",
+          "options": [
+            {
+              "en": "The 86th Amendment",
+              "te": "86వ సవరణ",
+              "hi": "86वाँ संशोधन"
+            },
+            {
+              "en": "The 21st Amendment",
+              "te": "21వ సవరణ",
+              "hi": "21वाँ संशोधन"
+            },
+            {
+              "en": "The 42nd Amendment",
+              "te": "42వ సవరణ",
+              "hi": "42वाँ संशोधन"
+            },
+            {
+              "en": "The 14th Amendment",
+              "te": "14వ సవరణ",
+              "hi": "14वाँ संशोधन"
+            }
+          ],
+          "answer": 0
+        },
+        {
+          "en": "When did the Right to Education Act come into force?",
+          "te": "విద్యా హక్కు చట్టం ఎప్పుడు అమల్లోకి వచ్చింది?",
+          "hi": "शिक्षा का अधिकार अधिनियम कब लागू हुआ?",
+          "options": [
+            {
+              "en": "15 August 1947",
+              "te": "1947 ఆగస్టు 15",
+              "hi": "15 अगस्त 1947"
+            },
+            {
+              "en": "1 April 1993",
+              "te": "1993 ఏప్రిల్ 1",
+              "hi": "1 अप्रैल 1993"
+            },
+            {
+              "en": "26 January 1950",
+              "te": "1950 జనవరి 26",
+              "hi": "26 जनवरी 1950"
+            },
+            {
+              "en": "1 April 2010",
+              "te": "2010 ఏప్రిల్ 1",
+              "hi": "1 अप्रैल 2010"
+            }
+          ],
+          "answer": 3
+        },
+        {
+          "en": "A child has no birth certificate. What does the law say about admission?",
+          "te": "ఒక పిల్లవాడికి జనన ధ్రువీకరణ పత్రం లేదు. ప్రవేశం గురించి చట్టం ఏం చెబుతుంది?",
+          "hi": "एक बच्चे के पास जन्म प्रमाणपत्र नहीं है। प्रवेश के बारे में कानून क्या कहता है?",
+          "options": [
+            {
+              "en": "Admission cannot be refused only for that reason",
+              "te": "ఆ ఒక్క కారణంతో ప్రవేశం నిరాకరించకూడదు",
+              "hi": "केवल इसी कारण प्रवेश से मना नहीं किया जा सकता"
+            },
+            {
+              "en": "The child must pay double fees",
+              "te": "రెట్టింపు ఫీజు కట్టాలి",
+              "hi": "बच्चे को दोगुनी फ़ीस देनी होगी"
+            },
+            {
+              "en": "The child must wait one year",
+              "te": "ఆ పిల్లవాడు ఒక సంవత్సరం ఆగాలి",
+              "hi": "बच्चे को एक साल रुकना होगा"
+            },
+            {
+              "en": "The child can only study at home",
+              "te": "ఇంట్లోనే చదువుకోవాలి",
+              "hi": "बच्चा केवल घर पर पढ़ सकता है"
+            }
+          ],
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "title_en": "The Ice Mountain That Guards the World's Food",
+      "questions": [
+        {
+          "en": "What is kept inside the Svalbard vault?",
+          "te": "స్వాల్‌బార్డ్ భాండాగారంలో ఏమి భద్రపరుస్తారు?",
+          "hi": "स्वालबार्ड की तिजोरी में क्या रखा जाता है?",
+          "options": [
+            {
+              "en": "Gold",
+              "te": "బంగారం",
+              "hi": "सोना"
+            },
+            {
+              "en": "Diamonds",
+              "te": "వజ్రాలు",
+              "hi": "हीरे"
+            },
+            {
+              "en": "Old books",
+              "te": "పాత పుస్తకాలు",
+              "hi": "पुरानी किताबें"
+            },
+            {
+              "en": "Seeds",
+              "te": "విత్తనాలు",
+              "hi": "बीज"
+            }
+          ],
+          "answer": 3
+        },
+        {
+          "en": "Which country does Svalbard belong to?",
+          "te": "స్వాల్‌బార్డ్ ఏ దేశానికి చెందింది?",
+          "hi": "स्वालबार्ड किस देश का हिस्सा है?",
+          "options": [
+            {
+              "en": "Morocco",
+              "te": "మొరాకో",
+              "hi": "मोरक्को"
+            },
+            {
+              "en": "Lebanon",
+              "te": "లెబనాన్",
+              "hi": "लेबनान"
+            },
+            {
+              "en": "Syria",
+              "te": "సిరియా",
+              "hi": "सीरिया"
+            },
+            {
+              "en": "Norway",
+              "te": "నార్వే",
+              "hi": "नॉर्वे"
+            }
+          ],
+          "answer": 3
+        },
+        {
+          "en": "Why should we save many varieties of one crop?",
+          "te": "ఒకే పంటలోని అనేక రకాలను ఎందుకు కాపాడాలి?",
+          "hi": "एक ही फ़सल की कई किस्में क्यों बचानी चाहिए?",
+          "options": [
+            {
+              "en": "Each variety may have a special strength, such as surviving floods",
+              "te": "ప్రతి రకానికీ వరదలను తట్టుకోవడం వంటి ప్రత్యేక శక్తి ఉండవచ్చు",
+              "hi": "हर किस्म में बाढ़ सहने जैसी कोई विशेष शक्ति हो सकती है"
+            },
+            {
+              "en": "All varieties taste the same",
+              "te": "అన్ని రకాల రుచీ ఒకటే",
+              "hi": "सभी किस्मों का स्वाद एक जैसा होता है"
+            },
+            {
+              "en": "Seeds never get lost",
+              "te": "విత్తనాలు ఎప్పుడూ నశించవు",
+              "hi": "बीज कभी नष्ट नहीं होते"
+            },
+            {
+              "en": "Old seeds turn into gold",
+              "te": "పాత విత్తనాలు బంగారంగా మారతాయి",
+              "hi": "पुराने बीज सोना बन जाते हैं"
+            }
+          ],
+          "answer": 0
+        },
+        {
+          "en": "How cold are the rooms of the vault kept?",
+          "te": "భాండాగారం గదులను ఎంత చల్లగా ఉంచుతారు?",
+          "hi": "तिजोरी के कमरे कितने ठंडे रखे जाते हैं?",
+          "options": [
+            {
+              "en": "0 degrees Celsius",
+              "te": "0 డిగ్రీల సెల్సియస్",
+              "hi": "0 डिग्री सेल्सियस"
+            },
+            {
+              "en": "Minus 18 degrees Celsius",
+              "te": "మైనస్ 18 డిగ్రీల సెల్సియస్",
+              "hi": "शून्य से 18 डिग्री सेल्सियस नीचे"
+            },
+            {
+              "en": "Minus 130 degrees Celsius",
+              "te": "మైనస్ 130 డిగ్రీల సెల్సియస్",
+              "hi": "शून्य से 130 डिग्री सेल्सियस नीचे"
+            },
+            {
+              "en": "18 degrees Celsius",
+              "te": "18 డిగ్రీల సెల్సియస్",
+              "hi": "18 डिग्री सेल्सियस"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "Why were seeds taken out of the vault for the first time in 2015?",
+          "te": "2015లో మొదటిసారి విత్తనాలను ఎందుకు బయటకు తీశారు?",
+          "hi": "2015 में पहली बार बीज बाहर क्यों निकाले गए?",
+          "options": [
+            {
+              "en": "The vault was full",
+              "te": "భాండాగారం నిండిపోయింది",
+              "hi": "तिजोरी भर गई थी"
+            },
+            {
+              "en": "Norway wanted to sell them",
+              "te": "నార్వే వాటిని అమ్మాలనుకుంది",
+              "hi": "नॉर्वे उन्हें बेचना चाहता था"
+            },
+            {
+              "en": "War stopped the normal work of a gene bank in Syria",
+              "te": "యుద్ధం వల్ల సిరియాలోని జన్యు బ్యాంకు పని ఆగిపోయింది",
+              "hi": "युद्ध के कारण सीरिया के जीन बैंक का सामान्य काम रुक गया था"
+            },
+            {
+              "en": "The mountain melted",
+              "te": "కొండ కరిగిపోయింది",
+              "hi": "पहाड़ पिघल गया था"
+            }
+          ],
+          "answer": 2
+        }
+      ]
+    },
+    {
+      "title_en": "Shiva, the Blue-Throated God: The Churning of the Ocean",
+      "questions": [
+        {
+          "en": "What came out of the ocean first?",
+          "te": "సముద్రం నుంచి మొదట ఏది వచ్చింది?",
+          "hi": "समुद्र से सबसे पहले क्या निकला?",
+          "options": [
+            {
+              "en": "The poison Halahala",
+              "te": "హాలాహలం అనే విషం",
+              "hi": "हलाहल विष"
+            },
+            {
+              "en": "The nectar amrita",
+              "te": "అమృతం",
+              "hi": "अमृत"
+            },
+            {
+              "en": "Airavata, the white elephant",
+              "te": "తెల్ల ఏనుగు ఐరావతం",
+              "hi": "सफ़ेद हाथी ऐरावत"
+            },
+            {
+              "en": "Goddess Lakshmi",
+              "te": "లక్ష్మీదేవి",
+              "hi": "देवी लक्ष्मी"
+            }
+          ],
+          "answer": 0
+        },
+        {
+          "en": "What was used as the churning rod?",
+          "te": "మథనానికి కవ్వంగా దేన్ని ఉపయోగించారు?",
+          "hi": "मथानी के रूप में किसका उपयोग हुआ?",
+          "options": [
+            {
+              "en": "Mount Kailasa",
+              "te": "కైలాస పర్వతం",
+              "hi": "कैलाश पर्वत"
+            },
+            {
+              "en": "Mount Mandara",
+              "te": "మందర పర్వతం",
+              "hi": "मंदराचल पर्वत"
+            },
+            {
+              "en": "Vishnu's bow",
+              "te": "విష్ణువు ధనుస్సు",
+              "hi": "विष्णु जी का धनुष"
+            },
+            {
+              "en": "A tall tree",
+              "te": "ఒక పొడవైన చెట్టు",
+              "hi": "एक ऊँचा पेड़"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "Who became the rope for the churning?",
+          "te": "మథనానికి తాడుగా మారింది ఎవరు?",
+          "hi": "मंथन के लिए रस्सी कौन बना?",
+          "options": [
+            {
+              "en": "Garuda, the eagle",
+              "te": "గరుత్మంతుడు",
+              "hi": "गरुड़"
+            },
+            {
+              "en": "Kurma, the tortoise",
+              "te": "కూర్మం (తాబేలు)",
+              "hi": "कूर्म (कछुआ)"
+            },
+            {
+              "en": "Vasuki, the king of serpents",
+              "te": "సర్పరాజు వాసుకి",
+              "hi": "नागराज वासुकि"
+            },
+            {
+              "en": "Kamadhenu, the cow",
+              "te": "కామధేనువు",
+              "hi": "कामधेनु गाय"
+            }
+          ],
+          "answer": 2
+        },
+        {
+          "en": "Why is Shiva called Neelakantha?",
+          "te": "శివుడిని నీలకంఠుడు అని ఎందుకు పిలుస్తారు?",
+          "hi": "शिव जी को नीलकंठ क्यों कहते हैं?",
+          "options": [
+            {
+              "en": "He painted the ocean blue",
+              "te": "ఆయన సముద్రానికి నీలి రంగు వేశాడు",
+              "hi": "उन्होंने समुद्र को नीला रंगा"
+            },
+            {
+              "en": "The poison turned his throat blue",
+              "te": "విషం వల్ల ఆయన కంఠం నీలంగా మారింది",
+              "hi": "विष से उनका कंठ नीला हो गया"
+            },
+            {
+              "en": "He wore a blue necklace",
+              "te": "ఆయన నీలి హారం ధరించాడు",
+              "hi": "उन्होंने नीला हार पहना था"
+            },
+            {
+              "en": "He lives in the blue sky",
+              "te": "ఆయన నీలి ఆకాశంలో ఉంటాడు",
+              "hi": "वे नीले आकाश में रहते हैं"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "How did Vishnu stop the mountain from sinking?",
+          "te": "పర్వతం మునిగిపోకుండా విష్ణువు ఎలా కాపాడాడు?",
+          "hi": "विष्णु जी ने पर्वत को डूबने से कैसे बचाया?",
+          "options": [
+            {
+              "en": "He cut it into pieces",
+              "te": "దాన్ని ముక్కలుగా చేశాడు",
+              "hi": "उसके टुकड़े कर दिए"
+            },
+            {
+              "en": "He dried up the ocean",
+              "te": "సముద్రాన్ని ఎండబెట్టాడు",
+              "hi": "समुद्र को सुखा दिया"
+            },
+            {
+              "en": "He tied it to the sky",
+              "te": "దాన్ని ఆకాశానికి కట్టాడు",
+              "hi": "उसे आकाश से बाँध दिया"
+            },
+            {
+              "en": "As a giant tortoise, he held it on his back",
+              "te": "పెద్ద తాబేలుగా మారి దాన్ని వీపుపై మోశాడు",
+              "hi": "विशाल कछुआ बनकर उसे पीठ पर उठाया"
+            }
+          ],
+          "answer": 3
+        }
+      ]
+    },
+    {
+      "title_en": "Lakshmi and the Red Kite",
+      "questions": [
+        {
+          "en": "Why did Lakshmi let go of her kite?",
+          "te": "లక్ష్మి తన గాలిపటాన్ని ఎందుకు వదిలేసింది?",
+          "hi": "लक्ष्मी ने अपनी पतंग क्यों छोड़ दी?",
+          "options": [
+            {
+              "en": "Her fingers were too tired",
+              "te": "ఆమె వేళ్లు బాగా నొప్పి పుట్టాయి",
+              "hi": "उसकी उँगलियाँ बहुत थक गई थीं"
+            },
+            {
+              "en": "To save a parrot caught in a kite string",
+              "te": "గాలిపటం దారంలో చిక్కుకున్న చిలుకను కాపాడటానికి",
+              "hi": "पतंग की डोर में फँसे तोते को बचाने के लिए"
+            },
+            {
+              "en": "It started to rain",
+              "te": "వర్షం మొదలైంది",
+              "hi": "बारिश शुरू हो गई"
+            },
+            {
+              "en": "Ravi asked her to",
+              "te": "రవి వదలమని అడిగాడు",
+              "hi": "रवि ने ऐसा करने को कहा"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "What was the prize in the contest?",
+          "te": "పోటీలో బహుమతి ఏమిటి?",
+          "hi": "प्रतियोगिता में इनाम क्या था?",
+          "options": [
+            {
+              "en": "A new school bag",
+              "te": "కొత్త బడి సంచి",
+              "hi": "नया स्कूल बैग"
+            },
+            {
+              "en": "A new bicycle",
+              "te": "కొత్త సైకిల్",
+              "hi": "नई साइकिल"
+            },
+            {
+              "en": "A gold medal",
+              "te": "బంగారు పతకం",
+              "hi": "सोने का पदक"
+            },
+            {
+              "en": "A green parrot",
+              "te": "పచ్చ చిలుక",
+              "hi": "हरा तोता"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "How did Lakshmi free the bird?",
+          "te": "లక్ష్మి పక్షిని ఎలా విడిపించింది?",
+          "hi": "लक्ष्मी ने पक्षी को कैसे छुड़ाया?",
+          "options": [
+            {
+              "en": "She cut the string with small scissors",
+              "te": "చిన్న కత్తెరతో దారాన్ని కత్తిరించింది",
+              "hi": "छोटी कैंची से डोर काटी"
+            },
+            {
+              "en": "She climbed up and pulled the string hard",
+              "te": "చెట్టెక్కి దారాన్ని గట్టిగా లాగింది",
+              "hi": "पेड़ पर चढ़कर डोर ज़ोर से खींची"
+            },
+            {
+              "en": "She burned the string",
+              "te": "దారాన్ని కాల్చింది",
+              "hi": "डोर को जलाया"
+            },
+            {
+              "en": "She shook the tree",
+              "te": "చెట్టును ఊపింది",
+              "hi": "पेड़ को हिलाया"
+            }
+          ],
+          "answer": 0
+        },
+        {
+          "en": "What did Ravi do the next morning?",
+          "te": "మరుసటి రోజు ఉదయం రవి ఏం చేశాడు?",
+          "hi": "अगली सुबह रवि ने क्या किया?",
+          "options": [
+            {
+              "en": "He bought her a kite",
+              "te": "ఆమెకు గాలిపటం కొనిచ్చాడు",
+              "hi": "उसके लिए पतंग खरीदी"
+            },
+            {
+              "en": "He sold the bicycle",
+              "te": "సైకిల్‌ను అమ్మేశాడు",
+              "hi": "साइकिल बेच दी"
+            },
+            {
+              "en": "He offered to share the bicycle on the way to school",
+              "te": "సైకిల్‌పై కలిసి బడికి వెళ్దామన్నాడు",
+              "hi": "स्कूल जाने के लिए साइकिल साझा करने को कहा"
+            },
+            {
+              "en": "He caught the parrot",
+              "te": "చిలుకను పట్టుకున్నాడు",
+              "hi": "तोते को पकड़ लिया"
+            }
+          ],
+          "answer": 2
+        },
+        {
+          "en": "Why did the children collect old kite strings that evening?",
+          "te": "ఆ సాయంత్రం పిల్లలు పాత గాలిపటాల దారాలను ఎందుకు సేకరించారు?",
+          "hi": "उस शाम बच्चों ने पुरानी पतंगों की डोर क्यों इकट्ठा की?",
+          "options": [
+            {
+              "en": "To make a longer kite string",
+              "te": "ఇంకా పొడవైన దారం చేయడానికి",
+              "hi": "और लंबी डोर बनाने के लिए"
+            },
+            {
+              "en": "To win another contest",
+              "te": "మరో పోటీలో గెలవడానికి",
+              "hi": "एक और प्रतियोगिता जीतने के लिए"
+            },
+            {
+              "en": "To sell them in the market",
+              "te": "బజారులో అమ్మడానికి",
+              "hi": "बाज़ार में बेचने के लिए"
+            },
+            {
+              "en": "So that no other bird would be caught",
+              "te": "మరే పక్షీ చిక్కుకోకుండా ఉండటానికి",
+              "hi": "ताकि कोई और पक्षी न फँसे"
+            }
+          ],
+          "answer": 3
+        }
+      ]
+    }
+  ]
+}

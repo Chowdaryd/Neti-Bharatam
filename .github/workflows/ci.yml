@@ -27,6 +27,8 @@ jobs:
         run: npm run test:opstra-pnl
       - name: Verify live P&L note on Nifty trades
         run: npm run test:live-pnl-note
+      - name: Verify the Sunday quiz is prepared and published on schedule
+        run: npm run test:quiz-from-stories
       - name: Verify Stocks-only 50-share points and P&L extraction
         run: npm run test:stocks
       - name: Verify Yahoo Finance NSE stock refresh schedule and quote validation

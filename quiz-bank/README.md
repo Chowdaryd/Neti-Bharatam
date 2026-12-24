@@ -36,9 +36,21 @@ The `questions` array must contain exactly 25 questions. `source_stories` should
 2. Review factual accuracy, Telugu/English meaning alignment, age suitability (8–15), and duplicate questions.
 3. Add the dated JSON file to this folder before Sunday 4:00 PM IST.
 4. At 4:00 PM IST, the Worker loads the bank and saves it as an Admin-reviewable D1 draft. The Admin's **Generate / Retry Draft** action can retry loading the same file after 4:00 PM.
-5. Review the 25 questions in Admin and use **Publish Prepared Quiz** manually. Loading a bank never publishes the quiz.
+5. Review the 25 questions in Admin. The scheduled job publishes the draft by itself at 8:00 PM IST, with retries until 8:10 PM. **Publish Prepared Quiz** stays available if the job fails.
 
-The quiz preparation path does not call Workers AI and does not consume Workers AI neurons. If a dated file is missing or invalid, Admin reports the reason and publishing remains manual.
+The quiz preparation path does not call Workers AI and does not consume Workers AI neurons.
+
+## When there is no file for the week
+
+If `quiz-bank/YYYY-MM-DD.json` does not exist, the Worker makes the draft from `quiz-bank/story-questions.json`. It uses only the stories published from Monday to Saturday of that week and shares the 25 places evenly between them. A file for the week always wins.
+
+```json
+{ "stories": [ { "title_en": "Exact English title of the story", "questions": [ { "en": "...", "te": "...", "hi": "...", "options": [ { "en": "...", "te": "...", "hi": "..." } ], "answer": 0 } ] } ] }
+```
+
+- Each question has the same format as above. `hi` is optional; with it, the Hindi quiz needs no AI translation on Sunday night.
+- Write at least 5 questions for each story, so that five stories are enough for a full quiz.
+- If the week's stories have fewer than 25 questions, no draft is made and Admin names the stories without questions.
 
 ## Keeping answers private
 
