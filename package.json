@@ -17,6 +17,7 @@
     "test:opstra-pnl": "node --no-warnings tests/check-opstra-live-pnl.mjs",
     "test:live-pnl-note": "node tests/check-live-pnl-note.mjs",
     "test:confirmed-pnl": "node --no-warnings tests/check-confirmed-total-pnl.mjs",
+    "test:quiz-from-stories": "node --no-warnings tests/check-quiz-from-stories.mjs",
     "test:stocks": "node tests/check-stocks-pnl.mjs && node tests/check-stocks-price-sources.mjs",
     "test:stock-yahoo": "node tests/check-stock-yahoo-cron.mjs",
     "test:education-dates": "node --no-warnings tests/check-education-publish-dates.mjs",
