@@ -608,7 +608,12 @@ function htmlToPibText(html) {
   return text.slice(0, 50000);
 }
 const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v6";
-async function translateTextToLanguage(value, targetLang, sourceLang = "en", env = null) {
+// Values that must survive translation unchanged. Market words count only in
+// capitals and "Rs" only as a word of its own: otherwise ordinary words such as
+// "hold", "buy" and the end of "covers 7.5" were kept in English.
+const NUMBER_PATTERN = "(?:₹|\\bRs\\.?\\s*)?\\d+(?:,\\d+)*(?:\\.\\d+)?%?";
+const MARKET_SYMBOL_PATTERN = "\\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\\b";
+export async function translateTextToLanguage(value, targetLang, sourceLang = "en", env = null) {
   const input = String(value || "");
   if (!input.trim() || !["en", "te", "hi"].includes(targetLang)) return "";
   if (targetLang === "en" && sourceLang === "en") return input;
@@ -617,7 +622,7 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en", env
     return "";
   }
   const protectedValues = [];
-  const protectedInput = input.replace(/https?:\/\/[^\s)]+|(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?|\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\b/gi, token => {
+  const protectedInput = input.replace(new RegExp("https?:\\/\\/[^\\s)]+|" + NUMBER_PATTERN + "|" + MARKET_SYMBOL_PATTERN, "g"), token => {
     const marker = "ZXQPH" + String(protectedValues.length).padStart(5, "0") + "QXZ";
     protectedValues.push(token);
     return marker;
@@ -3248,9 +3253,9 @@ async function attachPostTranslations(env,input) {
   });
   return Array.isArray(input)?merged:merged[0];
 }
-function translationNumericTokens(value){return String(value||"").match(/(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?/g)||[];}
+function translationNumericTokens(value){return String(value||"").match(new RegExp(NUMBER_PATTERN,"g"))||[];}
 function translationUrls(value){return String(value||"").match(/https?:\/\/[^\s)]+/g)||[];}
-function translationSymbols(value){return String(value||"").match(/\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\b/gi)||[];}
+function translationSymbols(value){return String(value||"").match(new RegExp(MARKET_SYMBOL_PATTERN,"g"))||[];}
 // News publishers call this before a newly published article is exposed in the
 // public feed. Failed translations are retried by the bounded scheduled backfill.
 async function translatePublishedNewsPost(env,post) {
@@ -3284,8 +3289,24 @@ async function translateAndSavePost(env,post,requestedLanguages=["te","hi"]) {
     return {success:true,translated_languages:missingLanguages,source_language:source.sourceLang};
   }catch(error){console.warn("Post translation was not completed:",String(error?.message||error));return {success:false,error:String(error?.message||"Translation service unavailable").slice(0,240)};}
 }
-async function backfillPostTranslations(env, limit = 3) {
+// A random gap is tried, not always the newest, so a post that keeps
+// failing cannot hold back the others. Reads only Education posts (about 230 at
+// three months) and their Hindi rows, once every 30 minutes.
+async function translateOneMissingEducationPost(env) {
+  const post=await env.DB.prepare("SELECT p.id,p.title,p.body,p.category,p.status FROM posts p LEFT JOIN post_translations_v2 t ON t.post_id=p.id AND t.lang='hi' WHERE p.category IN ('stories','science','maths') AND p.status='published' AND t.post_id IS NULL ORDER BY RANDOM() LIMIT 1").first();
+  if(!post) return null;
+  const result=await translateAndSavePost(env,post,["hi"]);
+  return {translated:result.success?1:0,failed:result.success?0:1,education_post_id:Number(post.id),processed:1,...(result.error?{error:result.error}:{})};
+}
+export async function backfillPostTranslations(env, limit = 3, now = Date.now()) {
   await ensurePostTranslationsSchema(env);
+  // Education posts are published at 9 PM, when the day's free Workers AI
+  // allowance is usually used up by News, so their Hindi was never made. Every
+  // second run now goes to them first; the number of AI calls does not change.
+  if(Math.floor(now/900000)%2===0) {
+    const education=await translateOneMissingEducationPost(env);
+    if(education) return education;
+  }
   await once("translation_backfill_state", async () => {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS translation_backfill_state (id INTEGER PRIMARY KEY CHECK(id=1), last_post_id INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
     await env.DB.prepare("INSERT OR IGNORE INTO translation_backfill_state (id,last_post_id) VALUES (1,0)").run();
