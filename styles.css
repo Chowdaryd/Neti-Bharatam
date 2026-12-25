@@ -497,6 +497,11 @@ html.nb-lang-pending body{visibility:hidden}
   .site-header{position:relative;top:auto}
 }
 
+/* A long web address or a word without spaces wraps inside the post instead of making
+   the whole page wider than the screen. Wide tables keep their own sideways scroll. */
+.nifty-post,.nb-post-browser-reader,.nb-post-browser-item,.nb-comments,.news-archive,main article{overflow-wrap:anywhere;min-width:0}
+.nifty-post table,.post-table-wrap table{overflow-wrap:normal}
+
 /* Hero title on pages whose real <h1> is further down (one h1 per page). */
 .inner-hero .inner-hero-title{margin:0;color:#176344;font:700 clamp(26px,3.4vw,42px) Georgia,serif;line-height:1.15}
 
