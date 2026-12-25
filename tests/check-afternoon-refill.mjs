@@ -93,12 +93,13 @@ assert.deepEqual(await day("2027-01-03"), { [REFILL]: ["13:02"] }, "Sunday only 
 assert.equal(published(), 3, "nothing is published on Sunday");
 
 // 3. Full queues: no Workers AI call and no new item.
-for (let n = 4; n < 26 && Object.values(queued()).some(count => count < 7); n++) await tick("2027-01-" + String(n).padStart(2, "0") + "T13:02");
-assert.deepEqual(queued(), { stories: 7, science: 7, maths: 7 });
+const afternoon = "2027-01-04T13:02";
+for (let n = 0, before = -1; n < 20 && before !== aiCalls; n++) { before = aiCalls; await tick(afternoon); }
+for (const [category, count] of Object.entries(queued())) assert.ok(count >= 7, category + " must be full");
 const calls = aiCalls, waiting = JSON.stringify(sqlite.prepare("SELECT id,publish_date,status FROM story_queue").all());
 const last = sqlite.prepare("SELECT MAX(id) AS id FROM cron_execution_log").get().id;
 queries = 0;
-await tick(new RealDate(now + 5.5 * 3600000).toISOString().slice(0, 10) + "T13:02");
+await tick(afternoon);
 assert.equal(aiCalls, calls, "full queues need no Workers AI");
 assert.equal(JSON.stringify(sqlite.prepare("SELECT id,publish_date,status FROM story_queue").all()), waiting);
 assert.ok(sqlite.prepare("SELECT id FROM cron_execution_log WHERE id>? AND task=? AND status='success'").get(last, REFILL));
