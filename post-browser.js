@@ -11,7 +11,8 @@ const css=`
 .nb-post-browser-item{display:block;width:100%;text-align:left;padding:11px 10px;margin:0 0 6px;border:1px solid transparent;border-radius:8px;background:#fff;color:#26382e;cursor:pointer;font:inherit;line-height:1.4;overflow-wrap:anywhere}
 .nb-post-browser-item-stocks{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;column-gap:9px}.nb-post-browser-item-stocks>.nb-post-browser-performance{grid-column:3;grid-row:1;align-self:center;margin:0;min-width:0;padding-left:6px;align-items:flex-end;text-align:right;white-space:nowrap}.nb-post-browser-item-stocks>.nb-post-browser-item-copy{grid-column:2;grid-row:1;min-width:0}.nb-post-browser-item-stocks>.nb-post-browser-thumb{grid-column:1;grid-row:1}
 .nb-post-browser-item small{display:block;margin-top:5px;color:#718078;font-size:.78rem}
-.nb-post-browser-item[aria-current=true]{border-color:#5c9870;background:#edf5ef;font-weight:700}
+.nb-post-browser-item{position:relative}
+.nb-post-browser-item[aria-current=true]{background:#edf5ef;font-weight:700}
 .nb-post-browser-performance{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:1px;min-width:88px;padding-left:8px;text-align:right;white-space:nowrap;line-height:1.2}
 .nb-post-browser-performance-label{font-size:.66rem;font-weight:700;letter-spacing:.02em;color:#53665b}
 .nb-post-browser-performance-value{font-size:.92rem;font-weight:900;color:#168044;font-variant-numeric:tabular-nums}
@@ -42,6 +43,11 @@ const css=`
  .nb-post-browser-pagination button:disabled{opacity:.4;cursor:not-allowed}
  .nb-post-browser-reader>.nifty-post,.nb-post-browser-reader>.nb-post-thread{width:100%}
 }
+/* The open post: dark frame and a dark left bar with an arrow. Rows get their trade status
+   colours as inline styles, so the frame needs !important; the status background stays. */
+.nb-post-browser-item[aria-current=true]{border-color:#12352a!important;border-left-width:5px!important;padding-left:25px;box-shadow:inset 0 0 0 2px #12352a,0 3px 10px rgba(18,53,42,.28)}
+.nb-post-browser-item[aria-current=true]::before{content:"";position:absolute;top:0;bottom:0;left:0;width:13px;background:#12352a}
+.nb-post-browser-item[aria-current=true]::after{content:"";position:absolute;top:50%;left:1px;margin-top:-6px;border:6px solid transparent;border-left:8px solid #fff;border-right:0}
 /* News archive desktop reader: use the available viewport width and keep
    the list independently scrollable without squeezing the article column. */
 .news-archive{box-sizing:border-box;width:min(1500px,100%);max-width:1500px;margin-left:auto;margin-right:auto}
