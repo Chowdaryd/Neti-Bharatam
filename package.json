@@ -20,6 +20,7 @@
     "test:quiz-from-stories": "node --no-warnings tests/check-quiz-from-stories.mjs",
     "test:stocks": "node tests/check-stocks-pnl.mjs && node tests/check-stocks-price-sources.mjs",
     "test:stock-yahoo": "node tests/check-stock-yahoo-cron.mjs",
+    "test:afternoon-refill": "node --no-warnings tests/check-afternoon-refill.mjs",
     "test:education-dates": "node --no-warnings tests/check-education-publish-dates.mjs",
     "test:thread-pnl": "node tests/check-thread-thumbnail-pnl.mjs",
     "test:d1-query-savings": "node tests/check-d1-query-savings.mjs",

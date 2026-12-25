@@ -3584,6 +3584,19 @@ export default {
       ));
     }
 
+    // One extra refill of the same queues every afternoon: late in the evening
+    // the free daily Workers AI allowance is often used up. It runs at 1:02 PM
+    // IST because the news jobs already share the 1:00 PM run. It only fills
+    // the queues; publishing times are not affected.
+    if (everyMinuteCron && Number(clock.hour) === 13 && minute === 2) {
+      ctx.waitUntil(runCronTask(
+        env,
+        cron,
+        "Afternoon Education queue refill",
+        () => ensureAllCategoryQueues(env)
+      ));
+    }
+
     // Publish one item from each Education category after 9 PM IST, Monday
     // through Saturday. The three queues are replenished together at 9:55 PM
     // by the daily maintenance task above; no continuous queue scan is needed.
