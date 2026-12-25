@@ -21,6 +21,8 @@ jobs:
         run: npm run test:news-sources
       - name: Verify strict Total P&L screenshot evidence parsing
         run: npm run test:pnl
+      - name: Verify the 1:02 PM refill of the Education queues
+        run: npm run test:afternoon-refill
       - name: Verify Admin-confirmed Total P&L
         run: npm run test:confirmed-pnl
       - name: Verify Opstra live Total P&L sync

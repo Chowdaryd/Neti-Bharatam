@@ -24,6 +24,7 @@ The Wrangler configuration preserves the existing Worker name, D1 binding, Worke
 | Global news sync | every 5 minutes |
 | PIB news sync, US jobs data, news archive cleanup | every 15 minutes |
 | Weekly quiz draft | Sundays 4 PM, retried each quarter hour |
+| Extra Stories / Science / Maths queue refill | daily at 1:02 PM, besides the 9:55 PM refill (Monday to Saturday) |
 | Stories / Science / Maths publish | 4 PM / 5 PM / 6 PM, retried at minutes 0–8 |
 | Education three-month cleanup, rate-limit cleanup, cron/audit log retention | daily at 00:15 |
 
