@@ -571,6 +571,13 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
   html{scroll-padding-top:calc(var(--nb-mobile-trending-height) + var(--nb-mobile-header-height) + 54px)}
 }
 
+/* Phones, upright or sideways: while reading down the page the header and section links slide away behind
+   the trending strip; page.js brings them back on the first scroll up. */
+@media (max-width:700px),(max-height:500px){
+  .site-header,.section-subnav-wrap{transition:transform .22s ease,visibility 0s}
+  html.nb-header-away .site-header,html.nb-header-away .section-subnav-wrap{transform:translateY(calc(-100% - var(--nb-header-height,150px)));visibility:hidden;transition:transform .22s ease,visibility 0s .22s}
+}
+
 /* Phones: logo, language buttons and a small Subscribe bell share one row and the
    five main links sit below, so the header takes about half the height it did. */
 @media (max-width:760px){

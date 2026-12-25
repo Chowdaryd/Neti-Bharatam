@@ -119,6 +119,21 @@
  }
  window.addEventListener("resize",updateMobileNavigationOffsets,{passive:true});
  document.addEventListener("nb:languagechange",updateMobileNavigationOffsets);
+ // Phones, upright or sideways: the pinned header slides away while the visitor scrolls down to read and
+ // comes back as soon as they scroll up. The trending strip always stays.
+ const rootClasses=document.documentElement.classList;
+ let lastScrollY=window.scrollY;
+ function updateHeaderVisibility(){
+  const y=Math.max(0,window.scrollY),moved=y-lastScrollY;
+  if(!window.matchMedia("(max-width:700px),(max-height:500px)").matches||y<200){rootClasses.remove("nb-header-away");lastScrollY=y;return;}
+  if(Math.abs(moved)<12)return; // ignore tiny movements so the header does not flicker
+  rootClasses.toggle("nb-header-away",moved>0);
+  lastScrollY=y;
+ }
+ window.addEventListener("scroll",updateHeaderVisibility,{passive:true});
+ window.addEventListener("resize",updateHeaderVisibility,{passive:true});
+ // Keyboard users moving into the header must be able to see it.
+ document.querySelectorAll(".site-header,.section-subnav-wrap").forEach(el=>el.addEventListener("focusin",()=>rootClasses.remove("nb-header-away")));
  const year=document.getElementById("currentYear");if(year)year.textContent=new Date().getFullYear();
  apply(lang);
  document.documentElement.classList.remove("nb-lang-pending");
