@@ -63,7 +63,10 @@
         {key:'global',label:{en:'GLOBAL MARKETS',te:'ప్రపంచ మార్కెట్లు',hi:'वैश्विक बाज़ार'}}
       ];
       const number=(value)=>Number(value||0).toLocaleString(currentLanguage==='te'?'te-IN':currentLanguage==='hi'?'hi-IN':'en-IN');
-      const cell=(value,kind='')=>'<td class="'+kind+'">'+number(value)+'</td>';
+      // On phones each row is a small card, so every value carries its column name (see styles.css).
+      const labels=Array.from(document.querySelectorAll('.performance-table thead th')).slice(1).map(th=>th.dataset[currentLanguage]||th.dataset.en);
+      const escapeAttribute=text=>String(text||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+      const cell=(value,kind,column)=>'<td class="'+kind+(column>1&&!Number(value)?' is-zero':'')+'" data-label="'+escapeAttribute(labels[column])+'">'+number(value)+'</td>';
       const html=groups.map(group=>{
         const subset=categories.filter(item=>item.group===group.key);
         if(!subset.length)return '';
@@ -73,15 +76,15 @@
             const href={'nifty':'nifty.html','bank-nifty':'bank-nifty.html','sensex':'sensex.html','stocks':'stocks.html','bitcoin':'bitcoin.html','gold':'gold.html','crude-oil':'crude-oil.html'}[item.category];
             if(!href)return '';
             return '<tr><th scope="row"><a class="performance-page-link" href="'+href+'">'+name+' <span aria-hidden="true">↗</span></a></th>'+
-              cell(item.total_trades)+cell(item.active,'active-value')+
-              cell(item.profit_5_10k,'profit-value')+cell(item.profit_10_15k,'profit-value')+
-              cell(item.profit_15_20k,'profit-value')+cell(item.target_hit_closed,'closed-value')+
-              cell(item.stop_loss,'loss-value')+cell(item.trade_closed,'closed-value')+cell(item.early_exit,'early-value')+'</tr>';
+              cell(item.total_trades,'',0)+cell(item.active,'active-value',1)+
+              cell(item.profit_5_10k,'profit-value',2)+cell(item.profit_10_15k,'profit-value',3)+
+              cell(item.profit_15_20k,'profit-value',4)+cell(item.target_hit_closed,'closed-value',5)+
+              cell(item.stop_loss,'loss-value',6)+cell(item.trade_closed,'closed-value',7)+cell(item.early_exit,'early-value',8)+'</tr>';
           }).join('');
       }).join('');
       if(rows)rows.innerHTML=html||'<tr><td colspan="10" class="performance-loading">No published trade data yet.</td></tr>';
       const totalRow=document.getElementById('tradePerformanceTotals');
-      if(totalRow)totalRow.innerHTML='<tr><th scope="row">'+(currentLanguage==='te'?'మొత్తం':currentLanguage==='hi'?'कुल':'TOTAL')+'</th>'+keys.map((key,index)=>cell(totals[key],index===1?'active-value':index>=2&&index<=5?'profit-value':index===6?'loss-value':index===7?'closed-value':index===8?'early-value':'')).join('')+'</tr>';
+      if(totalRow)totalRow.innerHTML='<tr><th scope="row">'+(currentLanguage==='te'?'మొత్తం':currentLanguage==='hi'?'कुल':'TOTAL')+'</th>'+keys.map((key,index)=>cell(totals[key],index===1?'active-value':index>=2&&index<=5?'profit-value':index===6?'loss-value':index===7?'closed-value':index===8?'early-value':'',index)).join('')+'</tr>';
       if (updated) updated.textContent = (currentLanguage === 'te' ? 'చివరి అప్‌డేట్: ' : currentLanguage === 'hi' ? 'अंतिम अपडेट: ' : 'Updated: ') + new Date().toLocaleTimeString(currentLanguage === 'te' ? 'te-IN' : currentLanguage === 'hi' ? 'hi-IN' : 'en-AE', { hour: '2-digit', minute: '2-digit' });
     } catch (error) {
       const rows=document.getElementById('tradePerformanceRows');

@@ -890,6 +890,32 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
 }
 
 
+/* Phones: the ten-column table becomes one short card per market, so nothing is hidden
+   off the right edge. Results that are zero are left out of the card. */
+@media (max-width: 760px) {
+  .digital-performance .performance-table-wrap{overflow:visible}
+  .digital-performance .performance-table{display:block;min-width:0}
+  .digital-performance .performance-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .digital-performance .performance-table tbody,.digital-performance .performance-table tfoot{display:block}
+  .digital-performance .performance-table tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:9px 10px;border-bottom:1px solid #edf0ed}
+  .digital-performance .performance-table tr>th,.digital-performance .performance-table tr>td{padding:0;border:0;background:transparent}
+  .digital-performance .performance-table tr>th{flex:1 1 calc(100% - 190px);min-width:0;white-space:normal}
+  .digital-performance .performance-table tr>td{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:999px;background:#f1f4f2;font-weight:800}
+  .digital-performance .performance-table tr>td::before{content:attr(data-label);color:#53665b;font-size:11px;font-weight:600}
+  .digital-performance .performance-table tr>td.performance-loading{display:block;flex:1 1 100%;background:transparent}
+  .digital-performance .performance-table tr>td.performance-loading::before{content:none}
+  .digital-performance .performance-table tr>td.is-zero{display:none}
+  .digital-performance .performance-table tr>td.active-value{background:#e8f1f9}
+  .digital-performance .performance-table tr>td.profit-value{background:#e6f4ea}
+  .digital-performance .performance-table tr>td.loss-value{background:#fdeceb}
+  .digital-performance .performance-table tr>td.early-value{background:#fff1dc}
+  .digital-performance .performance-table .performance-group-row{padding:7px 10px;background:#edf4ef}
+  .digital-performance .performance-table .performance-group-row th{flex:1 1 100%;padding:0}
+  .digital-performance .performance-table tfoot tr{border-bottom:0;background:#eaf3ed}
+  .digital-performance .performance-page-link{min-height:32px}
+}
+
+
 /* Compact visitor-safety note placed in the reserved space beneath Trading Performance. */
 .digital-performance .visitor-note{
   display:flex;
