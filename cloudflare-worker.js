@@ -2290,7 +2290,7 @@ async function advanceEducationDuplicateRegistry(env,maxBatches=5) {
 
 // Reject near-identical lesson titles, not only byte-for-byte duplicates.
 function educationTitlesTooSimilar(left,right) {
-  const stop=new Set(["and","the","a","an","in","of","with","using","how","why","to","for","quick","simple"]);
+  const stop=new Set(["and","the","a","an","in","of","with","using","how","why","to","for","quick","simple","make","build","model","experiment","does","can","vikramarka","betal"]);
   const words=value=>new Set(String(value||"").toLocaleLowerCase().normalize("NFKC")
     .replace(/[^\p{L}\p{N}]+/gu," ").split(/\s+/).filter(x=>x.length>2&&!stop.has(x)));
   const a=words(left),b=words(right);
@@ -2370,6 +2370,7 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
   const queuedRows=await env.DB.prepare("SELECT title_en,title_te,body_en,body_te FROM story_queue ORDER BY id DESC LIMIT 40").all();
   const stripMarkers=value=>String(value||"").replace(/\[\[EN\]\]|\[\[TE\]\]/g," ").replace(/\s+/g," ").trim();
   const avoid=[
+    ...(await educationTopics(env)).map(topic=>topic.title_en).slice(-90),
     ...(recentRows.results||[]).slice(0,20).flatMap(x=>[stripMarkers(x.title),stripMarkers(x.body).slice(0,220)]),
     ...(queuedRows.results||[]).slice(0,20).flatMap(x=>[x.title_en,x.title_te,String(x.body_en||"").slice(0,180),String(x.body_te||"").slice(0,180)])
   ].concat((Array.isArray(extraAvoid)?extraAvoid:[]).map(x=>String(x||"").slice(0,240))).filter(Boolean);
@@ -2952,7 +2953,80 @@ async function educationDuplicateKeys(values) {
   for(const item of keys) unique.set(item.kind+":"+item.key,item);
   return [...unique.values()];
 }
+// ---- Permanent topic history ----
+// The registry above only catches exact copies. This table keeps the English
+// title and main words of every Stories, Science and Maths item ever queued or
+// published, so a reworded repeat is caught too. Rows are never deleted, so the
+// no-repeat rule still holds after old posts are removed by the retention job.
+const EDUCATION_KEYWORD_STOP=new Set(("about after again also because been before being between both does done each even every first from have into just like made make many more most must only other over same says should some such take than that their them then there these they this those through told until very well were what when where which while will with without would your"
+  // Words that every story of one theme shares; they say nothing about its topic.
+  +" betal vikramarka vikram story stories tale king kings queen kingdom minister court people village india indian constitution constitutional article rights assembly parliament government lord gods goddess").split(" "));
+export function educationKeywords(title,body) {
+  const counts=new Map();
+  for(const word of (String(title||"")+" "+String(body||"")).toLowerCase().replace(/[’']s\b/g,"").match(/[a-z]{4,}/g)||[]) {
+    if(EDUCATION_KEYWORD_STOP.has(word)) continue;
+    const stem=word.replace(/(?:ing|ions?|ed|es|s)$/,"").slice(0,7);
+    counts.set(stem,(counts.get(stem)||0)+1);
+  }
+  return [...counts].filter(([,count])=>count>1).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1)).slice(0,10).map(([stem])=>stem);
+}
+// Same subject: near-identical titles, or most of the main words in common.
+export function sameEducationTopic(a,b) {
+  if(educationTitlesTooSimilar(a.title_en,b.title_en)) return true;
+  const left=new Set(a.keywords),shared=b.keywords.filter(word=>left.has(word)).length;
+  return shared>=4&&shared/Math.min(a.keywords.length,b.keywords.length)>=0.5;
+}
+let educationTopicsCache=null;
+async function saveEducationTopics(env,items) {
+  const statements=[];
+  for(const item of items) {
+    const title=String(item.title_en||"").trim();
+    if(!title) continue;
+    const keywords=educationKeywords(title,item.body_en);
+    statements.push(env.DB.prepare("INSERT OR IGNORE INTO education_topic_history (title_key,title_en,category,keywords) VALUES (?,?,?,?)")
+      .bind(title.toLocaleLowerCase().normalize("NFKC").replace(/\s+/g," "),title,item.category||"stories",keywords.join(" ")));
+    if(educationTopicsCache) educationTopicsCache.rows.push({title_en:title,keywords});
+  }
+  if(statements.length) await env.DB.batch(statements);
+}
+async function ensureEducationTopicHistory(env) {
+  await once("education_topic_history",async()=>{
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS education_topic_history (title_key TEXT PRIMARY KEY,title_en TEXT NOT NULL,category TEXT NOT NULL,keywords TEXT NOT NULL DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+    if(await env.DB.prepare("SELECT 1 AS found FROM education_topic_history LIMIT 1").first()) return;
+    // One-time fill from everything already published or queued.
+    await ensureStoryQueueSchema(env);
+    const [posts,queue]=await Promise.all([
+      env.DB.prepare("SELECT category,title,body FROM posts WHERE category IN ('stories','science','maths')").all(),
+      env.DB.prepare("SELECT category,title_en,body_en FROM story_queue").all()
+    ]);
+    await saveEducationTopics(env,[
+      ...(posts.results||[]).map(row=>({category:row.category,title_en:extractBilingual(row.title).en,body_en:extractBilingual(row.body).en})),
+      ...(queue.results||[])
+    ]);
+  });
+}
+// One read of the small history table per refill: it is reused for a minute.
+async function educationTopics(env) {
+  await ensureEducationTopicHistory(env);
+  if(!educationTopicsCache||Date.now()-educationTopicsCache.at>60000) {
+    const rows=(await env.DB.prepare("SELECT title_en,keywords FROM education_topic_history").all()).results||[];
+    educationTopicsCache={at:Date.now(),rows:rows.map(row=>({title_en:row.title_en,keywords:String(row.keywords||"").split(" ").filter(Boolean)}))};
+  }
+  return educationTopicsCache.rows;
+}
+const firstEducationValue=(values,kind)=>String((values.find(([name])=>name===kind)||[])[1]||"").trim();
+async function findSimilarEducationTopic(env,values) {
+  const title=firstEducationValue(values,"title");
+  if(!title) return null;
+  const item={title_en:title,keywords:educationKeywords(title,firstEducationValue(values,"body"))};
+  return (await educationTopics(env)).find(row=>sameEducationTopic(row,item))||null;
+}
 async function educationContentAlreadyUsed(env, values) {
+  const similar=await findSimilarEducationTopic(env,values);
+  if(similar) {
+    console.warn("Education item skipped, same topic as an earlier one:",firstEducationValue(values,"title"),"/",similar.title_en);
+    return true;
+  }
   const keys=await educationDuplicateKeys(values);
   if(!keys.length) return false;
   const predicates=keys.map(()=>"(key_type=? AND key_hash=?)").join(" OR ");
@@ -2965,6 +3039,8 @@ async function reserveEducationContent(env, category, sourceType, sourceId, valu
   if(!keys.length) return false;
   const statements=keys.map(item=>env.DB.prepare("INSERT OR IGNORE INTO education_duplicate_registry (key_type,key_hash,category,source_type,source_id) VALUES (?,?,?,?,?)").bind(item.kind,item.key,category,sourceType,sourceId));
   const results=await env.DB.batch(statements);
+  await ensureEducationTopicHistory(env);
+  await saveEducationTopics(env,[{category,title_en:firstEducationValue(values,"title"),body_en:firstEducationValue(values,"body")}]);
   return results.some(result=>Number(result.meta?.changes||0)>0);
 }
 async function recordPublishedEducationPost(env, post) {
@@ -3316,16 +3392,29 @@ export async function cleanupOldNews(env) {
   return { deleted: count, cutoff_days: NEWS_ARCHIVE_DAYS };
 }
 
-// Retain only the latest 60 days of Education learning posts in these three categories.
-// Deliberately scoped: Stories, Science and Maths only. Career Guidance, markets and News are excluded.
-async function cleanupOldEducationPosts(env) {
+// Keep Stories, Science and Maths posts for three months. Their titles and main
+// words stay in education_topic_history, so a removed topic is never repeated.
+// Deliberately scoped: Career Guidance, markets and News are excluded.
+const EDUCATION_RETENTION_DAYS = 90;
+export async function cleanupOldEducationPosts(env) {
   const categories = ["stories", "science", "maths"];
-  const placeholders = categories.map(() => "?").join(",");
-  const oldResult = await env.DB.prepare(
-    "SELECT id, parent_post_id, body, category FROM posts WHERE category IN (" + placeholders + ") AND datetime(created_at) < datetime('now','-60 days')"
-  ).bind(...categories).all();
-  const oldRows = oldResult.results || [];
-  if (!oldRows.length) return { deleted: 0, deleted_images: 0, retained_or_failed_images: 0, cutoff_days: 60, categories };
+  // Plain created_at comparison: reads only the old rows through the
+  // (category, created_at) index. At most 40 posts a run, because D1 allows 100
+  // bound values per statement; any others are removed the next night.
+  await once("idx_posts_category_created", () => env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_category_created ON posts(category, created_at)").run());
+  const oldRows = [];
+  for (const category of categories) {
+    const rows = await env.DB.prepare(
+      "SELECT id, title, body, category FROM posts WHERE category = ? AND created_at < ? ORDER BY created_at LIMIT ?"
+    ).bind(category, d1DaysAgo(EDUCATION_RETENTION_DAYS), 40 - oldRows.length).all();
+    oldRows.push(...(rows.results || []));
+    if (oldRows.length >= 40) break;
+  }
+  if (!oldRows.length) return { deleted: 0, deleted_images: 0, retained_or_failed_images: 0, cutoff_days: EDUCATION_RETENTION_DAYS, categories };
+
+  // Remember the topics before anything is deleted.
+  await ensureEducationTopicHistory(env);
+  await saveEducationTopics(env, oldRows.map(row => ({ category: row.category, title_en: extractBilingual(row.title).en, body_en: extractBilingual(row.body).en })));
 
   const ids = oldRows.map(row => Number(row.id)).filter(Number.isFinite);
   const idPlaceholders = ids.map(() => "?").join(",");
@@ -3334,12 +3423,10 @@ async function cleanupOldEducationPosts(env) {
     "UPDATE posts SET parent_post_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE parent_post_id IN (" + idPlaceholders + ") AND id NOT IN (" + idPlaceholders + ")"
   ).bind(...ids, ...ids).run();
 
-  await env.DB.prepare(
-    "DELETE FROM comments WHERE post_id IN (" + idPlaceholders + ")"
-  ).bind(...ids).run();
-  await env.DB.prepare(
-    "DELETE FROM posts WHERE id IN (" + idPlaceholders + ") AND category IN (" + placeholders + ")"
-  ).bind(...ids, ...categories).run();
+  await env.DB.prepare("DELETE FROM comments WHERE post_id IN (" + idPlaceholders + ")").bind(...ids).run();
+  await ensurePostTranslationsSchema(env);
+  await env.DB.prepare("DELETE FROM post_translations_v2 WHERE post_id IN (" + idPlaceholders + ")").bind(...ids).run();
+  await env.DB.prepare("DELETE FROM posts WHERE id IN (" + idPlaceholders + ")").bind(...ids).run();
 
   // The helper deletes only images no remaining post references; shared images are retained.
   const imageCleanup = await deleteUnusedGithubImages(env, oldRows.map(row => row.body || ""), ids);
@@ -3351,7 +3438,7 @@ async function cleanupOldEducationPosts(env) {
     by_category: byCategory,
     deleted_images: imageCleanup.deleted,
     retained_or_failed_images: imageCleanup.skipped,
-    cutoff_days: 60,
+    cutoff_days: EDUCATION_RETENTION_DAYS,
     categories
   };
 }
@@ -3712,7 +3799,7 @@ export default {
       ctx.waitUntil(runCronTask(env, cron, "News archive retention cleanup", () => cleanupOldNews(env)));
       // Run Education retention once daily at 00:15 India time.
       if (Number(clock.hour) === 0 && minute === 15) {
-        ctx.waitUntil(runCronTask(env, cron, "60-day Education retention cleanup", () => cleanupOldEducationPosts(env)));
+        ctx.waitUntil(runCronTask(env, cron, "Three-month Education retention cleanup", () => cleanupOldEducationPosts(env)));
         ctx.waitUntil(runCronTask(env, cron, "Rate limit table cleanup", () => cleanupRateLimits(env)));
         ctx.waitUntil(runCronTask(env, cron, "Cron and audit log retention", async () => {
           const logs = await env.DB.prepare("DELETE FROM cron_execution_log WHERE julianday(scheduled_at) < julianday('now','-7 days')").run();
@@ -4062,6 +4149,8 @@ export default {
           if(existingTitleKeys.has(normalizeQueueTitle(titleEn))||existingTitleKeys.has(normalizeQueueTitle(titleTe))) {
             return json({error:"A matching title already exists in Stories, Science or Maths history. Please use a genuinely different topic."},409,allowedOrigin);
           }
+          const similarTopic=await findSimilarEducationTopic(env,[["title",titleEn],["body",bodyEn]]);
+          if(similarTopic) return json({error:"This is the same topic as an earlier item: "+similarTopic.title_en+". Please use a genuinely different topic."},409,allowedOrigin);
           const queuedCount=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category=? AND status='queued'").bind(category).first();
           if(Number(queuedCount?.total||0)>=7) return json({error:"This category already has 7 queued items. Publish one item before adding another."},409,allowedOrigin);
           await env.DB.prepare("INSERT INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,theme_day) VALUES (?,?,?,?,?,?,?)")
