@@ -547,6 +547,11 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
 .live-market-added-row>div{min-width:0}
 .live-market-added-row strong a{color:#1c392d;text-decoration:none}
 .live-market-added-row strong a:hover{text-decoration:underline}
+.live-market-quote{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 9px}
+.live-market-change{color:#52665a;font-size:14px;font-weight:800;white-space:nowrap}
+.live-market-change[hidden]{display:none}
+.live-market-change.up{color:#167447}
+.live-market-change.down{color:#b42318}
 .live-market-asof{display:block;margin-top:4px;color:var(--muted);font-size:10px;line-height:1.35}
 
 

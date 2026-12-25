@@ -106,6 +106,21 @@
   function formatMarketPrice(value, currency, locale) {
     return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value));
   }
+  // Shows "▲ 1.25%" or "▼ 0.40%" beside a price, and nothing when the Worker has no change for it.
+  function showMarketChange(id, percent, over24Hours) {
+    const box = document.getElementById(id);
+    if (!box) return;
+    const known = typeof percent === 'number' && Number.isFinite(percent);
+    box.hidden = !known;
+    if (!known) return;
+    const direction = percent > 0 ? 'up' : percent < 0 ? 'down' : '';
+    box.className = 'live-market-change ' + direction;
+    box.textContent = (percent > 0 ? '▲ ' : percent < 0 ? '▼ ' : '') + Math.abs(percent).toFixed(2) + '%'
+      + (over24Hours ? (currentLanguage === 'te' ? ' · 24 గం' : currentLanguage === 'hi' ? ' · 24 घंटे' : ' · 24h') : '');
+    box.title = over24Hours
+      ? (currentLanguage === 'te' ? 'గత 24 గంటల్లో మార్పు' : currentLanguage === 'hi' ? 'पिछले 24 घंटों में बदलाव' : 'Change over the last 24 hours')
+      : (currentLanguage === 'te' ? 'మునుపటి ముగింపు ధర నుండి మార్పు' : currentLanguage === 'hi' ? 'पिछले बंद भाव से बदलाव' : 'Change from the previous close');
+  }
   async function loadLiveMarketFeed() {
     if (!liveMarketPanel) return;
     try {
@@ -132,6 +147,10 @@
         crudeOil.title = (data.additional_sources?.crude_oil || 'WTI market data providers') + (p.crude_oil_as_on ? ' · As of ' + p.crude_oil_as_on : '') + (crudeOilAvailable ? '' : ' · Provider quote unavailable; see feed diagnostics');
         crudeOil.setAttribute('aria-label', crudeOil.title);
       }
+      showMarketChange('liveBitcoinChange', p.bitcoin_change_24h_pct, true);
+      showMarketChange('liveGoldSpotChange', p.gold_change_pct);
+      showMarketChange('liveUs10YChange', us10yAvailable ? p.us_10y_yield_change_pct : null);
+      showMarketChange('liveCrudeOilChange', crudeOilAvailable ? p.crude_oil_change_pct : null);
       const freshness = String(data.data_state?.status || 'unknown').toLowerCase();
       liveMarketBadge.textContent = freshness === 'fresh' ? (currentLanguage === 'hi' ? 'लाइव' : currentLanguage === 'te' ? 'లైవ్' : 'LIVE') : freshness === 'stale' ? (currentLanguage === 'hi' ? 'विलंबित' : currentLanguage === 'te' ? 'ఆలస్యం' : 'DELAYED') : (currentLanguage === 'hi' ? 'जाँचें' : currentLanguage === 'te' ? 'పరిశీలించండి' : 'CHECK');
       liveMarketBadge.classList.toggle('stale', freshness !== 'fresh');

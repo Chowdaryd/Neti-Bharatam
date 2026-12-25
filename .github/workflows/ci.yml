@@ -45,6 +45,8 @@ jobs:
         run: npm run test:education-repeats
       - name: Verify junk query parameters cannot bypass the API cache
         run: npm run test:cache-keys
+      - name: Verify the % change on homepage market prices
+        run: npm run test:market-change
       - name: Verify Education posts get their Hindi translation
         run: npm run test:education-hindi
       - name: Verify contextual Hindi and Telugu translations
