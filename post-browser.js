@@ -62,6 +62,20 @@ const css=`
  .news-archive .nb-post-browser-reader{padding:18px}
  .news-archive .nb-post-browser-reader h2{font-size:23px}
 }
+/* Trading pages: the list is split into sections, each with its own page buttons. */
+.nb-post-browser-section{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;flex:0 0 auto;margin:0 0 10px}
+.nb-post-browser-section[hidden],.nb-post-browser-section [hidden]{display:none!important}
+.nb-post-browser-section h4{margin:0}
+.nb-post-browser-section .nb-post-browser-item{margin:0}
+.nb-post-browser-section-toggle{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 8px;border:0;border-radius:7px;background:#e6eee8;color:#1f3d2c;font:inherit;font-size:.92rem;font-weight:800;text-align:left;cursor:pointer}
+.nb-post-browser-section-toggle::before{content:"";flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:var(--section-color)}
+.nb-post-browser-section-toggle::after{content:"";flex:0 0 auto;width:7px;height:7px;margin:0 4px 0 auto;border:solid #1f3d2c;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.nb-post-browser-section-toggle[aria-expanded=true]::after{transform:translateY(-2px) rotate(45deg)}
+.nb-post-browser-section-count{padding:1px 8px;border-radius:10px;background:#fff;font-size:.8rem}
+.nb-post-browser-section-pages{display:flex;align-items:center;justify-content:center;gap:12px;font-size:.88rem;font-weight:700;color:#245b3d}
+.nb-post-browser-section-pages button{min-width:40px;min-height:32px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;font-size:1.1rem;cursor:pointer}
+.nb-post-browser-section-pages button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:700px){.nb-post-browser-section-toggle,.nb-post-browser-section-pages button{min-height:44px}.nb-post-browser-section-pages button{min-width:56px}}
 /* Phones: every update in a long trade thread carries a disclaimer and a comment form.
    The disclaimer keeps its full text in a smaller size; the form opens with a tap. */
 .nb-comment-open-button{display:none}
@@ -120,10 +134,35 @@ function compactComments(root){
  });
 }
 new MutationObserver(()=>document.querySelectorAll(".nb-comment-open-button").forEach(button=>{button.textContent=commentButtonText();})).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+// Trading pages split the list into sections. Active trades are always all listed; the
+// other sections show five posts at a time. Every post is already in the page, so
+// changing a page never asks the Worker for anything.
+const sectionCategories=["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"];
+const sectionPageSize=5;
+const sectionTypes=[
+ {key:"active",color:"#16834a",en:"Active trades",te:"యాక్టివ్ ట్రేడ్‌లు",hi:"सक्रिय ट्रेड",statuses:["active"],showAll:true},
+ {key:"educational",color:"#477fc4",en:"Educational charts",te:"విద్యా చార్ట్‌లు",hi:"शैक्षिक चार्ट",statuses:["educational_chart"]},
+ {key:"market",color:"#8060b5",en:"Market view",te:"మార్కెట్ వీక్షణ",hi:"बाज़ार का नज़रिया",statuses:["market_view"]},
+ {key:"closed",color:"#737d86",en:"Closed trades",te:"ముగిసిన ట్రేడ్‌లు",hi:"बंद ट्रेड",statuses:["trade_closed","completed","target_hit_closed","stop_loss","early_exit"]},
+ {key:"other",color:"#b9cbbf",en:"Other posts",te:"ఇతర పోస్టులు",hi:"अन्य पोस्ट",statuses:[]}
+];
+const sectionTypeFor=status=>{const found=sectionTypes.findIndex(type=>type.statuses.includes(status));return found<0?sectionTypes.length-1:found;};
+// Pages and folded sections survive a price refresh or a language change, which rebuild the list.
+const sectionState={pages:{},open:{}};
+const articleTime=article=>Math.max(0,...Array.from(article.querySelectorAll(".post-date"),el=>{const raw=String(el.dataset.createdAt||"").trim();return Date.parse(/Z$|[+-]\d{2}:\d{2}$/.test(raw)?raw:raw.replace(" ","T")+"Z")||0;}));
 function enhance(root){
  if(!root||root.querySelector(":scope > .nb-post-browser"))return;
  let articles=Array.from(root.querySelectorAll("article.nb-post-thread"));
  if(!articles.length)return;
+ const listCategory=root.dataset.category||location.pathname.split("/").pop().replace(/\.html?$/,"");
+ const useSections=sectionCategories.includes(listCategory);
+ // Section order first, newest first inside a section. sectionOf[i] belongs to articles[i] and buttons[i].
+ let sectionOf=[];
+ if(useSections){
+  const sorted=articles.map(article=>({article,type:sectionTypeFor(labelFor(article,listCategory).tradeStatus),time:articleTime(article)})).sort((a,b)=>a.type-b.type||b.time-a.time);
+  articles=sorted.map(item=>item.article);sectionOf=sorted.map(item=>item.type);
+ }
+ const sections=[];
  const empty=root.querySelector(".posts-message");
  const shell=document.createElement("div");shell.className="nb-post-browser";
  const side=document.createElement("aside");side.className="nb-post-browser-list";side.setAttribute("aria-label","Post list");
@@ -147,7 +186,33 @@ function enhance(root){
  const phoneQuery=window.matchMedia("(max-width:700px)"),phoneCount=4;let showAllPosts=root.dataset.showAllPosts==="1";
  moreButton.addEventListener("click",()=>{showAllPosts=!showAllPosts;root.dataset.showAllPosts=showAllPosts?"1":"";renderPagination();if(!showAllPosts)side.scrollIntoView({block:"start"});});
  const filteredIndexes=()=>buttons.map((button,index)=>({button,index})).filter(item=>!filter.value.trim()||item.button.textContent.toLocaleLowerCase().includes(filter.value.trim().toLocaleLowerCase())).map(item=>item.index);
+ const sectionMatches=section=>filteredIndexes().filter(index=>sectionOf[index]===section.type);
+ // Opens the section, and the page in it, that holds the selected post.
+ function revealSelected(){
+  const section=sections.find(item=>item.type===sectionOf[selectedIndex]);if(!section)return;
+  const position=sectionMatches(section).indexOf(selectedIndex);if(position<0)return;
+  sectionState.open[section.key]=true;sectionState.pages[section.key]=section.showAll?0:Math.floor(position/sectionPageSize);
+ }
+ function renderSections(){
+  const lang=document.documentElement.lang,searching=Boolean(filter.value.trim());let total=0;
+  sections.forEach(section=>{
+   const matches=sectionMatches(section),pages=section.showAll?1:Math.max(1,Math.ceil(matches.length/sectionPageSize));total+=matches.length;
+   const page=Math.max(0,Math.min(sectionState.pages[section.key]||0,pages-1));sectionState.pages[section.key]=page;
+   // Phones start with only the selected post's section and Active trades open, so the post itself stays near.
+   const open=searching||(sectionState.open[section.key]??(section.key==="active"||!phoneQuery.matches));
+   section.box.hidden=!matches.length;section.name.textContent=section[lang]||section.en;section.count.textContent=String(matches.length);
+   section.toggle.setAttribute("aria-expanded",String(open));
+   const shown=new Set(!open?[]:section.showAll?matches:matches.slice(page*sectionPageSize,(page+1)*sectionPageSize));
+   buttons.forEach((button,index)=>{if(sectionOf[index]===section.type)button.hidden=!shown.has(index);});
+   section.pager.hidden=!open||pages<2;section.pageText.textContent=(page+1)+" / "+pages;
+   section.prev.disabled=page===0;section.next.disabled=page===pages-1;
+   section.prev.setAttribute("aria-label",lang==="te"?"ముందు పేజీ":lang==="hi"?"पिछला पेज":"Previous page");section.next.setAttribute("aria-label",lang==="te"?"తర్వాత పేజీ":lang==="hi"?"अगला पेज":"Next page");
+  });
+  noMatch.hidden=total>0;noMatch.textContent=lang==="te"?"సరిపోలిన పోస్టులు లేవు.":lang==="hi"?"कोई मिलती-जुलती पोस्ट नहीं मिली।":"No matching posts.";
+  moreButton.hidden=true;pagination.hidden=true;
+ }
  function renderPagination(){
+  if(useSections){renderSections();return;}
   const matches=filteredIndexes(),totalPages=Math.max(1,Math.ceil(matches.length/pageSize));
   noMatch.hidden=matches.length>0;noMatch.textContent=document.documentElement.lang==="te"?"సరిపోలిన పోస్టులు లేవు.":document.documentElement.lang==="hi"?"कोई मिलती-जुलती पोस्ट नहीं मिली।":"No matching posts.";
   currentPage=Math.max(0,Math.min(currentPage,totalPages-1));
@@ -170,10 +235,11 @@ function enhance(root){
  }
  // scrollToReader is true only when the visitor picked a post. Drawing the list on
  // page load, on a language switch or on a refresh must never move the page.
- function select(index,updateHash,scrollToReader=false){
+ function select(index,updateHash,scrollToReader=false,reveal=true){
   if(!articles.length)return;
   index=Math.max(0,Math.min(index,articles.length-1));selectedIndex=index;
-  if(isDesktop()){const position=filteredIndexes().indexOf(index);if(position>=0)currentPage=Math.floor(position/pageSize);}
+  if(useSections){if(reveal)revealSelected();}
+  else if(isDesktop()){const position=filteredIndexes().indexOf(index);if(position>=0)currentPage=Math.floor(position/pageSize);}
   articles.forEach((article,i)=>{article.hidden=i!==index;});
   buttons.forEach((button,i)=>button.setAttribute("aria-current",i===index?"true":"false"));
   if(updateHash&&missingNotice){missingNotice.remove();missingNotice=null;}
@@ -181,6 +247,17 @@ function enhance(root){
   if(updateHash&&articles[index].id&&location.hash!=="#"+encodeURIComponent(articles[index].id))history.pushState(null,"",location.pathname+location.search+"#"+encodeURIComponent(articles[index].id)); // pushState so Back returns to the previous post
   if(scrollToReader&&window.matchMedia("(max-width:700px)").matches)reader.scrollIntoView({behavior:"smooth",block:"start"});
  }
+ if(useSections)[...new Set(sectionOf)].forEach(type=>{
+  const make=(tag,className)=>{const el=document.createElement(tag);if(tag==="button")el.type="button";if(className)el.className=className;return el;};
+  const section={...sectionTypes[type],type,box:make("section","nb-post-browser-section"),toggle:make("button","nb-post-browser-section-toggle"),name:make("span"),count:make("span","nb-post-browser-section-count"),pager:make("div","nb-post-browser-section-pages"),prev:make("button"),pageText:make("span"),next:make("button")};
+  section.box.style.setProperty("--section-color",section.color);section.toggle.append(section.name,section.count);
+  const sectionHeading=make("h4");sectionHeading.append(section.toggle);
+  section.prev.textContent="‹";section.next.textContent="›";section.pageText.setAttribute("aria-live","polite");section.pager.append(section.prev,section.pageText,section.next);
+  section.toggle.addEventListener("click",()=>{if(filter.value.trim())return;sectionState.open[section.key]=section.toggle.getAttribute("aria-expanded")!=="true";renderSections();});
+  const turn=step=>{sectionState.pages[section.key]+=step;renderSections();};
+  section.prev.addEventListener("click",()=>turn(-1));section.next.addEventListener("click",()=>turn(1));
+  section.box.append(sectionHeading,section.pager);itemsWrap.append(section.box);sections.push(section);
+ });
  articles.forEach((article,index)=>{
   const category=root.dataset.category||location.pathname.split("/").pop().replace(/\.html?$/,"");const meta=labelFor(article,category),button=document.createElement("button");button.type="button";button.className="nb-post-browser-item"+(category==="stocks"?" nb-post-browser-item-stocks":"");
   const thumb=document.createElement("span");thumb.className="nb-post-browser-thumb";thumb.setAttribute("aria-hidden","true");
@@ -190,7 +267,7 @@ function enhance(root){
   const copy=document.createElement("span");copy.className="nb-post-browser-item-copy";
   const titleLine=document.createElement("span");titleLine.dataset.postTitleLine="true";titleLine.style.cssText="display:flex;align-items:center;flex-wrap:wrap;gap:6px";const title=document.createElement("span");title.textContent=meta.title;titleLine.append(title);copy.append(titleLine);const statusMap={active:{label:document.documentElement.lang==="hi"?"सक्रिय / जारी":document.documentElement.lang==="te"?"యాక్టివ్ / కొనసాగుతోంది":"ACTIVE / RUNNING",border:"#16834a",bg:"#e8f5ec"},target_hit_closed:{label:document.documentElement.lang==="hi"?"लक्ष्य प्राप्त • ट्रेड बंद":document.documentElement.lang==="te"?"టార్గెట్ చేరింది • ట్రేడ్ ముగిసింది":"TARGET HIT & TRADE CLOSED",border:"#d69a19",bg:"#fff4d6"},stop_loss:{label:document.documentElement.lang==="hi"?"स्टॉप लॉस":document.documentElement.lang==="te"?"స్టాప్ లాస్":"STOP LOSS",border:"#d34b4b",bg:"#fdeaea"},trade_closed:{label:document.documentElement.lang==="hi"?"ट्रेड बंद":document.documentElement.lang==="te"?"ట్రేడ్ ముగిసింది":"TRADE CLOSED",border:"#737d86",bg:"#e1e4e8"},completed:{label:document.documentElement.lang==="hi"?"ट्रेड बंद":document.documentElement.lang==="te"?"ట్రేడ్ ముగిసింది":"TRADE CLOSED",border:"#737d86",bg:"#e1e4e8"},educational_chart:{label:document.documentElement.lang==="hi"?"शैक्षिक चार्ट":document.documentElement.lang==="te"?"విద్యా చార్ట్":"EDUCATIONAL CHART",border:"#477fc4",bg:"#dceafe"},market_view:{label:document.documentElement.lang==="hi"?"बाज़ार का नज़रिया":document.documentElement.lang==="te"?"మార్కెట్ వీక్షణ":"MARKET VIEW",border:"#8060b5",bg:"#e8defa"}};const status=statusMap[meta.tradeStatus];if(status){button.style.borderColor=status.border;button.style.borderLeft="5px solid "+status.border;button.style.background=status.bg;const chip=document.createElement("span");chip.dataset.tradeStatusChip="true";chip.textContent=status.label;chip.style.cssText="display:inline-block;padding:3px 7px;border-radius:12px;background:"+status.border+";color:#fff;font-size:.68rem;font-weight:800;white-space:normal";titleLine.append(chip);}const performance=formatPerformance(meta);if(performance){const metric=document.createElement("span");metric.className="nb-post-browser-performance";metric.dataset.tradePerformance="true";fillPerformanceMetric(metric,performance);button.append(metric);}
   const date=document.createElement("small");date.dataset.postDate="true";date.textContent=meta.date;date.hidden=!meta.date;copy.append(date);const tradeDates=document.createElement("span");tradeDates.dataset.tradeDatesSummary="true";tradeDates.style.cssText="display:grid;gap:3px;margin-top:5px;color:#46564c;font-size:.76rem;font-weight:500";meta.tradeDates.forEach(value=>{const line=document.createElement("small");line.textContent=value;line.style.cssText="display:block;color:#46564c;font-size:.76rem";tradeDates.append(line);});tradeDates.hidden=!meta.tradeDates.length;copy.append(tradeDates);button.append(copy);
-  button.addEventListener("click",()=>select(index,true,true));itemsWrap.append(button);buttons.push(button);
+  button.addEventListener("click",()=>select(index,true,true));if(useSections){const section=sections.find(item=>item.type===sectionOf[index]);section.box.insertBefore(button,section.pager);}else itemsWrap.append(button);buttons.push(button);
  });
  // Post timestamps may be populated just after the browser list is built.
  // Keep each sidebar date synchronized with its article instead of taking a one-time snapshot.
@@ -215,7 +292,7 @@ function enhance(root){
    info.forEach(card=>{card.style.cssText+=";display:flex;margin:8px 0;padding:11px;background:#fff;border:1px solid #e1e9e3;border-radius:8px;font-size:.9rem";});
   }
  }
- filter.addEventListener("input",()=>{currentPage=0;const matches=filteredIndexes();if(isDesktop()&&matches.length&&!matches.includes(selectedIndex))select(matches[0],false);else renderPagination();});
+ filter.addEventListener("input",()=>{currentPage=0;if(useSections){sectionState.pages={};if(!filter.value.trim())revealSelected();}const matches=filteredIndexes();if(isDesktop()&&matches.length&&!matches.includes(selectedIndex))select(matches[0],false);else renderPagination();});
  const layoutQuery=window.matchMedia("(min-width:1001px)");if(layoutQuery.addEventListener)layoutQuery.addEventListener("change",renderPagination);else if(layoutQuery.addListener)layoutQuery.addListener(renderPagination);
  if(phoneQuery.addEventListener)phoneQuery.addEventListener("change",renderPagination);
  new MutationObserver(renderPagination).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
@@ -223,7 +300,7 @@ function enhance(root){
  if(location.hash){const id=decodeURIComponent(location.hash.slice(1));const found=articles.findIndex(a=>a.id===id||a.querySelector("#"+CSS.escape(id)));if(found>=0)chosen=found;
   // An old link to a post that no longer exists: say so instead of silently showing another post.
   else if(!document.getElementById(id)){const gone=document.createElement("p");gone.className="nb-post-browser-empty";gone.setAttribute("role","status");gone.style.margin="0 0 12px";gone.textContent=document.documentElement.lang==="te"?"మీరు తెరిచిన పోస్ట్ ఇప్పుడు అందుబాటులో లేదు. తాజా పోస్ట్ చూపిస్తున్నాం.":document.documentElement.lang==="hi"?"आपने जो पोस्ट खोली वह अब उपलब्ध नहीं है। नवीनतम पोस्ट दिखाई जा रही है।":"The post you opened is no longer available. Showing the latest post.";reader.prepend(gone);missingNotice=gone;}}
- select(chosen,false,Boolean(location.hash)&&chosen>0&&!root.dataset.browserReady);root.dataset.browserReady="1";
+ select(chosen,false,Boolean(location.hash)&&chosen>0&&!root.dataset.browserReady,!root.dataset.browserReady);root.dataset.browserReady="1";
  window.addEventListener("popstate",()=>{const id=decodeURIComponent(location.hash.slice(1));const found=id?articles.findIndex(a=>a.id===id||a.querySelector("#"+CSS.escape(id))):0;if(found>=0)select(found,false);});
 }
 function watchPostRoot(root){
