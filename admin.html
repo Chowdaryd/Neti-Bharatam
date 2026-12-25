@@ -635,8 +635,8 @@ async function loadPreparedQuizDraft(){
 }
 async function generatePreparedQuizDraft(){
  const button=$("generatePreparedQuizButton");button.disabled=true;button.textContent="Generating…";
- try{const result=await api("/admin/quiz/draft/generate",{method:"POST",body:"{}"});message("quizMessage",result.already_prepared?"A prepared quiz already exists. Loading it now.":"Quiz draft generated successfully. Review all 25 questions before publishing.");await loadPreparedQuizDraft();}
- catch(e){message("quizMessage","Quiz draft generation failed: "+e.message);$("preparedQuizTitle").textContent="Quiz draft generation failed";$("preparedQuizMeta").textContent=e.message;}
+ try{const result=await api("/admin/quiz/draft/generate",{method:"POST",body:"{}"});message("quizMessage",result.unchanged?"The quiz file has not changed, so the draft is the same. If you corrected it on GitHub just now, wait 5 minutes and press this button again.":result.replaced?"The draft was replaced with the latest quiz file. Review it below.":"Quiz draft generated successfully. Review all 25 questions before publishing.");await loadPreparedQuizDraft();}
+ catch(e){message("quizMessage","Quiz draft generation failed: "+e.message);if(!preparedQuizDraft){$("preparedQuizTitle").textContent="Quiz draft generation failed";$("preparedQuizMeta").textContent=e.message;}}
  finally{button.disabled=false;button.textContent="Generate / Retry Draft";}
 }
 async function publishPreparedQuiz(){
