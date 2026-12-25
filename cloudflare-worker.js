@@ -1325,64 +1325,72 @@ async function ensureQuizHindiTranslations(env, quizId, questions) {
 // ============================================================
 const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const STORY_TRANSLATION_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
+// One theme per weekday; Sunday is reserved for the weekly quiz. The same
+// weekday keys ("Mon"-"Sat") are used by "weekday" in stories/queue-bank.json.
 const STORY_THEMES = {
-  Mon: "Vikramarka–Betal: traditional Indian storytelling focused on intelligence, ethical dilemmas, riddles and a clear final puzzle. Present it as a traditional tale, not verified history.",
-  Tue: "Age-appropriate horror and supernatural mystery fiction: suspense, clues and an intelligent resolution; no graphic violence, cheap scares or meaningless ghost events.",
-  Wed: "Indian and world mythology: a meaningful traditional episode from a clearly identified epic, Purana or world mythological tradition. Respect the source tradition and do not present it as modern verified history.",
-  Thu: "Indian and world history: a specific, well-established historical person, event, discovery, journey or turning point, carefully fact-checked.",
-  Fri: "Indian history and kingdoms: an engaging, child-friendly account of a documented Indian king, queen, dynasty, kingdom, battle, administration or historical achievement. Clearly separate established facts from disputed accounts.",
-  Sat: "Inspirational, moral and science stories: a documented person's achievement, a meaningful real-life lesson, a scientific discovery or an accessible science mystery."
+  Mon: "Vikramarka–Betal or an original Chandamama-style folk tale: traditional Indian storytelling with wit, an ethical dilemma or riddle and a clear answer. Present it as a traditional tale, not verified history. Never copy text from Chandamama magazine or any other publication.",
+  Tue: "History of India: one specific, well-established person, event, kingdom or movement, carefully fact-checked. Clearly separate established facts from later legends or disputed accounts.",
+  Wed: "Constitution of India: one Article, right, duty, institution or event in the making of the Constitution, explained for children through an accurate, politically neutral account.",
+  Thu: "General knowledge from around the world: one surprising, well-established fact about a place, invention, nature, space or everyday life, with the explanation behind it.",
+  Fri: "Indian mythology and gods: a meaningful traditional episode from a clearly identified epic or Purana. Respect the source tradition and do not present it as modern verified history.",
+  Sat: "A moral story: a complete short tale with believable characters, a real choice and a consequence, where the lesson comes from what happens and not from a lecture."
 };
 const STORY_SUBJECTS = {
   Mon: [
-    "A fresh Vikramarka–Betal traditional tale in which Betal presents a difficult choice involving honesty, duty and fairness, ending with a genuinely challenging question for Vikramarka.",
-    "A Vikramarka–Betal puzzle about two people who each make a believable claim to the same object; build the clues fairly so the answer follows from the evidence.",
+    "A traditional Vikramarka–Betal tale about two people who each make a believable claim to the same object; build the clues fairly so the answer follows from the evidence.",
+    "A Chandamama-style village folk tale in which a poor but clever person solves a problem that the king's learned ministers could not.",
     "A traditional Vikramarka–Betal tale about loyalty and keeping a promise, with a moral dilemma that has more than one tempting answer.",
-    "A new child-friendly retelling of the traditional Vikramarka–Betal frame story, with a carefully constructed riddle about responsibility and justice.",
-    "A Vikramarka–Betal tale about a difficult royal judgment where the truth depends on understanding what each person knew and intended.",
+    "A Chandamama-style folk tale about a greedy merchant who is outwitted fairly, with no cruelty.",
+    "A Vikramarka–Betal tale about a difficult royal judgment where the truth depends on what each person knew and intended.",
     "A traditional-style Betal riddle about courage versus wisdom, with enough clues for readers to reason before Vikramarka answers."
   ],
   Tue: [
-    "Fiction: A night watchman in an old observatory hears a bell ring in a sealed tower; the clues reveal a surprising human explanation, not a random ghost.",
-    "Fiction: Two siblings investigate mysterious lantern lights near an abandoned railway station and uncover the history behind the signals.",
-    "Fiction: A library book returns itself every midnight with a new handwritten clue; the children solve the mystery through careful research.",
-    "Fiction: During a storm, a family in an old coastal house hears footsteps above an empty attic; the suspense resolves through a coherent chain of clues.",
-    "Fiction: A village clock stops at the same minute for seven nights; a young visitor discovers the forgotten event connected to it.",
-    "Fiction: Strange music comes from a locked room in a heritage hotel; the mystery is solved through sound, architecture and an overlooked mechanism."
+    "Krishnadevaraya of the Vijayanagara Empire: documented administration, literature and achievements.",
+    "Rajendra Chola I and the maritime expedition towards Srivijaya around 1025, distinguishing evidence from uncertainty.",
+    "Ahilyabai Holkar's rule of Malwa: documented administration, public works and patronage.",
+    "Alluri Sitarama Raju and the Rampa Rebellion of 1922–24, using established facts and child-safe descriptions.",
+    "The planned cities of the Indus Valley Civilisation: what archaeologists found at Mohenjo-daro, Harappa and Dholavira, and what is still unknown.",
+    "The Quit India Movement of 1942: why it began, how ordinary people took part and what followed."
   ],
   Wed: [
-    "Indian mythology: Arjuna's test of concentration and the bird's eye in the Mahabharata, presented as a traditional epic episode.",
-    "Indian mythology: Savitri and Satyavan, focusing on Savitri's courage, reasoning and devotion in the traditional Mahabharata account.",
-    "Indian mythology: Hanuman's search for Sita in Lanka in the Ramayana, focusing on the mission, choices and message.",
-    "World mythology: Athena and Arachne in Greek mythology, clearly identified as a traditional myth and explaining its central theme.",
-    "World mythology: The story of Perseus and Medusa in Greek mythology, told in a child-safe way and identified as myth.",
-    "Indian mythology: Krishna and Sudama's meeting in the Bhagavata tradition, focusing on friendship and humility without inventing scripture facts."
+    "Article 14 and equality before the law, explained through a simple everyday situation.",
+    "Article 17 and the abolition of untouchability, and why the makers of the Constitution included it.",
+    "Fundamental Duties under Article 51A, added by the 42nd Amendment in 1976, with examples children can follow.",
+    "Article 324 and the Election Commission of India: how an election is conducted fairly.",
+    "Article 19 and the freedom of speech, including why the Constitution also allows reasonable restrictions.",
+    "Article 32, the right to constitutional remedies: how a citizen can approach the Supreme Court to protect a Fundamental Right."
   ],
   Thu: [
-    "Indian history: The Dandi March of 1930, explaining the route, the salt law and why the protest became significant.",
-    "Indian history: Rani Durgavati and the defence of her kingdom in 1564, using established facts and child-safe descriptions.",
-    "Indian history: The Chola ruler Rajendra Chola I and the maritime expedition towards Srivijaya around 1025, distinguishing evidence from uncertainty.",
-    "World history: The 1911 expedition to the South Pole by Roald Amundsen, focusing on preparation, navigation and the documented outcome.",
-    "World history: The 1969 Apollo 11 Moon landing, explaining the teamwork, mission stages and verified milestones.",
-    "Indian history: The making and adoption of the Constitution of India on 26 November 1949, focusing on the Constituent Assembly and its debates."
+    "Why the sky looks blue in the day and red at sunset.",
+    "How honeybees tell one another where the flowers are.",
+    "The Great Barrier Reef: how tiny coral animals built the largest reef system in the world.",
+    "How the Panama Canal lifts ships over land using water locks.",
+    "Why Antarctica is called a desert, and how scientists live and work there.",
+    "How Braille was developed by Louis Braille and how it is read."
   ],
   Fri: [
-    "Indian history: Rajendra Chola I and the Chola maritime expedition towards Srivijaya around 1025, explaining the kingdom's naval power and distinguishing established evidence from uncertainty.",
-    "Indian history: Emperor Ashoka and the Kalinga War, explaining the documented change in his public policy and the spread of his dhamma without inventing private conversations.",
-    "Indian history: Krishnadevaraya of the Vijayanagara Empire, focusing on documented administration, culture and the kingdom's achievements.",
-    "Indian history: Rani Durgavati and her defence of Gondwana in 1564, using established facts and child-safe descriptions.",
-    "Indian history: Maharana Pratap and the resistance of Mewar, carefully separating documented events from later legends.",
-    "Indian history: Ahilyabai Holkar's rule of Malwa, focusing on documented administration, public works and patronage."
+    "Hanuman's search for Sita in Lanka in the Ramayana, focusing on the mission, choices and message.",
+    "Prahlada's faith in the Bhagavata Purana, told in a child-safe way.",
+    "Krishna and Kaliya in the Bhagavata Purana, focusing on courage and mercy.",
+    "Ganesha and Kartikeya's race around the world, clearly identified as a traditional tale.",
+    "Goddess Durga and Mahishasura in the Devi Mahatmya, told in a child-safe way.",
+    "Vamana and King Bali in the Bhagavata Purana, focusing on humility and keeping one's word."
   ],
   Sat: [
-    "Science story: Jagadish Chandra Bose's experiments on plant responses and early radio science, separating documented work from popular myths.",
-    "Inspirational true story: Arunima Sinha's documented recovery, training and 2013 Mount Everest summit after losing a leg.",
-    "Science story: How India's Chandrayaan-3 mission achieved its 2023 lunar landing, explaining the engineering challenge in child-friendly language.",
-    "Inspirational true story: Verghese Kurien and the cooperative movement that transformed milk production in India, using documented events.",
-    "Science story: How C. V. Raman investigated light scattering and the discovery that became known as the Raman Effect.",
-    "Inspirational true story: Bachendri Pal's 1984 Everest summit, focusing on preparation, teamwork and verified expedition events."
+    "A child finds something valuable and must decide what to do when nobody is watching.",
+    "Two neighbours quarrel over something small and discover what the quarrel is costing them.",
+    "A proud student learns from someone he had thought knew nothing.",
+    "A small act of kindness to a stranger returns in an unexpected but believable way.",
+    "A team that keeps losing learns to listen to its quietest member.",
+    "A child who made a serious mistake tells the truth, and has to repair the damage."
   ]
 };
+// Stories follow the weekday themes from this publishing date. Earlier days keep
+// the order that was already queued.
+const STORY_THEME_START = "2026-12-28";
+function storyWeekday(dateKey) {
+  return indiaClockParts(new Date(dateKey + "T12:00:00Z")).weekday;
+}
 function chooseStorySubject(publishDate, weekday) {
   const subjects = STORY_SUBJECTS[weekday] || [];
   if (!subjects.length) return "";
@@ -2509,8 +2517,144 @@ function encodeUtf8Base64(value) {
   for(let i=0;i<bytes.length;i+=0x8000) binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
   return btoa(binary);
 }
+const PUBLISH_GUARD_SCHEMA="CREATE TABLE IF NOT EXISTS category_publish_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))";
+// ---- Stories by weekday theme ----
+// Each story belongs to one weekday (theme_day). A story's queue date is always a
+// date with that weekday. Items queued before the themes existed become spares:
+// publish_date "spare-<id>", used on their weekday if the bank names one, or
+// otherwise only when a day would have no story at all.
+async function themedStoryDates(env,count) {
+  let date=indiaDateKey();
+  if(date<STORY_THEME_START) date=STORY_THEME_START;
+  else if((await findEducationDayPost(env,"stories",date)).published) date=datePlusDays(date,1);
+  const dates=[];
+  while(dates.length<count) {
+    if(STORY_THEMES[storyWeekday(date)]) dates.push(date);
+    date=datePlusDays(date,1);
+  }
+  return dates;
+}
+// Published and deleted rows keep their old date, and the table allows one row
+// per date, so release the date before another story takes it.
+async function releaseStoryDate(env,date) {
+  await env.DB.prepare("UPDATE story_queue SET publish_date=publish_date||'-'||status||'-'||id WHERE category='stories' AND publish_date=? AND status IN ('published','deleted')").bind(date).run();
+}
+// Two refills can overlap (the scheduled job and an open Admin page). Returns true
+// when the date has a story, whichever of them placed it.
+async function storyDateFilled(env,date) {
+  return !!await env.DB.prepare("SELECT 1 AS found FROM story_queue WHERE category='stories' AND publish_date=? AND status IN ('queued','publishing')").bind(date).first();
+}
+async function insertThemedStory(env,date,story) {
+  await releaseStoryDate(env,date);
+  const result=await env.DB.prepare(
+    "INSERT OR IGNORE INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,status,theme_day) SELECT ?,'stories',?,?,?,?,'queued',? WHERE NOT EXISTS (SELECT 1 FROM story_queue WHERE category='stories' AND title_en=?)"
+  ).bind(date,story.title_en,story.title_te,story.body_en,story.body_te,storyWeekday(date),story.title_en).run();
+  return Number(result.meta?.changes||0)>0;
+}
+async function fetchStoryBank() {
+  const response=await fetch("https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/stories/queue-bank.json",{headers:{"Accept":"application/json"},cache:"no-store"});
+  if(!response.ok) throw new Error("GitHub stories bank fetch failed: "+response.status);
+  const bank=await response.json();
+  if(!Array.isArray(bank?.stories)) throw new Error("GitHub stories bank has no stories array.");
+  const text=value=>(Array.isArray(value)?value:String(value||"").split(/\r?\n/)).map(x=>String(x).trim()).filter(Boolean);
+  return bank.stories.map(item=>{
+    const en=text(item.body_en),te=text(item.body_te);
+    return {weekday:String(item.weekday||"").trim(),title_en:String(item.title_en||"").trim(),title_te:String(item.title_te||"").trim(),
+      body_en:en.join("\n"),body_te:te.join("\n"),complete:en.length>=16&&te.length>=16};
+  });
+}
+// Gives each of the next publishing days a story of that day's theme: a matching
+// spare first, then the GitHub bank, then at most one Workers AI story per run.
+async function maintainStoryQueue(env,targetCount=7) {
+  await ensureStoryQueueSchema(env);
+  // Recover a story left in "publishing" by a failed run, but never one that is being
+  // published right now: the guard row is written just before publishing starts.
+  await env.DB.prepare(PUBLISH_GUARD_SCHEMA).run();
+  await env.DB.prepare("UPDATE story_queue SET status='queued' WHERE category='stories' AND status='publishing' AND NOT EXISTS (SELECT 1 FROM category_publish_guard WHERE category='stories' AND created_at >= datetime('now','-15 minutes'))").run();
+  const registry=await advanceEducationDuplicateRegistry(env,25);
+  const dates=await themedStoryDates(env,targetCount);
+  const rows=(await env.DB.prepare("SELECT id,publish_date,status,theme_day,title_en FROM story_queue WHERE category='stories' AND status IN ('queued','publishing')").all()).results||[];
+  const themed=new Set(rows.filter(row=>row.theme_day).map(row=>row.publish_date));
+  let missing=dates.filter(date=>!themed.has(date));
+  const themesActive=indiaDateKey()>=STORY_THEME_START;
+  const unplaced=rows.filter(row=>row.status==="queued"&&row.theme_day==null&&(themesActive||row.publish_date>=STORY_THEME_START));
+  let added=0,bankError=null,generated=null,generationError=null;
+  if(registry.ready&&(missing.length||unplaced.length)) {
+    let bank=null;
+    try { bank=await fetchStoryBank(); } catch(error) { bankError=error?.message||String(error); }
+    if(bank) {
+      for(const row of unplaced) {
+        row.theme_day=bank.find(item=>item.title_en===row.title_en)?.weekday||"";
+        row.publish_date="spare-"+row.id;
+        await env.DB.prepare("UPDATE story_queue SET publish_date=?,theme_day=? WHERE id=? AND status='queued'").bind(row.publish_date,row.theme_day,row.id).run();
+      }
+      const spares=rows.filter(row=>row.status==="queued"&&String(row.publish_date).startsWith("spare-"));
+      const stillMissing=[];
+      for(const date of missing) {
+        const weekday=storyWeekday(date);
+        let filled=false;
+        const spareIndex=spares.findIndex(row=>row.theme_day===weekday);
+        if(spareIndex>=0) {
+          const [spare]=spares.splice(spareIndex,1);
+          await releaseStoryDate(env,date);
+          await env.DB.prepare("UPDATE OR IGNORE story_queue SET publish_date=? WHERE id=? AND status='queued'").bind(date,spare.id).run();
+          filled=await storyDateFilled(env,date);
+        }
+        while(!filled) {
+          const index=bank.findIndex(item=>item.weekday===weekday&&item.complete&&item.title_en&&item.title_te);
+          if(index<0) break;
+          const [story]=bank.splice(index,1);
+          const keys=[["title",story.title_en],["title",story.title_te],["body",story.body_en],["body",story.body_te]];
+          if(await educationContentAlreadyUsed(env,keys)) continue;
+          if(!await insertThemedStory(env,date,story)) {filled=await storyDateFilled(env,date);continue;}
+          await reserveEducationContent(env,"stories","queue",0,keys);
+          added++;filled=true;
+        }
+        if(!filled) stillMissing.push(date);
+      }
+      missing=stillMissing;
+    }
+    // One AI story per run; if the nearest day's story is rejected, try the next day's.
+    for(const date of missing.slice(0,2)) {
+      try {
+        const [story]=await generateCategoryQueueBatch(env,"stories",[date]);
+        if(!story||!await insertThemedStory(env,date,story)) continue;
+        await reserveEducationContent(env,"stories","queue",0,[["title",story.title_en],["title",story.title_te],["body",story.body_en],["body",story.body_te]]);
+        added++;generated={added:1};generationError=null;missing=missing.filter(item=>item!==date);
+        break;
+      } catch(error) {
+        generationError=error?.message||String(error);
+        console.error("Education queue AI replenishment failed:","stories",generationError);
+      }
+    }
+  }
+  return {
+    category:"stories",
+    queued:targetCount-missing.length,
+    added,
+    missing_dates:missing,
+    bank_error:bankError,
+    generation:generated,
+    generation_error:generationError,
+    bank_exhausted:missing.length>0&&!bankError&&registry.ready&&!generationError,
+    backfill_in_progress:!registry.ready
+  };
+}
+// The story for a publishing date: that weekday's theme from STORY_THEME_START on.
+async function nextStoryForDate(env,publishDate,anyTheme=false) {
+  if(publishDate<STORY_THEME_START) return await env.DB.prepare(
+    "SELECT id FROM story_queue WHERE category='stories' AND status='queued' ORDER BY CASE WHEN publish_date<? THEN 0 WHEN publish_date LIKE 'spare-%' THEN 1 ELSE 2 END,publish_date ASC,id ASC LIMIT 1"
+  ).bind(STORY_THEME_START).first();
+  if(anyTheme) return await env.DB.prepare(
+    "SELECT id FROM story_queue WHERE category='stories' AND status='queued' ORDER BY COALESCE(theme_day,'')<>'',publish_date ASC,id ASC LIMIT 1"
+  ).first();
+  return await env.DB.prepare(
+    "SELECT id FROM story_queue WHERE category='stories' AND status='queued' AND theme_day=? ORDER BY publish_date ASC,id ASC LIMIT 1"
+  ).bind(storyWeekday(publishDate)).first();
+}
 async function maintainEducationCategoryQueue(env,category,targetCount=7) {
   if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid queue category: "+category);
+  if(category==="stories") return await maintainStoryQueue(env,targetCount);
   let bankResult=null,bankError=null;
   try { bankResult=await ensureEducationQueueFromGitHubBank(env,category,targetCount); }
   catch(error) { bankError=error?.message||String(error); }
@@ -2555,7 +2699,12 @@ export async function publishCategoryQueue(env,category,publishDate=indiaDateKey
   const day=await findEducationDayPost(env,category,publishDate);
   if(day.published) return {published:false,already_published:true,post_id:day.published.id,publish_date:publishDate,category};
   // Do not make an existing queued story depend on queue refill or Workers AI availability.
-  let queued=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
+  const stories=category==="stories";
+  if(stories) await ensureStoryQueueSchema(env);
+  const nextItem=async anyTheme=>stories
+    ? await nextStoryForDate(env,publishDate,anyTheme)
+    : await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
+  let queued=await nextItem(false);
   if(!queued){
     // If the scheduled publish slot finds an empty queue, refill it only
     // from the read-only GitHub bank before giving up on today's publication.
@@ -2563,7 +2712,8 @@ export async function publishCategoryQueue(env,category,publishDate=indiaDateKey
     if(replenished.bank_error) {
       console.error("Scheduled Education bank read failed:",category,replenished.bank_error);
     }
-    queued=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
+    // A day is never left empty: with no story for today's theme, use another one.
+    queued=await nextItem(true);
   }
   const result=await publishQueuedStory(env,queued?.id||null,category,publishDate);
   // Check and refill this category immediately after its daily publication.
@@ -2571,7 +2721,8 @@ export async function publishCategoryQueue(env,category,publishDate=indiaDateKey
   // the 9:55 PM sweep remains as a bounded recovery check for failed runs.
   if(result?.published) {
     try {
-      const refill=await ensureCategoryQueue(env,category,7);
+      // Stories refill from the reviewed GitHub bank before using Workers AI.
+      const refill=stories?await maintainStoryQueue(env,7):await ensureCategoryQueue(env,category,7);
       if(Number(refill.queued||0)<7) console.warn("Education queue remains below seven after refill:",category,refill);
     } catch(error) {
       console.error("Immediate Education queue refill failed:",category,error?.message||String(error));
@@ -2861,6 +3012,11 @@ async function ensureStoryQueueSchema(env) {
     await env.DB.prepare("DROP TABLE story_queue").run();
     await env.DB.prepare("ALTER TABLE story_queue_v2 RENAME TO story_queue").run();
   }
+  // Weekday theme of a queued story ("Mon"-"Sat"); NULL for older rows.
+  if (!(columns.results || []).some(column => column.name === "theme_day")) {
+    try { await env.DB.prepare("ALTER TABLE story_queue ADD COLUMN theme_day TEXT").run(); }
+    catch (error) { if (!/duplicate column/i.test(String(error?.message || error))) throw error; }
+  }
 }
 function indiaDateKey(date = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -3015,7 +3171,7 @@ export async function publishQueuedStory(env, queueId = null, category = "storie
     guardDate = publishDate + "-manual-" + row.id;
     existing = null;
   }
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS category_publish_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))").run();
+  await env.DB.prepare(PUBLISH_GUARD_SCHEMA).run();
   await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=? AND created_at < datetime('now','-15 minutes')").bind(postCategory,guardDate).run();
   const guard = await env.DB.prepare("INSERT OR IGNORE INTO category_publish_guard (category,publish_date) VALUES (?,?)").bind(postCategory,guardDate).run();
   if (Number(guard.meta?.changes||0)===0) return {published:false,already_publishing:true,reason:"A publish attempt for "+postCategory+" on "+publishDate+" is already in progress."};
@@ -3035,7 +3191,7 @@ export async function publishQueuedStory(env, queueId = null, category = "storie
       ).bind(slug,title,body,postCategory).run();
       postId = result.meta.last_row_id;
     }
-    await env.DB.prepare("UPDATE story_queue SET status='published',post_id=?,published_at=CURRENT_TIMESTAMP WHERE id=? AND status='publishing'")
+    await env.DB.prepare("UPDATE story_queue SET status='published',post_id=?,published_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('publishing','queued')")
       .bind(postId,row.id).run();
     // Generate both persistent Telugu and Hindi translations immediately after
     // publication. The scheduled translation backfill remains the retry path.
@@ -3869,8 +4025,8 @@ export default {
           const category = String(url.searchParams.get("category") || "").trim();
           if (category && category !== "all" && !["stories","science","maths"].includes(category)) return json({error:"Invalid queue category."},400,allowedOrigin);
           const result = category && category !== "all"
-            ? await env.DB.prepare("SELECT id,publish_date,category,title_en,title_te,body_en,body_te,status,post_id,created_at,published_at FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 100").bind(category).all()
-            : await env.DB.prepare("SELECT id,publish_date,category,title_en,title_te,body_en,body_te,status,post_id,created_at,published_at FROM story_queue WHERE status='queued' ORDER BY category ASC,publish_date ASC,id ASC LIMIT 300").all();
+            ? await env.DB.prepare("SELECT id,publish_date,category,theme_day,title_en,title_te,body_en,body_te,status,post_id,created_at,published_at FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 100").bind(category).all()
+            : await env.DB.prepare("SELECT id,publish_date,category,theme_day,title_en,title_te,body_en,body_te,status,post_id,created_at,published_at FROM story_queue WHERE status='queued' ORDER BY category ASC,publish_date ASC,id ASC LIMIT 300").all();
           return json({ stories: result.results || [] }, 200, allowedOrigin);
         }
         if (path === "/admin/story-queue" && method === "POST") {
@@ -3902,8 +4058,8 @@ export default {
           }
           const queuedCount=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category=? AND status='queued'").bind(category).first();
           if(Number(queuedCount?.total||0)>=7) return json({error:"This category already has 7 queued items. Publish one item before adding another."},409,allowedOrigin);
-          await env.DB.prepare("INSERT INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te) VALUES (?,?,?,?,?,?)")
-            .bind(publishDate,category,titleEn,titleTe,bodyEn,bodyTe).run();
+          await env.DB.prepare("INSERT INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,theme_day) VALUES (?,?,?,?,?,?,?)")
+            .bind(publishDate,category,titleEn,titleTe,bodyEn,bodyTe,category==="stories"&&publishDate>=STORY_THEME_START?storyWeekday(publishDate):null).run();
           return json({ success: true, category }, 201, allowedOrigin);
         }
         if (path === "/admin/story-queue/maintain" && method === "POST") {

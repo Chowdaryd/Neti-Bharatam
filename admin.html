@@ -169,7 +169,7 @@
 </div>
 <div id="storyQueueTab" class="admin-hidden">
 <h3>Story Publishing Automation</h3>
-<p style="color:var(--muted)">Stories, Science and Maths each maintain a rolling queue of 7 upcoming bilingual lessons. Review the complete English and Telugu content for every queued item below before publishing. One daily publishing window runs from 9:00–10:00 PM IST, Monday–Saturday: Stories at 9:05 PM, Science at 9:20 PM and Maths at 9:35 PM. All three queues are replenished together at 9:55 PM IST. Stories are selected from the curated GitHub story bank and short summary entries are rejected; Science and Maths use structured, age-appropriate lessons with safe experiments and fully worked calculations. Published and deleted history is checked across all three categories to prevent reuse. Sunday weekly quiz timing remains 8:00–10:00 PM IST.</p>
+<p style="color:var(--muted)">Stories, Science and Maths each maintain a rolling queue of 7 upcoming bilingual lessons. Review the complete English and Telugu content for every queued item below before publishing. One daily publishing window runs from 9:00–10:00 PM IST, Monday–Saturday: Stories at 9:05 PM, Science at 9:20 PM and Maths at 9:35 PM. All three queues are replenished together at 9:55 PM IST. From 28 December 2026 each story follows its weekday theme: Monday Vikramarka-Betal or folk tale, Tuesday History of India, Wednesday Constitution of India, Thursday world general knowledge, Friday mythology and Indian gods, Saturday moral story. Stories come from the curated GitHub story bank first and short summary entries are rejected; Science and Maths use structured, age-appropriate lessons with safe experiments and fully worked calculations. Published and deleted history is checked across all three categories to prevent reuse. Sunday weekly quiz timing remains 8:00–10:00 PM IST.</p>
 <button class="admin-btn secondary" id="testStoryGenerationButton" type="button">Generate Story Preview (Test Only)</button>
 <div id="storyGenerationPreview" class="admin-status" role="status" hidden style="white-space:pre-wrap;max-height:420px;overflow:auto"></div>
 <div class="admin-grid">
@@ -457,6 +457,12 @@ async function ensureStoriesQueueOnDashboard(){
   await loadStoryQueue();
  }catch(e){message("storyQueueMessage","Could not check Education queues: "+e.message);}
 }
+const STORY_DAY_THEMES={Mon:"Monday: Vikramarka-Betal / folk tale",Tue:"Tuesday: History of India",Wed:"Wednesday: Constitution of India",Thu:"Thursday: World general knowledge",Fri:"Friday: Mythology / Indian gods",Sat:"Saturday: Moral story"};
+function storyDayLabel(story){
+ const date=String(story.publish_date||""),theme=STORY_DAY_THEMES[story.theme_day];
+ if(date.startsWith("spare-"))return theme?"Spare for "+theme:"Spare, no weekday theme";
+ return date+(theme?" • "+theme:"");
+}
 async function loadStoryQueue(){
  try{
   const filter=$("queueFilterCategory")?.value||"all";
@@ -469,7 +475,7 @@ async function loadStoryQueue(){
    const top=document.createElement("div");top.style.display="flex";top.style.justifyContent="space-between";top.style.alignItems="flex-start";top.style.gap="12px";top.style.flexWrap="wrap";
    const info=document.createElement("div");info.style.flex="1";info.style.minWidth="220px";
    const title=document.createElement("strong");title.textContent=story.title_en+" / "+story.title_te;
-   const meta=document.createElement("small");meta.style.display="block";meta.style.marginTop="5px";meta.textContent=(story.category||"stories").toUpperCase()+" • "+story.publish_date+" • "+story.status+(story.post_id?" • Post #"+story.post_id:"");
+   const meta=document.createElement("small");meta.style.display="block";meta.style.marginTop="5px";meta.textContent=(story.category||"stories").toUpperCase()+" • "+storyDayLabel(story)+" • "+story.status+(story.post_id?" • Post #"+story.post_id:"");
    info.append(title,meta);top.append(info);
    if(story.status==="queued"){
     const actions=document.createElement("div");actions.style.display="flex";actions.style.gap="8px";actions.style.flexWrap="wrap";
