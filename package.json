@@ -27,6 +27,7 @@
     "test:d1-query-savings": "node tests/check-d1-query-savings.mjs",
     "test:d1-reads": "node tests/check-d1-read-guards.mjs",
     "test:education-repeats": "node --no-warnings tests/check-education-no-repeats.mjs",
+    "test:market-change": "node --no-warnings tests/check-market-price-change.mjs",
     "test:cache-keys": "node --no-warnings tests/check-public-cache-keys.mjs",
     "test:education-hindi": "node --no-warnings tests/check-education-hindi.mjs",
     "test:translations": "node tests/check-translations.mjs",

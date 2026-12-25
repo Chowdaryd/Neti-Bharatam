@@ -76,16 +76,107 @@ async function ensureLiveFeedSchema(env) {
   }
   await liveFeedSchemaPromise;
 }
+// Percentage move from a reference price, or null when either side is missing,
+// so the homepage shows no change instead of a wrong one.
+function percentChange(value, reference) {
+  const current = Number(value);
+  const base = Number(reference);
+  if (!Number.isFinite(current) || !Number.isFinite(base) || current <= 0 || base <= 0) return null;
+  return Math.round((current - base) / base * 10000) / 100;
+}
+// Close of the session before the one Yahoo's latest price belongs to, from daily
+// bars. Yahoo's own previousClose is not used: it already equals the latest price
+// once a session or holiday is over, which would show 0%. Oil futures start the
+// next session at 18:00 New York time, hence the six-hour shift to a session date.
+function yahooPreviousSessionClose(result) {
+  const closes = result?.indicators?.quote?.[0]?.close;
+  const timestamps = result?.timestamp;
+  const latest = Number(result?.meta?.regularMarketTime);
+  if (!Array.isArray(closes) || !Array.isArray(timestamps) || !(latest > 0)) return null;
+  const sessionDay = seconds => Math.floor((seconds + (Number(result.meta.gmtoffset) || 0) + 6 * 3600) / 86400);
+  for (let index = timestamps.length - 1; index >= 0; index--) {
+    if (Number(closes[index]) > 0 && sessionDay(timestamps[index]) < sessionDay(latest)) return Number(closes[index]);
+  }
+  return null;
+}
+async function fetchUs10YearChangePercent(value) {
+  try {
+    const response = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/%5ETNX?range=5d&interval=1d", {
+      headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; NetiBharatamMarketFeed/3.0)" },
+      signal: AbortSignal.timeout(4000),
+      cf: { cacheTtl: 300, cacheEverything: true }
+    });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return percentChange(value, yahooPreviousSessionClose((await response.json())?.chart?.result?.[0]));
+  } catch (error) {
+    console.error("US 10-year daily change unavailable:", error.message || error);
+    return null;
+  }
+}
+// Bitcoin trades all day with no close, so its change is over the last 24 hours.
+async function fetchBitcoinChangePercent() {
+  try {
+    const response = await fetch("https://api.exchange.coinbase.com/products/BTC-USD/stats", {
+      headers: { "Accept": "application/json", "User-Agent": "NetiBharatam-Live-Market-Feed/1.0" },
+      signal: AbortSignal.timeout(4000),
+      cf: { cacheTtl: 60, cacheEverything: true }
+    });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const stats = await response.json();
+    return percentChange(stats?.last, stats?.open);
+  } catch (error) {
+    console.error("Bitcoin 24-hour change unavailable:", error.message || error);
+    return null;
+  }
+}
+// The gold provider's trading day runs 22:00 to 22:00 UTC and is labelled with
+// the date it ends on. While the market is shut (weekend or holiday) the price
+// stands still, so keep showing the last session's move, not 0%.
+function goldPreviousClose(points, spot, asOf) {
+  const time = Date.parse(asOf || "");
+  if (!Array.isArray(points) || !Number.isFinite(time)) return null;
+  const session = new Date(time + 2 * 60 * 60 * 1000);
+  const sessionDate = session.toISOString().slice(0, 10);
+  const today = points.find(point => point?.d === sessionDate);
+  const earlier = points.filter(point => point?.d < sessionDate && Number(point.c) > 0).sort((a, b) => a.d < b.d ? -1 : 1);
+  const last = earlier[earlier.length - 1];
+  if (!last) return null;
+  const weekend = [0, 6].includes(session.getUTCDay());
+  const unmoved = (!today || today.h === today.l) && Math.abs(Number(spot) - Number(last.c)) < 0.005;
+  if (!weekend && !unmoved) return Number(last.c);
+  // Step back past any earlier shut days, which repeat the close before them.
+  let index = earlier.length - 1;
+  while (index > 0 && earlier[index].h === earlier[index].l && earlier[index].c === earlier[index - 1].c) index--;
+  return index > 0 ? Number(earlier[index - 1].c) : null;
+}
+async function fetchGoldChangePercent(spot, asOf) {
+  try {
+    const response = await fetch("https://xaus.com/api/v1/history?days=30", {
+      headers: { "Accept": "application/json", "User-Agent": "NetiBharatam-Live-Market-Feed/1.0" },
+      signal: AbortSignal.timeout(4000),
+      cf: { cacheTtl: 900, cacheEverything: true }
+    });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return percentChange(spot, goldPreviousClose((await response.json())?.points, spot, asOf));
+  } catch (error) {
+    console.error("Gold daily change unavailable:", error.message || error);
+    return null;
+  }
+}
 function latestFredObservation(csv) {
   const rows = String(csv || "").replace(/^\uFEFF/, "").trim().split(/\r?\n/).slice(1).reverse();
+  let latest = null;
   for (const row of rows) {
     const match = row.match(/^(\d{4}-\d{2}-\d{2}),\s*"?([0-9]+(?:\.[0-9]+)?)"?\s*$/);
     if (match) {
       const value = Number(match[2]);
-      if (Number.isFinite(value) && value > 0) return { value, date: match[1] };
+      if (Number.isFinite(value) && value > 0) {
+        if (latest) return { ...latest, previous: value };
+        latest = { value, date: match[1] };
+      }
     }
   }
-  return null;
+  return latest;
 }
 async function fetchUs10YearYield() {
   const failures = [];
@@ -124,6 +215,7 @@ async function fetchUs10YearYield() {
       const asOf = new Date(timestamp * 1000).toISOString();
       return {
         value,
+        change_pct: await fetchUs10YearChangePercent(value),
         as_of: asOf,
         source: "Yahoo Finance · CBOE 10-Year Treasury Yield Index (^TNX), 15-min delayed",
         diagnostics: {
@@ -151,17 +243,20 @@ async function fetchUs10YearYield() {
     if (!response.ok) throw new Error("HTTP " + response.status);
     const xml = await response.text();
     const entries = [...xml.matchAll(/<(?:\w+:)?entry\b[^>]*>([\s\S]*?)<\/(?:\w+:)?entry>/gi)];
+    let latest = null;
     for (const entry of entries.reverse()) {
       const block = entry[1];
       const date = block.match(/<(?:\w+:)?NEW_DATE\b[^>]*>([^<]+)</i)?.[1]?.trim();
       const raw = block.match(/<(?:\w+:)?BC_10YEAR\b[^>]*>([^<]+)</i)?.[1]?.trim();
       const value = Number(raw);
       if (date && raw && Number.isFinite(value) && value > 0) {
+        if (latest) return { ...latest, change_pct: percentChange(latest.value, value) };
         const parsedDate = new Date(date);
         const asOf = Number.isNaN(parsedDate.getTime()) ? date : parsedDate.toISOString().slice(0, 10);
-        return { value, as_of: asOf, source: "US Department of the Treasury · Daily Par Yield Curve (daily fallback)", diagnostics: { status: "available", provider: "US Treasury", fallback_used: true, fallback_reason: "Intraday ^TNX quote unavailable", previous_provider_errors: failures } };
+        latest = { value, as_of: asOf, source: "US Department of the Treasury · Daily Par Yield Curve (daily fallback)", diagnostics: { status: "available", provider: "US Treasury", fallback_used: true, fallback_reason: "Intraday ^TNX quote unavailable", previous_provider_errors: failures } };
       }
     }
+    if (latest) return latest;
     throw new Error("No valid BC_10YEAR observation found in Treasury XML");
   } catch (error) {
     failures.push("US Treasury: " + (error.message || "request or parse failed"));
@@ -174,7 +269,7 @@ async function fetchUs10YearYield() {
     if (!response.ok) throw new Error("HTTP " + response.status);
     const observation = latestFredObservation(await response.text());
     if (!observation) throw new Error("No numeric DGS10 observation in CSV");
-    return { value: observation.value, as_of: observation.date, source: "FRED · DGS10 (daily fallback)", diagnostics: { status: "available", provider: "FRED DGS10", fallback_used: true, fallback_reason: "Intraday ^TNX and Treasury XML unavailable", previous_provider_errors: failures } };
+    return { value: observation.value, change_pct: percentChange(observation.value, observation.previous), as_of: observation.date, source: "FRED · DGS10 (daily fallback)", diagnostics: { status: "available", provider: "FRED DGS10", fallback_used: true, fallback_reason: "Intraday ^TNX and Treasury XML unavailable", previous_provider_errors: failures } };
   } catch (error) {
     failures.push("FRED DGS10: " + (error.message || "request or parse failed"));
     console.error("US 10-year Treasury yield unavailable:", failures.join("; "));
@@ -201,7 +296,7 @@ async function fetchCrudeOilQuote() {
       const timestamps = Array.isArray(result?.timestamp) ? result.timestamp : [];
       const timestamp = Number(result?.meta?.regularMarketTime) || Number(timestamps[timestamps.length - 1]);
       if (Number.isFinite(value) && value > 0) {
-        return { value, as_on: timestamp > 0 ? new Date(timestamp * 1000).toISOString() : null, source: "Yahoo Finance · WTI front-month futures (CL=F)", diagnostics: { status: "available", provider: host } };
+        return { value, change_pct: percentChange(value, yahooPreviousSessionClose(result)), as_on: timestamp > 0 ? new Date(timestamp * 1000).toISOString() : null, source: "Yahoo Finance · WTI front-month futures (CL=F)", diagnostics: { status: "available", provider: host } };
       }
       throw new Error("No valid CL=F price in chart response");
     } catch (error) {
@@ -240,7 +335,7 @@ async function fetchCrudeOilQuote() {
     if (!response.ok) throw new Error("HTTP " + response.status);
     const observation = latestFredObservation(await response.text());
     if (!observation) throw new Error("No numeric DCOILWTICO observation in CSV");
-    return { value: observation.value, as_on: observation.date, source: "US EIA WTI spot · via FRED (daily)", diagnostics: { status: "available", provider: "FRED DCOILWTICO", fallback_used: true, previous_provider_errors: failures } };
+    return { value: observation.value, change_pct: percentChange(observation.value, observation.previous), as_on: observation.date, source: "US EIA WTI spot · via FRED (daily)", diagnostics: { status: "available", provider: "FRED DCOILWTICO", fallback_used: true, previous_provider_errors: failures } };
   } catch (error) {
     failures.push("FRED/EIA WTI: " + (error.message || "request or parse failed"));
     console.error("Crude-oil quote unavailable from all providers:", failures.join("; "));
@@ -260,7 +355,12 @@ async function fetchLiveMarketPrices() {
   if (![gold24Aed, goldUsdOz, bitcoinUsd].every(Number.isFinite) || gold24Aed <= 0 || goldUsdOz <= 0 || bitcoinUsd <= 0) {
     throw new Error("Market price provider returned incomplete price data");
   }
-  const [us10y, crudeOil] = await Promise.all([fetchUs10YearYield(), fetchCrudeOilQuote()]);
+  const [us10y, crudeOil, bitcoinChange, goldChange] = await Promise.all([
+    fetchUs10YearYield(),
+    fetchCrudeOilQuote(),
+    fetchBitcoinChangePercent(),
+    fetchGoldChangePercent(goldUsdOz, data.price_as_of || data.data_state?.as_of || data.updated_at)
+  ]);
   return {
     enabled: true,
     prices: {
@@ -271,7 +371,11 @@ async function fetchLiveMarketPrices() {
       us_10y_yield_pct: us10y?.value ?? null,
       us_10y_yield_as_of: us10y?.as_of ?? null,
       crude_oil_usd_bbl: crudeOil?.value ?? null,
-      crude_oil_as_on: crudeOil?.as_on ?? null
+      crude_oil_as_on: crudeOil?.as_on ?? null,
+      bitcoin_change_24h_pct: bitcoinChange,
+      gold_change_pct: goldChange,
+      us_10y_yield_change_pct: us10y?.change_pct ?? null,
+      crude_oil_change_pct: crudeOil?.change_pct ?? null
     },
     data_state: data.data_state || { status: data.stale ? "stale" : "fresh", as_of: data.price_as_of || null },
     price_as_of: data.price_as_of || data.data_state?.as_of || null,
