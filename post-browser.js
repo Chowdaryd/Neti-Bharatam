@@ -62,6 +62,16 @@ const css=`
  .news-archive .nb-post-browser-reader{padding:18px}
  .news-archive .nb-post-browser-reader h2{font-size:23px}
 }
+/* Phones: every update in a long trade thread carries a disclaimer and a comment form.
+   The disclaimer keeps its full text in a smaller size; the form opens with a tap. */
+.nb-comment-open-button{display:none}
+@media(max-width:700px){
+ .post-market-disclaimer{margin:12px 0 2px!important;padding:10px 12px!important}
+ .post-market-disclaimer strong{margin-bottom:3px!important;font-size:13px!important}
+ .post-market-disclaimer p{font-size:13px!important;font-weight:500!important;line-height:1.5!important}
+ .nb-comments.is-compact:not(.is-writing)>form{display:none!important}
+ .nb-comments.is-compact:not(.is-writing)>.nb-comment-open-button{display:block;min-height:42px;margin-top:10px;padding:8px 14px;border:1px solid #a8c5b1;border-radius:7px;background:#fff;color:#176b45;font:inherit;font-weight:700;cursor:pointer}
+}
 `;
 
 
@@ -93,6 +103,23 @@ function formatPerformance(meta){
  const label=te?"మొత్తం P&L":hi?"कुल P&L":"TOTAL P&L";return {label,value:sign+"₹"+formatted,negative};
 }
 function fillPerformanceMetric(metric,performance){metric.replaceChildren();const label=document.createElement("small");label.className="nb-post-browser-performance-label";label.textContent=performance.label;const value=document.createElement("strong");value.className="nb-post-browser-performance-value"+(performance.negative?" is-negative":"");value.textContent=performance.value;metric.append(label,value);if(performance.secondary){const secondary=document.createElement("span");secondary.className="nb-post-browser-performance-secondary";secondary.textContent=performance.secondary+"  •  "+performance.percent;metric.append(secondary);}if(performance.detail){const detail=document.createElement("span");detail.className="nb-post-browser-performance-detail";detail.textContent=performance.detail;metric.append(detail);}}
+const commentButtonText=()=>document.documentElement.lang==="te"?"వ్యాఖ్య రాయండి":document.documentElement.lang==="hi"?"टिप्पणी लिखें":"Write a comment";
+// Forms opened by the visitor stay open when prices refresh or the language changes.
+const openCommentSlugs=new Set();
+function compactComments(root){
+ root.querySelectorAll(".nb-comments:not(.is-compact)").forEach(section=>{
+  const form=section.querySelector(":scope > form");if(!form)return;
+  const button=document.createElement("button");button.type="button";button.className="nb-comment-open-button";button.textContent=commentButtonText();
+  const open=()=>{section.classList.add("is-writing");openCommentSlugs.add(section.dataset.postSlug);};
+  // The first input of the form can be the hidden spam trap, so name the visitor's box.
+  button.addEventListener("click",()=>{open();form.querySelector(".nb-comment-fields input")?.focus();});
+  form.before(button);section.classList.add("is-compact");if(openCommentSlugs.has(section.dataset.postSlug))open();
+  // A comment kept from before a refresh must stay visible.
+  form.addEventListener("focusin",open);
+  setTimeout(()=>{if(Array.from(form.querySelectorAll(".nb-comment-fields input,.nb-comment-fields textarea")).some(field=>field.value))open();},60);
+ });
+}
+new MutationObserver(()=>document.querySelectorAll(".nb-comment-open-button").forEach(button=>{button.textContent=commentButtonText();})).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
 function enhance(root){
  if(!root||root.querySelector(":scope > .nb-post-browser"))return;
  let articles=Array.from(root.querySelectorAll("article.nb-post-thread"));
@@ -111,6 +138,7 @@ function enhance(root){
  // Stories used to group older stories inside details; flatten those cards into the same selectable list.
  articles.forEach(article=>reader.append(article));
  root.replaceChildren(shell);shell.append(side,reader);
+ compactComments(reader);new MutationObserver(()=>compactComments(reader)).observe(reader,{subtree:true,childList:true});
  const noMatch=document.createElement("p");noMatch.className="nb-post-browser-empty";noMatch.setAttribute("role","status");noMatch.hidden=true;noMatch.style.margin="0 0 9px";side.insertBefore(noMatch,itemsWrap);
  const buttons=[];
  const pageSize=7;let currentPage=0;let selectedIndex=0;let missingNotice=null;
