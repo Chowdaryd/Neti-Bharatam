@@ -78,8 +78,6 @@ body { margin: 0; color: var(--ink); background: #fff; font-family: Arial, Helve
 
 /* Accessibility improvements for keyboard and touch users */
 :where(a,button,input,textarea,select,[tabindex]):focus-visible{outline:3px solid #d6a43a;outline-offset:3px}
-.nb-site-search input{min-height:44px}
-.nb-site-search a{min-height:42px;display:flex!important;align-items:center}
 .nb-post-thread button{min-height:42px}
 @media(prefers-reduced-motion:reduce){.market-card:hover,.nav-button:hover{transform:none}}
 

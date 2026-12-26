@@ -173,9 +173,12 @@ function enhance(root){
  const shell=document.createElement("div");shell.className="nb-post-browser";
  const side=document.createElement("aside");side.className="nb-post-browser-list";side.setAttribute("aria-label","Post list");
  const heading=document.createElement("h3");heading.textContent=document.documentElement.lang==="te"?"పోస్టుల జాబితా":document.documentElement.lang==="hi"?"पोस्ट सूची":"Posts";side.append(heading);
- const filter=document.createElement("input");filter.type="search";filter.placeholder=document.documentElement.lang==="te"?"పోస్టుల పేర్లలో వెతకండి":document.documentElement.lang==="hi"?"पोस्ट खोजें":"Search posts";filter.setAttribute("aria-label",filter.placeholder);filter.style.cssText="box-sizing:border-box;width:100%;padding:9px 10px;margin:0 0 9px;border:1px solid #cbd9cf;border-radius:7px;font:inherit";side.append(filter);
+ const filter=document.createElement("input");filter.type="search";
+ // The box names its page, such as "Search Stocks posts", because it covers only this page's posts.
+ const labelFilter=()=>{const page=(document.querySelector("main h1")?.textContent||"").trim(),lang=document.documentElement.lang;filter.placeholder=(lang==="te"?page+" పోస్టుల్లో వెతకండి":lang==="hi"?page+" पोस्ट खोजें":"Search "+page+" posts").replace(/\s+/g," ").trim();filter.setAttribute("aria-label",filter.placeholder);};
+ labelFilter();filter.style.cssText="box-sizing:border-box;width:100%;min-height:44px;flex:0 0 auto;padding:9px 10px;margin:0 0 9px;border:1px solid #cbd9cf;border-radius:7px;font:inherit";side.append(filter);
  // Nifty keeps this list on a language change, so its labels are updated here.
- new MutationObserver(()=>{const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";heading.textContent=te?"పోస్టుల జాబితా":hi?"पोस्ट सूची":"Posts";filter.placeholder=te?"పోస్టుల పేర్లలో వెతకండి":hi?"पोस्ट खोजें":"Search posts";filter.setAttribute("aria-label",filter.placeholder);}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+ new MutationObserver(()=>{const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";heading.textContent=te?"పోస్టుల జాబితా":hi?"पोस्ट सूची":"Posts";labelFilter();}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  const itemsWrap=document.createElement("div");itemsWrap.className="nb-post-browser-items";side.append(itemsWrap);
  const moreButton=document.createElement("button");moreButton.type="button";moreButton.className="nb-post-browser-more";moreButton.hidden=true;side.append(moreButton);
  const pagination=document.createElement("nav");pagination.className="nb-post-browser-pagination";pagination.setAttribute("aria-label","Post pages");side.append(pagination);
@@ -191,7 +194,10 @@ function enhance(root){
  // Phones show the newest few posts and a "Show all" button instead of a small scrolling box.
  const phoneQuery=window.matchMedia("(max-width:700px)"),phoneCount=4;let showAllPosts=root.dataset.showAllPosts==="1";
  moreButton.addEventListener("click",()=>{showAllPosts=!showAllPosts;root.dataset.showAllPosts=showAllPosts?"1":"";renderPagination();if(!showAllPosts)side.scrollIntoView({block:"start"});});
- const filteredIndexes=()=>buttons.map((button,index)=>({button,index})).filter(item=>!filter.value.trim()||item.button.textContent.toLocaleLowerCase().includes(filter.value.trim().toLocaleLowerCase())).map(item=>item.index);
+ // Search the list row (title, status, date) and the text of the post and its updates. The
+ // disclaimer, comments and buttons are left out: they would match on nearly every post.
+ const searchText=index=>[buttons[index],...articles[index].querySelectorAll(".nb-original-entry h3,.nb-original-entry h4,.nb-continuation-entry h3,.nb-continuation-entry h4,.post-body>:not(.nb-translation-note)")].map(el=>el.textContent).join(" ").replace(/\s+/g," ").toLocaleLowerCase();
+ const filteredIndexes=()=>{const term=filter.value.trim().replace(/\s+/g," ").toLocaleLowerCase();return buttons.map((button,index)=>index).filter(index=>!term||searchText(index).includes(term));};
  const sectionMatches=section=>filteredIndexes().filter(index=>sectionOf[index]===section.type);
  // Opens the section, and the page in it, that holds the selected post.
  function revealSelected(){
