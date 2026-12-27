@@ -12,7 +12,7 @@ Cloudflare Workers Builds should use:
 - Deploy command: `npm run deploy`
 - Root directory: repository root
 
-The Wrangler configuration preserves the existing Worker name, D1 binding, Workers AI binding, compatibility date, and dashboard variables. Keep `ADMIN_TOKEN` and `GITHUB_TOKEN` as Cloudflare secrets; never add their values to Git.
+The Wrangler configuration preserves the existing Worker name, D1 binding, Workers AI binding, compatibility date, and dashboard variables. Keep `ADMIN_TOKEN`, `GITHUB_TOKEN` and the optional `AZURE_TRANSLATOR_KEY` (Microsoft Translator for News) as Cloudflare secrets; never add their values to Git.
 
 ## Cron triggers
 

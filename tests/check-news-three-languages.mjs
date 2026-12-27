@@ -134,4 +134,49 @@ calls.indic = 0;
 await run();
 assert.ok(calls.indic <= 1, "after three failures the item costs no more AI");
 assert.equal(news().length, 8);
+
+// 8. With its key, Microsoft Translator does the work and Workers AI is not needed.
+const azure = { calls: 0, status: 200, wrong: false };
+const plainFetch = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const url = new URL(String(input?.url || input));
+  if (url.hostname !== "api.cognitive.microsofttranslator.com") return plainFetch(input, init);
+  azure.calls++;
+  assert.equal(init.headers["Ocp-Apim-Subscription-Key"], "test-key");
+  if (azure.status !== 200) return new Response('{"error":{"code":403001}}', { status: azure.status });
+  const word = url.searchParams.get("to") === "te" ? "వార్త" : "समाचार";
+  return Response.json(JSON.parse(init.body).map(({ Text }) => ({ translations: [{ text: azure.wrong ? word + " 999" : Text.replace(/[A-Za-z]+/g, word) }] })));
+};
+AI.run = async (model, input) => { if (input.text) calls.indic++; throw new Error("4006: you have used up your daily free allocation"); };
+env.AZURE_TRANSLATOR_KEY = "test-key";
+const story = (n, title, text) => pages.set("india-news-216.rss", feed("www.business-standard.com", [text]).replace(/story-0/g, "story-" + n).replace("bridge opens tomorrow", title));
+calls.indic = 0;
+story(20, "metro line extended north", "The metro will run to 12 new stations from Friday.\nTickets cost Rs 40.");
+assert.equal((await run()).published, 1, "published while Workers AI is out of its allowance");
+assert.equal(calls.indic, 0, "Workers AI is not called for the translation");
+assert.equal(complete(), news().length);
+const usage = () => sqlite.prepare("SELECT characters FROM translation_usage").get().characters;
+assert.ok(usage() > 100 && usage() < 400, "characters sent are counted for both languages");
+// Its monthly limit is used up and Workers AI has nothing left: the item waits, then goes out.
+azure.status = 403;
+story(21, "old harbour gets fresh paint", "Workers painted the old harbour on Friday.");
+assert.equal((await run()).published, 0);
+azure.status = 200;
+assert.equal((await run()).published, 1, "it is published when the service answers again");
+// The daily share is used up: no more requests today.
+env.AZURE_TRANSLATOR_DAILY_CHARACTERS = String(usage());
+story(22, "library reopens after repairs", "The city library opened its doors again on Friday.");
+azure.calls = 0;
+assert.equal((await run()).published, 0);
+assert.equal(azure.calls, 0, "no request is made after the daily share");
+delete env.AZURE_TRANSLATOR_DAILY_CHARACTERS;
+// A wrong amount is never published, and the item is given up after three tries.
+azure.wrong = true;
+for (let i = 0; i < 3; i++) await run();
+azure.calls = 0;
+assert.equal((await run()).published, 0);
+assert.equal(azure.calls, 0, "an item with wrong amounts does not use characters for ever");
+// Texts that visitors send never use the characters kept for News.
+await translateTextToLanguage("Good morning everyone.", "te", "en", env);
+assert.equal(azure.calls, 0);
 console.log("News: complete PIB releases, whole sentences, India/UAE/world in turn, and nothing without Telugu and Hindi.");

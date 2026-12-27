@@ -775,11 +775,66 @@ function mostlyInLanguage(text, lang) {
   const script = lang === "hi" ? /[\u0900-\u097F]/ : /[\u0C00-\u0C7F]/;
   return letters.filter(character => script.test(character)).length / letters.length >= 0.25;
 }
+function isUsableTranslation(source, text, lang, keepSymbols) {
+  const symbols = !keepSymbols || translationSymbols(source).sort().join("|") === translationSymbols(text).sort().join("|");
+  // Under a third of the source length means that part of it was dropped.
+  return Boolean(text) && text.length >= source.length / 3 && symbols && numbersMatch(source, text) && mostlyInLanguage(text, lang);
+}
+// Microsoft Translator is used first when the Worker has the secret
+// AZURE_TRANSLATOR_KEY. Its free tier (F0) gives 2,000,000 characters a month
+// and then refuses requests, without a charge. The daily share below keeps a
+// busy week from using up the month; after it, Workers AI takes over.
+// AZURE_TRANSLATOR_DAILY_CHARACTERS changes the share (for a paid tier), and
+// AZURE_TRANSLATOR_REGION is needed only if the resource is not in "Global".
+const AZURE_DAILY_CHARACTERS = 64000;
+async function reserveAzureCharacters(env, count) {
+  const limit = Number(env.AZURE_TRANSLATOR_DAILY_CHARACTERS) || AZURE_DAILY_CHARACTERS;
+  if (count > limit) return false;
+  await once("translation_usage", () => env.DB.prepare("CREATE TABLE IF NOT EXISTS translation_usage (service_day TEXT PRIMARY KEY, characters INTEGER NOT NULL DEFAULT 0)").run());
+  const day = "azure:" + new Date().toISOString().slice(0, 10);
+  const saved = await env.DB.prepare("INSERT INTO translation_usage (service_day, characters) VALUES (?1, ?2) ON CONFLICT(service_day) DO UPDATE SET characters=characters+excluded.characters WHERE characters+excluded.characters<=?3").bind(day, count, limit).run();
+  return Number(saved?.meta?.changes || 0) > 0;
+}
+// Returns "" when the service is not set up, has no characters left for today,
+// or gave no correct translation. Throws when the service does not answer.
+async function translateWithAzure(input, lang, env, keepSymbols, options) {
+  if (!env?.AZURE_TRANSLATOR_KEY || !env.DB) return "";
+  // A line stays whole, so the translator sees its context.
+  const lines = input.split("\n").map(line => {
+    const bullet = line.match(/^\s*(?:[•*-]\s+|\d+[.)]\s+|#+\s+)?/)[0];
+    return { bullet, text: line.slice(bullet.length).trim() };
+  });
+  const sources = [...new Set(lines.map(line => line.text).filter(text => /\p{L}/u.test(text)))];
+  const size = sources.reduce((total, text) => total + text.length, 0);
+  if (!size || !await reserveAzureCharacters(env, size)) return "";
+  const headers = { "Content-Type": "application/json", "Ocp-Apim-Subscription-Key": env.AZURE_TRANSLATOR_KEY };
+  if (env.AZURE_TRANSLATOR_REGION) headers["Ocp-Apim-Subscription-Region"] = env.AZURE_TRANSLATOR_REGION;
+  const translated = new Map();
+  for (let start = 0; start < sources.length;) {
+    const batch = [];
+    for (let length = 0; start < sources.length && batch.length < 25 && (!batch.length || length + sources[start].length <= 5000); start++) {
+      batch.push(sources[start]); length += sources[start].length;
+    }
+    const response = await fetch("https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&from=en&to=" + lang, {
+      method: "POST", headers, body: JSON.stringify(batch.map(Text => ({ Text }))), signal: AbortSignal.timeout(20000)
+    });
+    if (!response.ok) throw new Error("Microsoft Translator returned " + response.status + " " + (await response.text()).slice(0, 200));
+    const output = await response.json();
+    if (!Array.isArray(output) || output.length !== batch.length) throw new Error("Unexpected answer from Microsoft Translator");
+    batch.forEach((source, index) => translated.set(source, String(output[index]?.translations?.[0]?.text || "").replace(/\s+/g, " ").trim()));
+  }
+  if (sources.some(source => !isUsableTranslation(source, translated.get(source), lang, keepSymbols))) {
+    options.rejected = true;
+    return "";
+  }
+  return lines.map(line => line.bullet + (translated.get(line.text) || line.text)).join("\n").trim();
+}
 // English to Telugu or Hindi with a small model made for Indian languages. It
 // uses a fraction of the free daily Workers AI allowance that AI_MODEL needs.
 // Each sentence is checked; only those that fail go to AI_MODEL. Returns "" when
 // a complete, correct translation could not be made. Throws when the AI fails.
 async function translateWithIndicModel(input, lang, env, keepSymbols) {
+  if (typeof env?.AI?.run !== "function") throw new Error("Workers AI binding AI is missing");
   const lines = input.split("\n").map(line => {
     const bullet = line.match(/^\s*(?:[•*-]\s+|\d+[.)]\s+|#+\s+)?/)[0];
     return { bullet, sentences: splitSentences(line.slice(bullet.length)).flatMap(sentence => splitLongSentence(sentence)) };
@@ -796,9 +851,7 @@ async function translateWithIndicModel(input, lang, env, keepSymbols) {
     if (!Array.isArray(output) || output.length !== batch.length) throw new Error("Unexpected answer from the Indian-language model");
     batch.forEach((source, index) => {
       const text = String(output[index] || "").replace(/\s+/g, " ").trim();
-      const symbols = keepSymbols ? translationSymbols(source).sort().join("|") === translationSymbols(text).sort().join("|") : true;
-      // Under a third of the source length means that part of it was dropped.
-      if (text && text.length >= source.length / 3 && symbols && numbersMatch(source, text) && mostlyInLanguage(text, lang)) translated.set(source, text);
+      if (isUsableTranslation(source, text, lang, keepSymbols)) translated.set(source, text);
     });
   }
   const failed = sources.filter(source => !translated.has(source));
@@ -812,10 +865,19 @@ async function translateWithIndicModel(input, lang, env, keepSymbols) {
 }
 // options.keepSymbols=false lets News write NSE or BUY in the reader's script.
 // options.aiFailed is set to true when Workers AI itself gave no answer.
+// options.azure=true uses Microsoft Translator first (News and posts, not the
+// texts that visitors send to /translate). options.rejected is set to true when
+// it answered, but the numbers or the language of its translation were wrong.
 export async function translateTextToLanguage(value, targetLang, sourceLang = "en", env = null, options = {}) {
   const input = String(value || "");
   const plainText = !/https?:\/\/|\]\(|^\s*\|/m.test(input);
-  if (input.trim() && sourceLang === "en" && INDIC_LANGUAGE_CODES[targetLang] && plainText && typeof env?.AI?.run === "function") {
+  if (input.trim() && sourceLang === "en" && INDIC_LANGUAGE_CODES[targetLang] && plainText) {
+    if (options.azure) {
+      try {
+        const text = await translateWithAzure(input, targetLang, env, options.keepSymbols !== false, options);
+        if (text) return text;
+      } catch (error) { console.error("Microsoft Translator failed:", String(error?.message || error)); }
+    }
     try {
       const text = await translateWithIndicModel(input, targetLang, env, options.keepSymbols !== false);
       if (text) return text;
@@ -1025,12 +1087,15 @@ async function countNewsAttempt(env, key, attempts = 1, aiFailures = 0) {
   await env.DB.prepare("INSERT INTO news_translation_attempts (item_key, attempts, ai_failures) VALUES (?, ?, ?) ON CONFLICT(item_key) DO UPDATE SET attempts=attempts+excluded.attempts, ai_failures=ai_failures+excluded.ai_failures, updated_at=CURRENT_TIMESTAMP").bind(key, attempts, aiFailures).run();
 }
 async function translateNews(env, title, body) {
-  const options = { keepSymbols: false, fallbackLimit: 1500 }, translations = {};
+  const options = { azure: true, keepSymbols: false, fallbackLimit: 1500 }, translations = {};
   for (const lang of ["te", "hi"]) {
     // The body first: it is the harder one, so a failure costs the least.
     const translatedBody = await translateTextToLanguage(body, lang, "en", env, options);
     const translatedTitle = translatedBody && await translateTextToLanguage(title, lang, "en", env, options);
-    if (!translatedTitle || !numbersMatch(title + "\n" + body, translatedTitle + "\n" + translatedBody)) return { translations: null, aiFailed: Boolean(options.aiFailed) };
+    if (!translatedTitle || !numbersMatch(title + "\n" + body, translatedTitle + "\n" + translatedBody)) {
+      // A rejected answer counts as an attempt, so one item cannot use up the characters.
+      return { translations: null, aiFailed: Boolean(options.aiFailed && !options.rejected) };
+    }
     translations[lang] = { title: translatedTitle, body: translatedBody };
   }
   return { translations, aiFailed: false };
@@ -3859,8 +3924,8 @@ async function translateAndSavePost(env,post,requestedLanguages=["te","hi"]) {
     if(!missingLanguages.length)return {success:true,skipped:true};
     const sourceLinks=translationUrls(source.body).sort(),sourceSymbols=translationSymbols(source.title+"\n"+source.body).sort(),translations={};
     for(const lang of missingLanguages){
-      const title=await translateTextToLanguage(source.title,lang,source.sourceLang,env),body=await translateTextToLanguage(source.body,lang,source.sourceLang,env);
-      if(!title||!body)throw new Error("Workers AI did not return a complete contextual "+lang+" translation");
+      const title=await translateTextToLanguage(source.title,lang,source.sourceLang,env,{azure:true}),body=await translateTextToLanguage(source.body,lang,source.sourceLang,env,{azure:true});
+      if(!title||!body)throw new Error("The translation services did not return a complete contextual "+lang+" translation");
       const links=translationUrls(body).sort(),symbols=translationSymbols(title+"\n"+body).sort();
       if(!numbersMatch(source.title+"\n"+source.body,title+"\n"+body)||sourceLinks.join("|")!==links.join("|")||sourceSymbols.join("|")!==symbols.join("|"))throw new Error("Numeric, URL or market-symbol validation failed for "+lang+" translation");
       translations[lang]={title,body};
