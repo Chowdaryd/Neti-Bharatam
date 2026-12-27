@@ -11,6 +11,7 @@
     "test:smoke": "node tests/smoke.mjs",
     "db:migrate": "wrangler d1 migrations apply netibharatam-db --remote",
     "db:migrate:local": "wrangler d1 migrations apply netibharatam-db --local",
+    "test:news-languages": "node --no-warnings tests/check-news-three-languages.mjs",
     "test:news-sources": "node --no-warnings tests/check-news-sources.mjs",
     "test:routes": "node --no-warnings tests/check-routes.mjs",
     "test:pnl": "node tests/check-total-pnl.mjs",

@@ -13,9 +13,9 @@ const homepage = read("script.js");
 
 assert.match(worker, /const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v6"/);
 assert.match(worker, /env\.AI\.run\(AI_MODEL/);
-assert.match(worker, /async function translatePublishedNewsPost/);
-assert.match(worker, /translatePublishedNewsPost\(env, \{ id: Number\(postResult\.meta\.last_row_id\)/);
-assert.match(worker, /translatePublishedNewsPost\(env, \{ id: postId, title: headline, body: fullBody/);
+// News is translated first and published with all three languages; see check-news-three-languages.mjs.
+assert.match(worker, /async function publishTranslatedNews/);
+assert.doesNotMatch(worker, /INSERT OR IGNORE INTO posts \(slug,title,body,category,status,parent_post_id\) VALUES \(\?,\?,\?,'news'/);
 assert.match(worker, /Translate meaning and context, not individual words/);
 assert.match(worker, /Never summarize, shorten, omit, reorder/);
 assert.match(worker, /ZXQPH/);
