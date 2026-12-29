@@ -42,6 +42,16 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 375, height: 812 
     await page.goto(base + pageName, { waitUntil: "networkidle" });
     const footerHidden = await page.evaluate(() => document.querySelector(".site-footer")?.hidden === true);
     if (footerHidden) errors.push("footer is hidden");
+    // News: the article must not cover the headlines, nor the footer either of them.
+    if (pageName === "news.html") {
+      const overlap = await page.evaluate(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        const list = box(".news-archive-list"), pages = box(".news-pagination"), reader = box(".news-archive-reader"), footer = box("footer");
+        const stacked = reader.left < list.right;
+        return (stacked && reader.top < Math.max(list.bottom, pages.bottom)) || footer.top < Math.max(list.bottom, reader.bottom);
+      });
+      if (overlap) errors.push("the headlines, the article and the footer cover each other");
+    }
     if (errors.length) { failed++; console.error(`✗ ${pageName} @${viewport.width}px:`, errors.join(" | ")); }
     else console.log(`✓ ${pageName} @${viewport.width}px`);
     await page.close();
