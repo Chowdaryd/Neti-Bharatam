@@ -179,4 +179,26 @@ assert.equal(azure.calls, 0, "an item with wrong amounts does not use characters
 // Texts that visitors send never use the characters kept for News.
 await translateTextToLanguage("Good morning everyone.", "te", "en", env);
 assert.equal(azure.calls, 0);
+
+// 9. The News page reads one database row for each post, whatever the language.
+sqlite.exec("CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY, post_id INTEGER)");
+const reads = [];
+const countingDB = { ...DB, prepare(sql) { if (/^\s*SELECT/i.test(sql)) reads.push(sql); return DB.prepare(sql); } };
+const openFeed = async () => {
+  reads.length = 0;
+  const response = await worker.default.fetch(new Request("https://api.example/posts?category=news"), { ...env, ADMIN_TOKEN: "test", DB: countingDB }, { waitUntil() {} });
+  const data = await response.json(); assert.ok(data.posts, JSON.stringify(data)); return data.posts;
+};
+let shown = await openFeed();
+assert.equal(shown.length, news().length);
+assert.ok(shown.every(post => /[\u0C00-\u0C7F]/.test(post.title_te) && /[\u0C00-\u0C7F]/.test(post.body_te) && /[\u0900-\u097F]/.test(post.title_hi) && /[\u0900-\u097F]/.test(post.body_hi) && post.title_en && post.body_en), "every post has the three languages");
+assert.ok(shown.every(post => !("news_translations" in post)), "the stored copy itself is not sent to readers");
+assert.ok(!reads.some(sql => /post_translations_v2|_registry/.test(sql)), "no other table is read: " + reads.join(" | "));
+const plan = sqlite.prepare("EXPLAIN QUERY PLAN " + reads.find(sql => /category = 'news'/.test(sql))).all().map(row => row.detail).join(" ");
+assert.match(plan, /SEARCH posts USING INDEX/, "the list uses an index: " + plan);
+// A post edited in Admin never shows the translation of its old text.
+sqlite.prepare("UPDATE posts SET body='A new text for this post.' WHERE id=?").run(shown[0].id);
+shown = await openFeed();
+assert.equal(shown[0].body_te, "");
+assert.ok(shown[1].body_te);
 console.log("News: complete PIB releases, whole sentences, India/UAE/world in turn, and nothing without Telugu and Hindi.");
