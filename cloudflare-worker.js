@@ -642,6 +642,8 @@ async function ensurePibNewsSchema(env) {
     body_te TEXT DEFAULT '',
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
   )`).run();
+  // The article page and the clean-up look a release up by its post.
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_pib_news_registry_post ON pib_news_registry(post_id)").run();
 }
 // Every news item names and links the publisher it came from. The source
 // columns are read in the same article query, so this adds no D1 reads.
@@ -1102,10 +1104,14 @@ async function translateNews(env, title, body) {
 }
 async function saveNewsTranslationStatements(env, slug, title, body, translations) {
   await ensurePostTranslationsSchema(env);
+  await ensureTradeStatusSchema(env);
   const hash = await sha256(postTranslationHashInput(splitPostTranslationSource({ title, body })));
-  return Object.entries(translations).map(([lang, text]) => env.DB.prepare(
+  // A copy inside the post itself: the News page then reads one row for each
+  // post, not three. post_translations_v2 still serves notifications.
+  const copy = env.DB.prepare("UPDATE posts SET news_translations=? WHERE slug=?").bind(JSON.stringify({ hash, ...translations }), slug);
+  return [copy, ...Object.entries(translations).map(([lang, text]) => env.DB.prepare(
     "INSERT INTO post_translations_v2 (post_id,lang,title,body,source_hash,updated_at) SELECT id,?,?,?,?,CURRENT_TIMESTAMP FROM posts WHERE slug=? ON CONFLICT(post_id,lang) DO UPDATE SET title=excluded.title,body=excluded.body,source_hash=excluded.source_hash,updated_at=CURRENT_TIMESTAMP"
-  ).bind(lang, text.title, text.body, hash, slug));
+  ).bind(lang, text.title, text.body, hash, slug))];
 }
 // Translates first, then saves the post, its source and both translations
 // together, so a reader never meets a news item without its Telugu and Hindi.
@@ -1223,6 +1229,7 @@ async function fetchGlobalRssHeadlines(env) {
     {url:"https://www.business-standard.com/rss/markets-106.rss",host:"www.business-standard.com",region:"india"},
     // UAE news. The feed carries whole articles; only the opening is used (excerpt).
     {url:"https://www.khaleejtimes.com/api/v1/collections/uae.rss",host:"www.khaleejtimes.com",region:"uae",excerpt:400},
+    {url:"https://www.khaleejtimes.com/api/v1/collections/business.rss",host:"www.khaleejtimes.com",region:"uae",excerpt:400},
     // Global financial markets, commodities, gold and digital assets.
     {url:"https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20409666",host:"www.cnbc.com",region:"world"},
     {url:"https://www.cnbc.com/id/10001147/device/rss/rss.html",host:"www.cnbc.com",region:"world"},
@@ -1323,6 +1330,7 @@ async function publishRssBriefs(env,briefs,checked,now=Date.now()) {
   }
   return outcome;
 }
+const NEWS_EDITOR_DAILY_CALLS = 8;
 export async function syncGlobalNews(env) {
   await ensureGlobalNewsSchema(env);
   const query='(war OR conflict OR ceasefire OR election OR earthquake OR flood OR hurricane OR explosion OR diplomacy OR summit OR sanctions OR tariff OR "trade deal" OR "central bank" OR "interest rate" OR inflation OR "oil prices" OR "stock market" OR "government resignation" OR president OR "prime minister" OR volcano OR tsunami OR outbreak OR "climate change" OR "artificial intelligence" OR "space mission" OR "cyber attack" OR "major accident" OR Nifty OR Sensex OR "Bank Nifty" OR NSE OR BSE OR "Indian stock market" OR "Indian markets" OR "market closing" OR "quarterly results" OR earnings OR "Reserve Bank of India" OR RBI OR "repo rate" OR "Federal Reserve" OR "Dow Jones" OR Nasdaq OR "S&P 500" OR "bond yields" OR "gold prices" OR "gold market" OR bullion OR "precious metals" OR "gold ETF" OR Bitcoin OR cryptocurrency OR crypto OR "digital assets" OR "Bitcoin ETF" OR Ethereum OR "crypto market" OR "cryptocurrency regulation" OR "mining difficulty")';
@@ -1421,8 +1429,8 @@ export async function syncGlobalNews(env) {
   const utcDate=new Date().toISOString().slice(0,10);
   await env.DB.prepare("INSERT OR IGNORE INTO global_news_ai_usage (utc_date,calls) VALUES (?,0)").bind(utcDate).run();
   const usage=await env.DB.prepare("SELECT calls FROM global_news_ai_usage WHERE utc_date = ?").bind(utcDate).first();
-  if(Number(usage?.calls||0)>=24) {
-    // The editor step has had its share of the free AI allowance for today.
+  if(Number(usage?.calls||0)>=NEWS_EDITOR_DAILY_CALLS) {
+    // The rest of the free AI allowance is kept for the translations.
     return publishRssBriefs(env,briefs,raw.length);
   }
   await env.DB.prepare("UPDATE global_news_ai_usage SET calls = calls + 1 WHERE utc_date = ?").bind(utcDate).run();
@@ -3759,6 +3767,8 @@ export async function cleanupOldNews(env) {
   await env.DB.prepare("DELETE FROM pib_news_registry WHERE post_id IN (" + oldPosts + ")").bind(cutoff).run();
   await env.DB.prepare("DELETE FROM global_news_registry WHERE post_id IN (" + oldPosts + ")").bind(cutoff).run();
   await env.DB.prepare("DELETE FROM us_jobs_news_registry WHERE post_id IN (" + oldPosts + ")").bind(cutoff).run();
+  await ensurePostTranslationsSchema(env);
+  await env.DB.prepare("DELETE FROM post_translations_v2 WHERE post_id IN (" + oldPosts + ")").bind(cutoff).run();
   await env.DB.prepare("DELETE FROM posts WHERE category = 'news' AND created_at < ?").bind(cutoff).run();
   await ensureGlobalNewsSeenUrls(env);
   await env.DB.prepare("DELETE FROM global_news_seen_urls WHERE created_at < ?").bind(cutoff).run();
@@ -3887,11 +3897,18 @@ async function attachPostTranslations(env,input) {
   const ids=[...new Set(translatablePosts.map(post=>Number(post.id)).filter(Boolean))],expectedHashes=new Map();
   await Promise.all(translatablePosts.map(async post=>expectedHashes.set(Number(post.id),await sha256(postTranslationHashInput(sources.get(Number(post.id)))))));
   const byId=new Map();
-  for(let i=0;i<ids.length;i+=80){
-    const batch=ids.slice(i,i+80),rows=await env.DB.prepare("SELECT post_id,lang,title,body,source_hash FROM post_translations_v2 WHERE post_id IN ("+batch.map(()=>"?").join(",")+")").bind(...batch).all();
+  // News carries its own translations. They are used only while they belong to
+  // the current text, so an edited post never shows an old translation.
+  for(const post of translatablePosts){
+    if(!post.news_translations)continue;
+    try{const own=JSON.parse(post.news_translations);if(own.hash===expectedHashes.get(Number(post.id))&&own.te?.body&&own.hi?.body)byId.set(Number(post.id),{te:own.te,hi:own.hi});}catch{/* read the stored rows below */}
+  }
+  const remaining=ids.filter(id=>!byId.has(id));
+  for(let i=0;i<remaining.length;i+=80){
+    const batch=remaining.slice(i,i+80),rows=await env.DB.prepare("SELECT post_id,lang,title,body,source_hash FROM post_translations_v2 WHERE post_id IN ("+batch.map(()=>"?").join(",")+")").bind(...batch).all();
     for(const row of rows.results||[]){if(row.source_hash!==expectedHashes.get(Number(row.post_id)))continue;if(!byId.has(Number(row.post_id)))byId.set(Number(row.post_id),{});byId.get(Number(row.post_id))[row.lang]=row;}
   }
-  const merged=allPosts.map(post=>{
+  const merged=allPosts.map(({news_translations,...post})=>{
     if(!isMarketTranslationPost(post))return post;
     const source=sources.get(Number(post.id)),translations=byId.get(Number(post.id))||{},providedTe=source.providedTe;
     return {...post,
@@ -3981,7 +3998,7 @@ async function ensureTradeStatusSchema(env){
     tradeStatusSchemaPromise=(async()=>{
       const info=await env.DB.prepare("PRAGMA table_info(posts)").all();
       const names=new Set((info.results||[]).map(c=>String(c.name).toLowerCase()));
-      for(const [name,type] of [["trade_status","TEXT"],["trade_started_on","TEXT"],["trade_closed_on","TEXT"],["trade_display_value","REAL"],["stock_entry_price","REAL"],["stock_current_price","REAL"],["stock_points","REAL"],["stock_pnl_amount","REAL"],["stock_change_percent","REAL"],["stock_quantity","INTEGER"],["stock_symbol","TEXT"]]){
+      for(const [name,type] of [["trade_status","TEXT"],["trade_started_on","TEXT"],["trade_closed_on","TEXT"],["trade_display_value","REAL"],["stock_entry_price","REAL"],["stock_current_price","REAL"],["stock_points","REAL"],["stock_pnl_amount","REAL"],["stock_change_percent","REAL"],["stock_quantity","INTEGER"],["stock_symbol","TEXT"],["news_translations","TEXT"]]){
         if(!names.has(name)){
           try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN "+name+" "+type).run();}
           catch(error){
@@ -5089,9 +5106,8 @@ export default {
         if (category && !validCategory(category)) {
           return json({ error: "Invalid post category" }, 400, allowedOrigin);
         }
-        if (category === "news") { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); await ensureUSJobsSchema(env); }
         const query = category === "news"
-          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.trade_status, p.trade_started_on, p.trade_closed_on, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te,u.title_te) AS title_te, COALESCE(r.body_te,g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND p.created_at >= datetime('now','-" + NEWS_FEED_DAYS + " days') ORDER BY p.created_at DESC, p.id DESC"
+          ? "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, parent_post_id, created_at, updated_at, news_translations FROM posts WHERE status = 'published' AND category = 'news' AND created_at >= datetime('now','-" + NEWS_FEED_DAYS + " days') ORDER BY created_at DESC, id DESC"
           : category === "stocks"
             ? "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC, id DESC"
             : category
@@ -5134,7 +5150,7 @@ export default {
         await ensureTradeStatusSchema(env);
         if (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-")) { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); await ensureUSJobsSchema(env); }
         let post = (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-"))
-          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te,u.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te,u.body_te) AS body_te, r.canonical_url AS pib_source_url, g.source_urls_json AS global_source_urls, u.report_month AS us_jobs_report FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-" + NEWS_ARCHIVE_DAYS + " days')").bind(slug).first()
+          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, p.news_translations, r.canonical_url AS pib_source_url, g.source_urls_json AS global_source_urls, u.report_month AS us_jobs_report FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-" + NEWS_ARCHIVE_DAYS + " days')").bind(slug).first()
           : await env.DB.prepare("SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
         if (post.category === "news") post = await ensureNewsTranslation(env, post, true);
