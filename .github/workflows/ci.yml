@@ -15,6 +15,8 @@ jobs:
         run: node tests/check-syntax.mjs
       - name: Verify repository-only files are not served by the website
         run: npm run test:private-files
+      - name: Verify every page label has its Telugu and Hindi text
+        run: npm run test:page-labels
       - name: Route table covers every Worker route
         run: node --no-warnings tests/check-routes.mjs
       - name: Verify news articles credit their original publishers
