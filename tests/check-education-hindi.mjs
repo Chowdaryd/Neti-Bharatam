@@ -57,7 +57,12 @@ assert.match(sqlite.prepare("SELECT body FROM post_translations_v2 WHERE post_id
 
 // 3. The other runs, and runs with no Education gap, continue with all other posts.
 sent.length = 0;
-assert.equal((await backfillPostTranslations(env, 1, normalRun)).last_post_id, 1);
-assert.equal((await backfillPostTranslations(env, 1, educationRun)).last_post_id, 2);
+sqlite.exec("CREATE TABLE IF NOT EXISTS translation_backfill_state (id INTEGER PRIMARY KEY CHECK(id=1), last_post_id INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP); INSERT OR IGNORE INTO translation_backfill_state (id,last_post_id) VALUES (1,0)");
+// News is translated before it is published, so the backfill passes over it.
+const market = [post("nifty-1", "nifty", "Nifty plan", "Wait for the opening range."), post("gold-1", "gold", "Gold plan", "Wait for the dip.")];
+sqlite.exec("UPDATE translation_backfill_state SET last_post_id=" + ids.at(-1));
+assert.equal((await backfillPostTranslations(env, 1, normalRun)).last_post_id, market[0]);
+assert.equal((await backfillPostTranslations(env, 1, educationRun)).last_post_id, market[1]);
+assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM post_translations_v2 t JOIN posts p ON p.id=t.post_id WHERE p.category='news'").get().n, 0);
 
 console.log("Education Hindi: missing translations are filled first, one post per run, and ordinary words are translated.");

@@ -651,6 +651,7 @@ const NEWS_SOURCE_NAMES = {
   "coindesk.com":"CoinDesk","cointelegraph.com":"Cointelegraph","kitco.com":"Kitco","bbc.co.uk":"BBC News","bbc.com":"BBC News",
   "dw.com":"DW","aljazeera.com":"Al Jazeera","reuters.com":"Reuters","apnews.com":"AP News","livemint.com":"Mint",
   "economictimes.indiatimes.com":"The Economic Times","thehindu.com":"The Hindu","hindustantimes.com":"Hindustan Times",
+  "indiatoday.in":"India Today","khaleejtimes.com":"Khaleej Times",
   "pib.gov.in":"Press Information Bureau (PIB)","dol.gov":"U.S. Department of Labor"
 };
 function newsSourceName(host) {
@@ -678,37 +679,44 @@ function normalizeNewsTitle(value) {
   return String(value || "").normalize("NFKC").toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 }
-function htmlToPibText(html) {
-  let source = String(html || "")
-    .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
-    .replace(/<(nav|header|footer|form|aside)\b[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<!--[\s\S]*?-->/g, " ");
-  source = source.replace(/<(br|\/p|\/div|\/li|\/tr|\/h[1-6])\s*\/?>/gi, "\n")
-    .replace(/<li\b[^>]*>/gi, "\n• ")
-    .replace(/<t[dh]\b[^>]*>/gi, " | ");
-  let text = decodeXml(source)
-    .replace(/<[^>]*>/g, " ")
-    .replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n")
-    .replace(/\n{3,}/g, "\n\n").trim();
-  // Strip encoded markup fragments and PIB page labels from extracted release text.
-  text = text
-    .replace(/<\/?[a-z][^>]*>/gi, " ")
-    .replace(/(?:పత్రికా ప్రకటన\s*:\s*)?Press Information Bureau\s+suo motu\s*/gi, "")
-    .replace(/(?:అధికారిక విడుదల|పత్రికా ప్రకటన)\s*:?\s*/gi, "")
-    .replace(/(?:Official release|Press release)\s*:?\s*/gi, "")
-    .replace(/\s*\/?\s*>\s*/g, " ")
-    .replace(/https?:\/\/\S+/gi, "")
-    .replace(/\n{3,}/g, "\n\n").trim();
-  const posted = text.search(/Posted\s*On\s*:/i);
+const HTML_ENTITIES = { nbsp:" ", ndash:"–", mdash:"—", lsquo:"‘", rsquo:"’", ldquo:"“", rdquo:"”", hellip:"…", bull:"•", middot:"·", rupee:"₹", pound:"£", euro:"€", deg:"°", times:"×", frac12:"½", amp:"&", lt:"<", gt:">", quot:'"', apos:"'" };
+function decodeHtmlEntities(value) {
+  return String(value || "")
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&([a-z]+\d*);/gi, (all, name) => HTML_ENTITIES[name.toLowerCase()] ?? all);
+}
+// Turns the page of one PIB release into plain text and keeps its paragraphs.
+// The whole PIB page sits inside one <form>, so forms must not be removed: doing
+// that left no text at all and no PIB release was ever published.
+export function htmlToPibText(html) {
+  let source = String(html || "").replace(/<!--[\s\S]*?-->/g, " ");
+  // The release text lies between the "Posted On" line and the "Release ID" line.
+  const posted = source.search(/id=["']PrDateTime["']/i);
   if (posted >= 0) {
-    const afterPosted = text.slice(posted);
-    const lineEnd = afterPosted.indexOf("\n");
-    if (lineEnd >= 0) text = afterPosted.slice(lineEnd + 1);
+    const blockEnd = source.indexOf("</div>", posted);
+    if (blockEnd >= 0) source = source.slice(blockEnd + 6);
   }
-  const releaseEnd = text.search(/\(Release\s*ID\s*:/i);
-  if (releaseEnd > 0) text = text.slice(0, releaseEnd);
-  text = text.replace(/Read this release in:[\s\S]*$/i, "").trim();
+  const releaseEnd = source.search(/\(?\s*Release\s*ID\s*:/i);
+  if (releaseEnd > 0) source = source.slice(0, releaseEnd);
+  const text = decodeHtmlEntities(source
+    .replace(/<(script|style|nav|header|footer|aside|blockquote|iframe)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]*$/, " ")
+    .replace(/\s+/g, " ")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(?:p|div|tr|h[1-6]|ul|ol|table)\s*>/gi, "\n\n")
+    .replace(/<li\b[^>]*>/gi, "\n• ")
+    .replace(/<\/t[dh]>\s*<t[dh]\b[^>]*>/gi, " – ")
+    .replace(/<[^>]*>/g, " "))
+    .replace(/Read this release in:[\s\S]*$/i, "")
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/[ \t\u00a0\u200b]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/^•\s*$/gm, "")
+    // Closing marks such as "***" and the staff initials ("RK/VV") after them.
+    .replace(/\n[*_#•\s]{3,}(?:\n[\s\S]{0,120})?$/, "")
+    .replace(/\n(?:PR-\d+-)?[A-Z][A-Za-z]{0,4}(?:\s*\/\s*[A-Z][A-Za-z]{0,4})+\s*$/, "")
+    .replace(/\n{3,}/g, "\n\n").trim();
   return text.slice(0, 50000);
 }
 const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v6";
@@ -717,7 +725,172 @@ const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v6";
 // "hold", "buy" and the end of "covers 7.5" were kept in English.
 const NUMBER_PATTERN = "(?:₹|\\bRs\\.?\\s*)?\\d+(?:,\\d+)*(?:\\.\\d+)?%?";
 const MARKET_SYMBOL_PATTERN = "\\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\\b";
-export async function translateTextToLanguage(value, targetLang, sourceLang = "en", env = null) {
+// Sentences are translated one by one, so an abbreviation must not end one.
+const ABBREVIATION_END = /(?:^|[\s/("“‘'])(?:Mr|Mrs|Ms|Dr|Shri|Smt|Sh|Prof|Gen|Col|Lt|Maj|Capt|Sr|Jr|St|Rs|No|Nos|vs|Ltd|Inc|Co|Corp|Govt|Dept|approx|etc|i\.e|e\.g|a\.m|p\.m|(?:[A-Za-z]\.)*[A-Za-z])\.$/;
+export function splitSentences(text) {
+  const sentences = [];
+  let current = "";
+  for (const piece of String(text || "").split(/(?<=[.!?…।]["'”’)\]]*)\s+/)) {
+    current = current ? current + " " + piece : piece;
+    if (ABBREVIATION_END.test(current)) continue;
+    sentences.push(current);
+    current = "";
+  }
+  if (current.trim()) sentences.push(current);
+  return sentences.map(sentence => sentence.trim()).filter(Boolean);
+}
+// The model reads about 250 words at most, so a very long sentence is given in parts.
+function splitLongSentence(sentence, limit = 600) {
+  const parts = [];
+  let rest = sentence;
+  while (rest.length > limit) {
+    const head = rest.slice(0, limit);
+    let at = Math.max(head.lastIndexOf("; "), head.lastIndexOf(", "));
+    if (at < limit / 3) at = head.lastIndexOf(" ");
+    if (at < 1) break;
+    parts.push(rest.slice(0, at + 1).trim());
+    rest = rest.slice(at + 1).trim();
+  }
+  parts.push(rest);
+  return parts.filter(Boolean);
+}
+// Every amount must reach the translation unchanged. A bare number up to ten may
+// be written as a word ("3 people"), but never a percentage or a decimal.
+export function numbersMatch(source, translated) {
+  const read = text => (String(text || "").replace(/[०-९]/g, d => d.charCodeAt(0) - 0x0966).replace(/[౦-౯]/g, d => d.charCodeAt(0) - 0x0C66)
+    .match(/\d+(?:,\d+)*(?:\.\d+)?(?:\s*(?:%|per ?cent))?/gi) || []).map(token => ({ value: token.replace(/[^\d.]/g, ""), percent: /[^\d.,\s]/.test(token) }));
+  const left = read(translated).map(token => token.value);
+  for (const { value, percent } of read(source)) {
+    const at = left.indexOf(value);
+    if (at >= 0) left.splice(at, 1);
+    else if (percent || value.includes(".") || Number(value) > 10) return false;
+  }
+  return !left.length;
+}
+const INDIC_TRANSLATION_MODEL = "@cf/ai4bharat/indictrans2-en-indic-1B";
+const INDIC_LANGUAGE_CODES = { te: "tel_Telu", hi: "hin_Deva" };
+function mostlyInLanguage(text, lang) {
+  const letters = Array.from(String(text || "")).filter(character => /\p{L}/u.test(character));
+  if (letters.length < 8) return true;
+  const script = lang === "hi" ? /[\u0900-\u097F]/ : /[\u0C00-\u0C7F]/;
+  return letters.filter(character => script.test(character)).length / letters.length >= 0.25;
+}
+function isUsableTranslation(source, text, lang, keepSymbols) {
+  const symbols = !keepSymbols || translationSymbols(source).sort().join("|") === translationSymbols(text).sort().join("|");
+  // Under a third of the source length means that part of it was dropped.
+  return Boolean(text) && text.length >= source.length / 3 && symbols && numbersMatch(source, text) && mostlyInLanguage(text, lang);
+}
+// Microsoft Translator is used first when the Worker has the secret
+// AZURE_TRANSLATOR_KEY. Its free tier (F0) gives 2,000,000 characters a month
+// and then refuses requests, without a charge. The daily share below keeps a
+// busy week from using up the month; after it, Workers AI takes over.
+// AZURE_TRANSLATOR_DAILY_CHARACTERS changes the share (for a paid tier), and
+// AZURE_TRANSLATOR_REGION is needed only if the resource is not in "Global".
+const AZURE_DAILY_CHARACTERS = 64000;
+async function reserveAzureCharacters(env, count) {
+  const limit = Number(env.AZURE_TRANSLATOR_DAILY_CHARACTERS) || AZURE_DAILY_CHARACTERS;
+  if (count > limit) return false;
+  await once("translation_usage", () => env.DB.prepare("CREATE TABLE IF NOT EXISTS translation_usage (service_day TEXT PRIMARY KEY, characters INTEGER NOT NULL DEFAULT 0)").run());
+  const day = "azure:" + new Date().toISOString().slice(0, 10);
+  const saved = await env.DB.prepare("INSERT INTO translation_usage (service_day, characters) VALUES (?1, ?2) ON CONFLICT(service_day) DO UPDATE SET characters=characters+excluded.characters WHERE characters+excluded.characters<=?3").bind(day, count, limit).run();
+  return Number(saved?.meta?.changes || 0) > 0;
+}
+// Returns "" when the service is not set up, has no characters left for today,
+// or gave no correct translation. Throws when the service does not answer.
+async function translateWithAzure(input, lang, env, keepSymbols, options) {
+  if (!env?.AZURE_TRANSLATOR_KEY || !env.DB) return "";
+  // A line stays whole, so the translator sees its context.
+  const lines = input.split("\n").map(line => {
+    const bullet = line.match(/^\s*(?:[•*-]\s+|\d+[.)]\s+|#+\s+)?/)[0];
+    return { bullet, text: line.slice(bullet.length).trim() };
+  });
+  const sources = [...new Set(lines.map(line => line.text).filter(text => /\p{L}/u.test(text)))];
+  const size = sources.reduce((total, text) => total + text.length, 0);
+  if (!size || !await reserveAzureCharacters(env, size)) return "";
+  const headers = { "Content-Type": "application/json", "Ocp-Apim-Subscription-Key": env.AZURE_TRANSLATOR_KEY };
+  if (env.AZURE_TRANSLATOR_REGION) headers["Ocp-Apim-Subscription-Region"] = env.AZURE_TRANSLATOR_REGION;
+  const translated = new Map();
+  for (let start = 0; start < sources.length;) {
+    const batch = [];
+    for (let length = 0; start < sources.length && batch.length < 25 && (!batch.length || length + sources[start].length <= 5000); start++) {
+      batch.push(sources[start]); length += sources[start].length;
+    }
+    const response = await fetch("https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&from=en&to=" + lang, {
+      method: "POST", headers, body: JSON.stringify(batch.map(Text => ({ Text }))), signal: AbortSignal.timeout(20000)
+    });
+    if (!response.ok) throw new Error("Microsoft Translator returned " + response.status + " " + (await response.text()).slice(0, 200));
+    const output = await response.json();
+    if (!Array.isArray(output) || output.length !== batch.length) throw new Error("Unexpected answer from Microsoft Translator");
+    batch.forEach((source, index) => translated.set(source, String(output[index]?.translations?.[0]?.text || "").replace(/\s+/g, " ").trim()));
+  }
+  if (sources.some(source => !isUsableTranslation(source, translated.get(source), lang, keepSymbols))) {
+    options.rejected = true;
+    return "";
+  }
+  return lines.map(line => line.bullet + (translated.get(line.text) || line.text)).join("\n").trim();
+}
+// English to Telugu or Hindi with a small model made for Indian languages. It
+// uses a fraction of the free daily Workers AI allowance that AI_MODEL needs.
+// Each sentence is checked; only those that fail go to AI_MODEL. Returns "" when
+// a complete, correct translation could not be made. Throws when the AI fails.
+async function translateWithIndicModel(input, lang, env, keepSymbols) {
+  if (typeof env?.AI?.run !== "function") throw new Error("Workers AI binding AI is missing");
+  const lines = input.split("\n").map(line => {
+    const bullet = line.match(/^\s*(?:[•*-]\s+|\d+[.)]\s+|#+\s+)?/)[0];
+    return { bullet, sentences: splitSentences(line.slice(bullet.length)).flatMap(sentence => splitLongSentence(sentence)) };
+  });
+  const sources = [...new Set(lines.flatMap(line => line.sentences).filter(sentence => /\p{L}/u.test(sentence)))];
+  const translated = new Map();
+  for (let start = 0; start < sources.length;) {
+    const batch = [];
+    for (let size = 0; start < sources.length && batch.length < 16 && (!batch.length || size + sources[start].length <= 2500); start++) {
+      batch.push(sources[start]); size += sources[start].length;
+    }
+    const result = await env.AI.run(INDIC_TRANSLATION_MODEL, { text: batch, target_language: INDIC_LANGUAGE_CODES[lang] });
+    const output = result?.translations;
+    if (!Array.isArray(output) || output.length !== batch.length) throw new Error("Unexpected answer from the Indian-language model");
+    batch.forEach((source, index) => {
+      const text = String(output[index] || "").replace(/\s+/g, " ").trim();
+      if (isUsableTranslation(source, text, lang, keepSymbols)) translated.set(source, text);
+    });
+  }
+  const failed = sources.filter(source => !translated.has(source));
+  if (failed.length > Math.max(3, sources.length / 3)) return "";
+  for (const source of failed) {
+    const text = await translateWithLanguageModel(source, lang, "en", env);
+    if (!text || !numbersMatch(source, text)) return "";
+    translated.set(source, text);
+  }
+  return lines.map(line => line.bullet + line.sentences.map(sentence => translated.get(sentence) || sentence).join(" ")).join("\n").trim();
+}
+// options.keepSymbols=false lets News write NSE or BUY in the reader's script.
+// options.aiFailed is set to true when Workers AI itself gave no answer.
+// options.azure=true uses Microsoft Translator first (News and posts, not the
+// texts that visitors send to /translate). options.rejected is set to true when
+// it answered, but the numbers or the language of its translation were wrong.
+export async function translateTextToLanguage(value, targetLang, sourceLang = "en", env = null, options = {}) {
+  const input = String(value || "");
+  const plainText = !/https?:\/\/|\]\(|^\s*\|/m.test(input);
+  if (input.trim() && sourceLang === "en" && INDIC_LANGUAGE_CODES[targetLang] && plainText) {
+    if (options.azure) {
+      try {
+        const text = await translateWithAzure(input, targetLang, env, options.keepSymbols !== false, options);
+        if (text) return text;
+      } catch (error) { console.error("Microsoft Translator failed:", String(error?.message || error)); }
+    }
+    try {
+      const text = await translateWithIndicModel(input, targetLang, env, options.keepSymbols !== false);
+      if (text) return text;
+    } catch (error) {
+      console.error("Indian-language model failed:", String(error?.message || error));
+      if (input.length > (options.fallbackLimit || Infinity)) options.aiFailed = true;
+    }
+    // A long text would use up AI_MODEL's allowance and be cut at its answer limit.
+    if (input.length > (options.fallbackLimit || Infinity)) return "";
+  }
+  return translateWithLanguageModel(value, targetLang, sourceLang, env, options);
+}
+async function translateWithLanguageModel(value, targetLang, sourceLang = "en", env = null, options = {}) {
   const input = String(value || "");
   if (!input.trim() || !["en", "te", "hi"].includes(targetLang)) return "";
   if (targetLang === "en" && sourceLang === "en") return input;
@@ -770,6 +943,7 @@ export async function translateTextToLanguage(value, targetLang, sourceLang = "e
       translated.push(part);
     } catch (error) {
       console.error("Workers AI " + languageName + " translation failed:", String(error?.message || error));
+      options.aiFailed = true;
       return "";
     }
   }
@@ -798,11 +972,8 @@ async function fetchPibArticle(item, env) {
   const prid = match[1];
   // PIB's standard PressReleasePage endpoint returns 403 to Cloudflare Workers.
   // Use the public iframe release page format confirmed to open in a normal browser.
-  const canonicalUrl = "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=" + prid + "&reg=48&lang=2";
-  const candidates = [
-    "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=" + prid + "&reg=48&lang=1",
-    canonicalUrl
-  ];
+  const canonicalUrl = "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=" + prid + "&reg=48&lang=1";
+  const candidates = ["https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=" + prid + "&reg=48&lang=1"];
   let body = "";
   for (const articleUrl of candidates) {
     try {
@@ -832,7 +1003,12 @@ async function fetchPibArticle(item, env) {
     publishedAt: item.published_at || new Date().toISOString()
   };
 }
-async function syncPibNews(env) {
+// PIB allows its releases to be reprinted in full with credit. They are long, so
+// only this many are published a day, spread over the day, to stay inside the
+// free Workers AI allowance.
+const PIB_DAILY_LIMIT = 20;
+const PIB_MAX_LENGTH = 9000;
+export async function syncPibNews(env, now = Date.now()) {
   await ensurePibNewsSchema(env);
   const feedUrl = "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3&reg=3";
   const response = await fetch(feedUrl, {
@@ -841,81 +1017,112 @@ async function syncPibNews(env) {
   });
   if (!response.ok) throw new Error("PIB RSS returned " + response.status);
   const xml = await response.text();
-  let inserted = 0, updated = 0, skipped = 0;
-  const matches = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0, 12);
-  for (const match of matches) {
-    const itemXml = match[1];
-    const title = rssField(itemXml, "title");
-    const link = rssField(itemXml, "link");
-    const pubDate = rssField(itemXml, "pubDate");
-    if (!title || !link) { skipped++; continue; }
+  const items = [];
+  for (const match of [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0, 20)) {
+    const title = cleanNewsTitle(rssField(match[1], "title")).slice(0, 200);
     let url;
-    try { url = new URL(link); } catch { skipped++; continue; }
-    if (!["pib.gov.in", "www.pib.gov.in"].includes(url.hostname)) { skipped++; continue; }
-    const pridMatch = url.searchParams.get("PRID")?.match(/^\d+$/);
-    if (!pridMatch) { skipped++; continue; }
-    const prid = pridMatch[0];
-    const canonicalUrl = "https://www.pib.gov.in/PressReleasePage.aspx?PRID=" + prid + "&lang=1";
-    const titleKey = normalizeNewsTitle(title);
-
-    // Check all duplicate keys before downloading or translating the release.
-    const existing = await env.DB.prepare(
-      "SELECT prid, post_id, updated_at FROM pib_news_registry WHERE prid = ? OR canonical_url = ? OR title_key = ? LIMIT 1"
-    ).bind(prid, canonicalUrl, titleKey).first();
-    if (existing) {
-      const lastRefresh = Date.parse(String(existing.updated_at || "").replace(" ", "T") + "Z") || 0;
-      if (existing.prid === prid && Date.now() - lastRefresh > 24 * 60 * 60 * 1000) {
-        const oldDate = pubDate ? new Date(pubDate) : null;
-        const refreshed = await fetchPibArticle({
-          title, url: canonicalUrl,
-          published_at: oldDate && !Number.isNaN(oldDate.getTime()) ? oldDate.toISOString() : null
-        }, env);
-        if (refreshed) {
-          await env.DB.prepare(
-            "UPDATE posts SET title = ?, body = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND category = 'news'"
-          ).bind(refreshed.title, refreshed.body, existing.post_id).run();
-          await env.DB.prepare(
-            "UPDATE pib_news_registry SET title_key = ?, title_te = ?, body_te = ?, updated_at = CURRENT_TIMESTAMP WHERE prid = ?"
-          ).bind(titleKey, "", "", prid).run();
-          await translatePublishedNewsPost(env, { id: Number(existing.post_id), title: refreshed.title, body: refreshed.body, category: "news", status: "published" });
-          updated++;
-          if (inserted + updated >= 2) break;
-        }
-      }
-      continue;
-    }
-
-    const recentNewsTitles = await env.DB.prepare(
-      "SELECT title FROM posts WHERE category = 'news' ORDER BY created_at DESC LIMIT 300"
-    ).all();
-    const manualDuplicate = (recentNewsTitles.results || []).some(row =>
-      normalizeNewsTitle(row.title) === titleKey
-    );
-    if (manualDuplicate) { skipped++; continue; }
-
-    const parsedDate = pubDate ? new Date(pubDate) : null;
-    const article = await fetchPibArticle({
-      title, url: canonicalUrl,
-      published_at: parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : null
-    }, env);
-    if (!article) { skipped++; continue; }
-
-    const slug = "pib-" + prid;
-    const postResult = await env.DB.prepare(
-      "INSERT INTO posts (slug, title, body, category, status, parent_post_id, created_at) VALUES (?, ?, ?, 'news', 'published', NULL, CURRENT_TIMESTAMP)"
-    ).bind(slug, article.title, article.body).run();
-    await env.DB.prepare(
-      "INSERT INTO pib_news_registry (prid, canonical_url, title_key, post_id, title_te, body_te) VALUES (?, ?, ?, ?, ?, ?)"
-    ).bind(prid, canonicalUrl, titleKey, postResult.meta.last_row_id, "", "").run();
-    await translatePublishedNewsPost(env, { id: Number(postResult.meta.last_row_id), title: article.title, body: article.body, category: "news", status: "published" });
-    inserted++;
-    // Process at most two successful releases per 15-minute run to balance freshness and free CPU limits.
-    if (inserted + updated >= 2) break;
+    try { url = new URL(rssField(match[1], "link")); } catch { continue; }
+    const prid = url.searchParams.get("PRID") || "";
+    if (!title || !["pib.gov.in", "www.pib.gov.in"].includes(url.hostname) || !/^\d+$/.test(prid)) continue;
+    items.push({ prid, title, key: "pib:" + prid, titleKey: normalizeNewsTitle(title) });
   }
-  return { inserted, updated, skipped, checked: matches.length, completed_at: new Date().toISOString() };
+  const outcome = { published: 0, checked: items.length, completed_at: new Date(now).toISOString() };
+  if (!items.length) return { ...outcome, status: "waiting", reason: "The PIB feed is empty" };
+  const known = await env.DB.prepare("SELECT prid FROM pib_news_registry WHERE prid IN (" + items.map(() => "?").join(",") + ")").bind(...items.map(item => item.prid)).all();
+  const knownIds = new Set((known.results || []).map(row => row.prid));
+  let fresh = items.filter(item => !knownIds.has(item.prid));
+  if (!fresh.length) return { ...outcome, status: "waiting", reason: "No new PIB releases" };
+
+  // One read of the recent headlines serves both the daily limit and the duplicate check.
+  const recent = (await env.DB.prepare(
+    "SELECT slug, title, created_at FROM posts WHERE category='news' AND status='published' AND created_at>=? ORDER BY created_at DESC LIMIT 300"
+  ).bind(new Date(now - 86400000).toISOString().slice(0, 19).replace("T", " ")).all()).results || [];
+  const today = new Date(now).toISOString().slice(0, 10);
+  const publishedToday = recent.filter(row => String(row.slug).startsWith("pib-") && String(row.created_at).startsWith(today)).length;
+  const allowedSoFar = Math.min(PIB_DAILY_LIMIT, 1 + Math.floor((now % 86400000) / 86400000 * PIB_DAILY_LIMIT));
+  if (publishedToday >= allowedSoFar) return { ...outcome, status: "waiting", reason: "Enough PIB releases for this time of the day" };
+  const recentKeys = new Set(recent.map(row => normalizeNewsTitle(row.title)));
+  const attempts = await readNewsAttempts(env, fresh.map(item => item.key));
+  fresh = fresh.filter(item => !recentKeys.has(item.titleKey) && (attempts.get(item.key)?.attempts || 0) < NEWS_MAX_ATTEMPTS)
+    .sort((a, b) => attempts.turn(a.key) - attempts.turn(b.key));
+
+  // One release a run. Pages that cannot be used are passed over, three at most.
+  for (const item of fresh.slice(0, 3)) {
+    const canonicalUrl = "https://www.pib.gov.in/PressReleasePage.aspx?PRID=" + item.prid + "&lang=1";
+    const article = await fetchPibArticle({ title: item.title, url: canonicalUrl }, env);
+    if (!article) { await countNewsAttempt(env, item.key); continue; }
+    const letters = (article.body.match(/\p{L}/gu) || []).length, latin = (article.body.match(/[A-Za-z]/g) || []).length;
+    if (article.body.length > PIB_MAX_LENGTH || latin < letters * 0.8) { await countNewsAttempt(env, item.key, NEWS_MAX_ATTEMPTS); continue; }
+    const result = await publishTranslatedNews(env, {
+      slug: "pib-" + item.prid, title: article.title, body: article.body, key: item.key,
+      registrySql: "INSERT OR IGNORE INTO pib_news_registry (post_id, prid, canonical_url, title_key) SELECT id, ?, ?, ? FROM posts WHERE slug=?",
+      registryArgs: [item.prid, canonicalUrl, item.titleKey]
+    });
+    if (result.published) return { ...outcome, published: 1, slug: "pib-" + item.prid };
+    if (result.aiFailed) return { ...outcome, status: "waiting", reason: "Waiting for the translation service" };
+  }
+  return { ...outcome, status: "waiting", reason: "No PIB release was ready" };
 }
-
-
+// News appears only when its Telugu and Hindi are ready. Items that could not be
+// translated are tried again later, and given up after NEWS_MAX_ATTEMPTS.
+const NEWS_MAX_ATTEMPTS = 3;
+async function ensureNewsAttemptsSchema(env) {
+  await once("news_translation_attempts", () => env.DB.prepare("CREATE TABLE IF NOT EXISTS news_translation_attempts (item_key TEXT PRIMARY KEY, attempts INTEGER NOT NULL DEFAULT 0, ai_failures INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run());
+}
+async function readNewsAttempts(env, keys) {
+  await ensureNewsAttemptsSchema(env);
+  const attempts = new Map();
+  attempts.turn = key => { const row = attempts.get(key); return row ? row.attempts * 1000 + row.failures : 0; };
+  for (let i = 0; i < keys.length; i += 80) {
+    const batch = keys.slice(i, i + 80);
+    const rows = await env.DB.prepare("SELECT item_key, attempts, ai_failures FROM news_translation_attempts WHERE item_key IN (" + batch.map(() => "?").join(",") + ")").bind(...batch).all();
+    for (const row of rows.results || []) attempts.set(row.item_key, { attempts: Number(row.attempts), failures: Number(row.ai_failures) });
+  }
+  return attempts;
+}
+// A failed translation counts against the item. When the AI gave no answer (the
+// daily allowance is used up) the item only moves behind the others.
+async function countNewsAttempt(env, key, attempts = 1, aiFailures = 0) {
+  await ensureNewsAttemptsSchema(env);
+  await env.DB.prepare("INSERT INTO news_translation_attempts (item_key, attempts, ai_failures) VALUES (?, ?, ?) ON CONFLICT(item_key) DO UPDATE SET attempts=attempts+excluded.attempts, ai_failures=ai_failures+excluded.ai_failures, updated_at=CURRENT_TIMESTAMP").bind(key, attempts, aiFailures).run();
+}
+async function translateNews(env, title, body) {
+  const options = { azure: true, keepSymbols: false, fallbackLimit: 1500 }, translations = {};
+  for (const lang of ["te", "hi"]) {
+    // The body first: it is the harder one, so a failure costs the least.
+    const translatedBody = await translateTextToLanguage(body, lang, "en", env, options);
+    const translatedTitle = translatedBody && await translateTextToLanguage(title, lang, "en", env, options);
+    if (!translatedTitle || !numbersMatch(title + "\n" + body, translatedTitle + "\n" + translatedBody)) {
+      // A rejected answer counts as an attempt, so one item cannot use up the characters.
+      return { translations: null, aiFailed: Boolean(options.aiFailed && !options.rejected) };
+    }
+    translations[lang] = { title: translatedTitle, body: translatedBody };
+  }
+  return { translations, aiFailed: false };
+}
+async function saveNewsTranslationStatements(env, slug, title, body, translations) {
+  await ensurePostTranslationsSchema(env);
+  const hash = await sha256(postTranslationHashInput(splitPostTranslationSource({ title, body })));
+  return Object.entries(translations).map(([lang, text]) => env.DB.prepare(
+    "INSERT INTO post_translations_v2 (post_id,lang,title,body,source_hash,updated_at) SELECT id,?,?,?,?,CURRENT_TIMESTAMP FROM posts WHERE slug=? ON CONFLICT(post_id,lang) DO UPDATE SET title=excluded.title,body=excluded.body,source_hash=excluded.source_hash,updated_at=CURRENT_TIMESTAMP"
+  ).bind(lang, text.title, text.body, hash, slug));
+}
+// Translates first, then saves the post, its source and both translations
+// together, so a reader never meets a news item without its Telugu and Hindi.
+async function publishTranslatedNews(env, { slug, title, body, key, registrySql, registryArgs }) {
+  if (await env.DB.prepare("SELECT id FROM posts WHERE slug=? LIMIT 1").bind(slug).first()) return { published: false, duplicate: true };
+  const { translations, aiFailed } = await translateNews(env, title, body);
+  if (!translations) {
+    await countNewsAttempt(env, key, aiFailed ? 0 : 1, aiFailed ? 1 : 0);
+    return { published: false, aiFailed };
+  }
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id,created_at) VALUES (?,?,?,'news','published',NULL,CURRENT_TIMESTAMP)").bind(slug, title, body),
+    env.DB.prepare(registrySql).bind(...registryArgs, slug),
+    ...await saveNewsTranslationStatements(env, slug, title, body, translations)
+  ]);
+  return { published: true };
+}
 
 // GLOBAL NEWS: corroborated international news briefs.
 
@@ -974,6 +1181,30 @@ function newsTitleSimilarity(a,b) {
   let common=0;for(const w of x)if(y.has(w))common++;
   return common/Math.min(x.size,y.size);
 }
+function cleanRssText(value) {
+  return decodeHtmlEntities(value).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/ ([,.;:!?])(?=\s|$)/g, "$1").trim();
+}
+// Publishers' feeds stop in the middle of a sentence. Show only whole sentences.
+export function endAtSentence(value, limit) {
+  const text = String(value || "").trim();
+  const finished = /[.!?…।]["'”’)\]]*$/;
+  if (text.length <= limit && finished.test(text) && !/(?:\.\.\.|…)$/.test(text)) return text;
+  // A short line without a full stop is a complete caption, not a cut-off article.
+  if (text.length < 400 && !/(?:\.\.\.|…)$/.test(text)) return text ? text.replace(/[\s,;:–—-]+$/, "") + "." : "";
+  const whole = splitSentences(text.slice(0, limit)).filter((sentence, index, all) => index < all.length - 1 || (text.length <= limit && finished.test(sentence) && !/(?:\.\.\.|…)$/.test(sentence)));
+  if (whole.length) return whole.join(" ");
+  return text.slice(0, limit).replace(/(?:\.\.\.|…)$/, "").replace(/\s+\S*$/, "").replace(/[\s,;:–—-]+$/, "") + "…";
+}
+// The opening sentences of an article that a feed carries in full.
+export function newsExcerpt(value, limit) {
+  const text = cleanNewsText(cleanRssText(value)).replace(/^\[\s*Editor['’]s Note[^\]]*\]\s*/i, "");
+  let excerpt = "";
+  for (const sentence of splitSentences(text)) {
+    if (excerpt && excerpt.length + sentence.length + 1 > limit) break;
+    excerpt = excerpt ? excerpt + " " + sentence : sentence;
+  }
+  return endAtSentence(excerpt, Math.max(limit, 600));
+}
 async function fetchGlobalRssHeadlines(env) {
   await env.DB.prepare("INSERT OR IGNORE INTO global_news_rss_state (id,last_attempt_at,last_result) VALUES (1,NULL,NULL)").run();
   const state=await env.DB.prepare("SELECT last_attempt_at FROM global_news_rss_state WHERE id=1").first();
@@ -983,25 +1214,28 @@ async function fetchGlobalRssHeadlines(env) {
   await env.DB.prepare("UPDATE global_news_rss_state SET last_attempt_at=?,last_result='fetching',updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(new Date().toISOString()).run();
   const feeds=[
     // Indian national and financial coverage. Keep every item in the same News feed.
-    {url:"https://www.moneycontrol.com/rss/latestnews.xml",host:"www.moneycontrol.com"},
-    {url:"https://www.ndtvprofit.com/stories.rss",host:"www.ndtvprofit.com"},
-    {url:"https://www.business-standard.com/rss/india-news-216.rss",host:"www.business-standard.com"},
-    {url:"https://www.business-standard.com/rss/latest.rss",host:"www.business-standard.com"},
-    {url:"https://www.business-standard.com/rss/finance-103.rss",host:"www.business-standard.com"},
-    {url:"https://www.business-standard.com/rss/markets-106.rss",host:"www.business-standard.com"},
+    {url:"https://www.indiatoday.in/rss/1206578",host:"www.indiatoday.in",region:"india"},
+    {url:"https://www.business-standard.com/rss/india-news-216.rss",host:"www.business-standard.com",region:"india"},
+    {url:"https://www.moneycontrol.com/rss/latestnews.xml",host:"www.moneycontrol.com",region:"india"},
+    {url:"https://www.ndtvprofit.com/stories.rss",host:"www.ndtvprofit.com",region:"india"},
+    {url:"https://www.business-standard.com/rss/latest.rss",host:"www.business-standard.com",region:"india"},
+    {url:"https://www.business-standard.com/rss/finance-103.rss",host:"www.business-standard.com",region:"india"},
+    {url:"https://www.business-standard.com/rss/markets-106.rss",host:"www.business-standard.com",region:"india"},
+    // UAE news. The feed carries whole articles; only the opening is used (excerpt).
+    {url:"https://www.khaleejtimes.com/api/v1/collections/uae.rss",host:"www.khaleejtimes.com",region:"uae",excerpt:400},
     // Global financial markets, commodities, gold and digital assets.
-    {url:"https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20409666",host:"www.cnbc.com"},
-    {url:"https://www.cnbc.com/id/10001147/device/rss/rss.html",host:"www.cnbc.com"},
-    {url:"https://feeds.bloomberg.com/markets/news.rss",host:"www.bloomberg.com"},
-    {url:"https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",host:"www.wsj.com"},
-    {url:"https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=xml",host:"www.coindesk.com"},
-    {url:"https://cointelegraph.com/rss",host:"cointelegraph.com"},
-    {url:"https://www.kitco.com/news/rss/kitconewsfeedextended.xml",host:"www.kitco.com"},
-    {url:"https://www.ft.com/markets?format=rss",host:"www.ft.com"},
+    {url:"https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20409666",host:"www.cnbc.com",region:"world"},
+    {url:"https://www.cnbc.com/id/10001147/device/rss/rss.html",host:"www.cnbc.com",region:"world"},
+    {url:"https://feeds.bloomberg.com/markets/news.rss",host:"www.bloomberg.com",region:"world"},
+    {url:"https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",host:"www.wsj.com",region:"world"},
+    {url:"https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=xml",host:"www.coindesk.com",region:"world"},
+    {url:"https://cointelegraph.com/rss",host:"cointelegraph.com",region:"world"},
+    {url:"https://www.kitco.com/news/rss/kitconewsfeedextended.xml",host:"www.kitco.com",region:"world"},
+    {url:"https://www.ft.com/markets?format=rss",host:"www.ft.com",region:"world"},
     // Existing international sources.
-    {url:"https://feeds.bbci.co.uk/news/world/rss.xml",host:"feeds.bbci.co.uk"},
-    {url:"https://rss.dw.com/rdf/rss-en-world",host:"rss.dw.com"},
-    {url:"https://www.aljazeera.com/xml/rss/all.xml",host:"www.aljazeera.com"}
+    {url:"https://feeds.bbci.co.uk/news/world/rss.xml",host:"feeds.bbci.co.uk",region:"world"},
+    {url:"https://rss.dw.com/rdf/rss-en-world",host:"rss.dw.com",region:"world"},
+    {url:"https://www.aljazeera.com/xml/rss/all.xml",host:"www.aljazeera.com",region:"world"}
   ];
   const results=await Promise.allSettled(feeds.map(async feed=>{
     const response=await fetch(feed.url,{headers:{"Accept":"application/rss+xml, application/xml, text/xml","User-Agent":"NetiBharatam-News/1.0"},cf:{cacheTtl:120,cacheEverything:true}});
@@ -1018,14 +1252,18 @@ async function fetchGlobalRssHeadlines(env) {
         if(linkTag) link=decodeXml(linkTag[1]);
       }
       const date=rssField(entry,"pubDate")||rssField(entry,"published")||rssField(entry,"updated");
-      const summary=cleanNewsText(rssField(entry,"description")||rssField(entry,"summary")||rssField(entry,"content:encoded")).slice(0,900);
+      // Yesterday's news is still news; a week-old item is not.
+      if(Date.now()-Date.parse(date)>36*60*60*1000) continue;
+      const summary=feed.excerpt
+        ? newsExcerpt(rssField(entry,"content:encoded")||rssField(entry,"description"),feed.excerpt)
+        : endAtSentence(cleanNewsText(cleanRssText(rssField(entry,"description")||rssField(entry,"summary")||rssField(entry,"content:encoded"))),1000);
       let parsed;
       try { parsed=new URL(link); } catch { continue; }
       if(!title||!["http:","https:"].includes(parsed.protocol)) continue;
       const host=parsed.hostname.toLowerCase().replace(/^www\./,"");
       const expected=feed.host.toLowerCase().replace(/^www\./,"");
       if(host!==expected && !(expected==="feeds.bbci.co.uk"&&(host==="bbc.co.uk"||host==="bbc.com")) && !(expected==="rss.dw.com"&&host==="dw.com") && !(expected==="www.aljazeera.com"&&host==="aljazeera.com")) continue;
-      items.push({title:title.slice(0,300),summary,domain:host,url:parsed.toString(),seendate:date});
+      items.push({title:cleanRssText(title).slice(0,300),summary,domain:host,url:parsed.toString(),seendate:date,region:feed.region});
     }
     return items;
   }));
@@ -1043,7 +1281,49 @@ async function fetchGlobalRssHeadlines(env) {
   await env.DB.prepare("UPDATE global_news_rss_state SET last_result=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind("feeds_ok="+feedsOk+"; headlines="+articles.length).run();
   return {status:"ok",articles,feeds_ok:feedsOk};
 }
-async function syncGlobalNews(env) {
+function globalNewsPost(storyKey,title,body,sources) {
+  return {
+    slug:"world-"+storyKey.slice(0,20),title,body,key:"world:"+storyKey,
+    registrySql:"INSERT OR IGNORE INTO global_news_registry (post_id,story_key,source_urls_json,source_domains_json) SELECT id,?,?,? FROM posts WHERE slug=?",
+    registryArgs:[storyKey,JSON.stringify(sources.map(x=>x.url)),JSON.stringify([...new Set(sources.map(x=>x.domain))])]
+  };
+}
+// Publishes up to two publisher summaries a run, without the editor step: one
+// from India, then one from the UAE or the world in turn. A region with nothing
+// new gives its place to the next one.
+async function publishRssBriefs(env,briefs,checked,now=Date.now()) {
+  const outcome={status:"rss_direct",source:"rss",checked,new_candidates:briefs.length,published:0,skipped:0,completed_at:new Date(now).toISOString()};
+  if(!briefs.length)return outcome;
+  const recentTitles=await env.DB.prepare("SELECT title FROM posts WHERE category='news' AND status='published' AND created_at>=? ORDER BY created_at DESC LIMIT 300").bind(d1DaysAgo(3)).all();
+  const existingTitles=(recentTitles.results||[]).map(row=>row.title);
+  const attempts=await readNewsAttempts(env,briefs.map(item=>item.url));
+  const waiting=briefs.filter(item=>(attempts.get(item.url)?.attempts||0)<NEWS_MAX_ATTEMPTS).sort((a,b)=>attempts.turn(a.url)-attempts.turn(b.url));
+  const second=Math.floor(now/300000)%2?["uae","world","india"]:["world","uae","india"];
+  for(const order of [["india","uae","world"],second]) {
+    let done=false;
+    for(const region of order) {
+      while(!done) {
+        const at=waiting.findIndex(item=>item.region===region);
+        if(at<0)break;
+        const [item]=waiting.splice(at,1),headline=cleanNewsTitle(item.title).slice(0,220),summary=cleanNewsText(item.summary);
+        if(!headline||!summary||existingTitles.some(title=>newsTitleSimilarity(title,headline)>=0.58)){outcome.skipped++;continue;}
+        const storyKey=await sha256(normalizeNewsTitle(headline));
+        const result=await publishTranslatedNews(env,{...globalNewsPost(storyKey,headline,summary,[item]),key:item.url});
+        if(result.aiFailed)return {...outcome,...(outcome.published?{}:{status:"waiting"}),reason:"Waiting for the translation service"};
+        if(result.published) {
+          await rememberGlobalNewsUrls(env,[item.url]);
+          existingTitles.push(headline);
+          outcome.published++;
+        } else outcome.skipped++;
+        // One try for each place, so a run never spends much of the AI allowance.
+        done=true;
+      }
+      if(done)break;
+    }
+  }
+  return outcome;
+}
+export async function syncGlobalNews(env) {
   await ensureGlobalNewsSchema(env);
   const query='(war OR conflict OR ceasefire OR election OR earthquake OR flood OR hurricane OR explosion OR diplomacy OR summit OR sanctions OR tariff OR "trade deal" OR "central bank" OR "interest rate" OR inflation OR "oil prices" OR "stock market" OR "government resignation" OR president OR "prime minister" OR volcano OR tsunami OR outbreak OR "climate change" OR "artificial intelligence" OR "space mission" OR "cyber attack" OR "major accident" OR Nifty OR Sensex OR "Bank Nifty" OR NSE OR BSE OR "Indian stock market" OR "Indian markets" OR "market closing" OR "quarterly results" OR earnings OR "Reserve Bank of India" OR RBI OR "repo rate" OR "Federal Reserve" OR "Dow Jones" OR Nasdaq OR "S&P 500" OR "bond yields" OR "gold prices" OR "gold market" OR bullion OR "precious metals" OR "gold ETF" OR Bitcoin OR cryptocurrency OR crypto OR "digital assets" OR "Bitcoin ETF" OR Ethereum OR "crypto market" OR "cryptocurrency regulation" OR "mining difficulty")';
   const endpoint=new URL("https://api.gdeltproject.org/api/v2/doc/doc");
@@ -1115,19 +1395,20 @@ async function syncGlobalNews(env) {
   }
   await ensureGlobalNewsSeenUrls(env);
   const seenUrls=await findSeenGlobalNewsUrls(env,raw.map(item=>{try{return new URL(String(item.url||"")).toString();}catch{return "";}}));
-  const articles=[];
+  const articles=[],briefs=[];
   for(const item of raw){
     const title=String(item.title||"").trim();
     const domain=String(item.domain||"").toLowerCase().replace(/^www\./,"");
     let url;try{url=new URL(String(item.url||""));}catch{continue;}
     if(!title||!domain||!["http:","https:"].includes(url.protocol)||seenUrls.has(url.toString()))continue;
     if(url.hostname.toLowerCase().replace(/^www\./,"")!==domain)continue;
-    articles.push({title:title.slice(0,300),summary:cleanNewsText(item.summary||"").slice(0,900),domain,url:url.toString(),seen_date:String(item.seendate||""),source_type:String(item.source_type||sourceMode)});
-    if(articles.length>=30)break;
+    const article={title:title.slice(0,300),summary:String(item.summary||""),domain,url:url.toString(),seen_date:String(item.seendate||""),source_type:String(item.source_type||sourceMode),region:item.region||"world"};
+    if(articles.length<30)articles.push(article);
+    if(article.source_type==="rss"&&article.summary.length>=40)briefs.push(article);
   }
   if(articles.length<(sourceMode==="rss"?1:2))return {status:sourceMode==="rss"?"rss_fallback":"ok",source:sourceMode,checked:raw.length,new_candidates:articles.length,published:0,reason:"No new usable headlines"};
   const mixedSources=articles.some(a=>a.source_type==="rss")&&articles.some(a=>a.source_type==="gdelt");
-  const input=articles.map((a,i)=>({index:i,title:a.title,summary:a.summary||"",source:a.domain,source_type:a.source_type,seen:a.seen_date}));
+  const input=articles.map((a,i)=>({index:i,title:a.title,summary:(a.summary||"").slice(0,900),source:a.domain,source_type:a.source_type,seen:a.seen_date}));
   const prompt=[
     "You are the cautious international news desk of NetiBharatam. Input contains article headlines, optional short RSS feed summaries, and publisher domains. Do not assume you have read full articles.",
     mixedSources ? "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important stories. A story supported by GDELT items MUST cite at least 2 distinct publisher domains; an RSS-only story may use one established publisher. Never combine unrelated items." : sourceMode==="rss" ? "Create up to 2 concise, factual briefs from RSS headlines and supplied feed summaries. A single established publisher is acceptable for an RSS brief. Never combine unrelated items or add facts not present in the supplied headline/summary." : "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important international stories. Each MUST be supported by at least 2 distinct publisher domains.",
@@ -1141,35 +1422,13 @@ async function syncGlobalNews(env) {
   await env.DB.prepare("INSERT OR IGNORE INTO global_news_ai_usage (utc_date,calls) VALUES (?,0)").bind(utcDate).run();
   const usage=await env.DB.prepare("SELECT calls FROM global_news_ai_usage WHERE utc_date = ?").bind(utcDate).first();
   if(Number(usage?.calls||0)>=24) {
-    // Free Workers AI quota is exhausted for today. Continue publishing verified,
-    // single-publisher RSS briefs without AI rather than blocking all global news.
-    // GDELT-only items still require AI corroboration and are never published raw.
-    const rssCandidates=articles.filter(item=>item.source_type==="rss" && item.summary && item.summary.length>=40);
-    const recentTitles=await env.DB.prepare("SELECT title FROM posts WHERE category='news' AND status='published' AND created_at>=? ORDER BY created_at DESC LIMIT 300").bind(d1DaysAgo(3)).all();
-    const existingTitles=(recentTitles.results||[]).map(row=>row.title);
-    let directPublished=0,directSkipped=0;
-    for(const item of rssCandidates) {
-      if(directPublished>=2) break;
-      const headline=cleanNewsTitle(item.title).slice(0,220);
-      const summary=cleanNewsText(item.summary).slice(0,1800);
-      if(!headline || !summary || existingTitles.some(title=>newsTitleSimilarity(title,headline)>=0.58)) { directSkipped++; continue; }
-      const storyKey=await sha256(normalizeNewsTitle(headline));
-      const slug="world-"+storyKey.slice(0,20);
-      const insert=await env.DB.prepare("INSERT OR IGNORE INTO posts (slug,title,body,category,status,parent_post_id) VALUES (?,?,?,'news','published',NULL)").bind(slug,headline,summary).run();
-      if(Number(insert.meta?.changes||0)===0) { directSkipped++; continue; }
-      const postId=Number(insert.meta.last_row_id);
-      await env.DB.prepare("INSERT INTO global_news_registry (story_key,post_id,source_urls_json,source_domains_json,title_te,body_te) VALUES (?,?,?,?,?,?)")
-        .bind(storyKey,postId,JSON.stringify([item.url]),JSON.stringify([item.domain]),"","").run();
-      await rememberGlobalNewsUrls(env,[item.url]);
-      existingTitles.push(headline);
-      seenUrls.add(item.url);
-      await translatePublishedNewsPost(env, { id: postId, title: headline, body: summary, category: "news", status: "published" });
-      directPublished++;
-    }
-    return {status:"rss_direct",source:"rss",checked:raw.length,new_candidates:articles.length,published:directPublished,skipped:directSkipped,reason:"Free-AI daily limit reached; published RSS briefs without AI",completed_at:new Date().toISOString()};
+    // The editor step has had its share of the free AI allowance for today.
+    return publishRssBriefs(env,briefs,raw.length);
   }
   await env.DB.prepare("UPDATE global_news_ai_usage SET calls = calls + 1 WHERE utc_date = ?").bind(utcDate).run();
-  const generated=await runAutomationAI(env,prompt,1400,STORY_TRANSLATION_MODEL);
+  let generated=null;
+  try { generated=await runAutomationAI(env,prompt,1400,STORY_TRANSLATION_MODEL); }
+  catch(error) { console.warn("News editor step gave no answer:",String(error?.message||error)); }
   const stories=Array.isArray(generated?.stories)?generated.stories:[];
   const recent=await env.DB.prepare("SELECT p.title FROM posts p JOIN global_news_registry g ON g.post_id=p.id WHERE p.category='news' AND p.status='published' AND p.created_at >= ? ORDER BY p.created_at DESC LIMIT 100").bind(d1DaysAgo(3)).all();
   let published=0,skipped=0;
@@ -1186,21 +1445,19 @@ async function syncGlobalNews(env) {
     // Keep publisher/source metadata only in the private registry for verification and deduplication.
     // Public news posts contain only the cleaned editorial summary and story body.
     const fullBody=cleanNewsText([summary,body].filter(Boolean).join("\n\n"));
-    const titleTe="", bodyTe=""; // Translations are generated once through the versioned post translation pipeline.
     const storyKey=await sha256(normalizeNewsTitle(headline));
-    const slug="world-"+storyKey.slice(0,20);
-    const insert=await env.DB.prepare("INSERT OR IGNORE INTO posts (slug,title,body,category,status,parent_post_id) VALUES (?,?,?,'news','published',NULL)").bind(slug,headline,fullBody).run();
-    if(Number(insert.meta?.changes||0)===0){skipped++;continue;}
-    const postId=Number(insert.meta.last_row_id);
-    await env.DB.prepare("INSERT INTO global_news_registry (story_key,post_id,source_urls_json,source_domains_json,title_te,body_te) VALUES (?,?,?,?,?,?)").bind(storyKey,postId,JSON.stringify(selected.map(x=>x.url)),JSON.stringify(domains),titleTe,bodyTe).run();
+    const result=await publishTranslatedNews(env,globalNewsPost(storyKey,headline,fullBody,selected));
+    if(result.aiFailed)break;
+    if(!result.published){skipped++;continue;}
     await rememberGlobalNewsUrls(env,selected.map(x=>x.url));
     // Include this newly published story in the in-memory duplicate check immediately.
     // This prevents a second AI result in the SAME sync run from publishing the same event again.
     recent.results.push({title:headline});
-    for (const source of selected) seenUrls.add(source.url);
-    await translatePublishedNewsPost(env, { id: postId, title: headline, body: fullBody, category: "news", status: "published" });
     published++;
   }
+  // The editor step found nothing: publish the publishers' own summaries, so that
+  // the page does not stand still.
+  if(!published)return publishRssBriefs(env,briefs,raw.length);
   return {status:sourceMode==="rss"?"rss_fallback":"ok",source:sourceMode,feeds_ok:fallbackInfo?.feeds_ok,checked:raw.length,new_candidates:articles.length,published,skipped,completed_at:new Date().toISOString()};
 }
 
@@ -1322,19 +1579,26 @@ async function syncUSJobsData(env) {
     await env.DB.prepare("UPDATE us_jobs_sync_state SET last_attempt_at=?,last_success_at=?,last_error=NULL WHERE id=1").bind(checkedAt,checkedAt).run();
     return {status:"ok",published:0,updated:0,report_month:monthKey,reason:"BLS figures unchanged"};
   }
-  const titleTe = "", bodyTe = ""; // Persisted translations are generated immediately after publication.
   let postId;
+  const slug = "us-jobs-" + monthKey;
   if (existing) {
     postId = Number(existing.post_id);
-    await env.DB.prepare("UPDATE posts SET title=?,body=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND category='news'").bind(title,body,postId).run();
-    await env.DB.prepare("UPDATE us_jobs_news_registry SET data_signature=?,title_te=?,body_te=?,checked_at=CURRENT_TIMESTAMP WHERE report_month=?").bind(signature,titleTe,bodyTe,monthKey).run();
+    const { translations } = await translateNews(env, title, body);
+    if (!translations) return {status:"waiting",published:0,updated:0,report_month:monthKey,reason:"Waiting for the translation service"};
+    await env.DB.batch([
+      env.DB.prepare("UPDATE posts SET title=?,body=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND category='news'").bind(title,body,postId),
+      env.DB.prepare("UPDATE us_jobs_news_registry SET data_signature=?,checked_at=CURRENT_TIMESTAMP WHERE report_month=?").bind(signature,monthKey),
+      ...await saveNewsTranslationStatements(env, slug, title, body, translations)
+    ]);
   } else {
-    const slug = "us-jobs-" + monthKey;
-    const inserted = await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id,created_at) VALUES (?,?,?,'news','published',NULL,CURRENT_TIMESTAMP)").bind(slug,title,body).run();
-    postId = Number(inserted.meta.last_row_id);
-    await env.DB.prepare("INSERT INTO us_jobs_news_registry (report_month,post_id,data_signature,title_te,body_te) VALUES (?,?,?,?,?)").bind(monthKey,postId,signature,titleTe,bodyTe).run();
+    const result = await publishTranslatedNews(env, {
+      slug, title, body, key: slug + ":" + signature,
+      registrySql: "INSERT OR IGNORE INTO us_jobs_news_registry (post_id,report_month,data_signature) SELECT id,?,? FROM posts WHERE slug=?",
+      registryArgs: [monthKey, signature]
+    });
+    if (!result.published) return {status:"waiting",published:0,updated:0,report_month:monthKey,reason:"Waiting for the translation service"};
+    postId = Number((await env.DB.prepare("SELECT id FROM posts WHERE slug=?").bind(slug).first())?.id);
   }
-  await translatePublishedNewsPost(env, { id: postId, title, body, category: "news", status: "published" });
   const checkedAt = new Date().toISOString();
   await env.DB.prepare("UPDATE us_jobs_sync_state SET last_attempt_at=?,last_success_at=?,last_error=NULL WHERE id=1").bind(checkedAt,checkedAt).run();
   return {status:"ok",published:existing?0:1,updated:existing?1:0,report_month:monthKey,post_id:postId,source:"US Bureau of Labor Statistics"};
@@ -3498,6 +3762,8 @@ export async function cleanupOldNews(env) {
   await env.DB.prepare("DELETE FROM posts WHERE category = 'news' AND created_at < ?").bind(cutoff).run();
   await ensureGlobalNewsSeenUrls(env);
   await env.DB.prepare("DELETE FROM global_news_seen_urls WHERE created_at < ?").bind(cutoff).run();
+  await ensureNewsAttemptsSchema(env);
+  await env.DB.prepare("DELETE FROM news_translation_attempts WHERE updated_at < ?").bind(cutoff).run();
   return { deleted: count, cutoff_days: NEWS_ARCHIVE_DAYS };
 }
 
@@ -3640,16 +3906,8 @@ async function attachPostTranslations(env,input) {
   });
   return Array.isArray(input)?merged:merged[0];
 }
-function translationNumericTokens(value){return String(value||"").match(new RegExp(NUMBER_PATTERN,"g"))||[];}
 function translationUrls(value){return String(value||"").match(/https?:\/\/[^\s)]+/g)||[];}
 function translationSymbols(value){return String(value||"").match(new RegExp(MARKET_SYMBOL_PATTERN,"g"))||[];}
-// News publishers call this before a newly published article is exposed in the
-// public feed. Failed translations are retried by the bounded scheduled backfill.
-async function translatePublishedNewsPost(env,post) {
-  const result=await translateAndSavePost(env,post,["te","hi"]);
-  if(!result?.success) console.warn("Published News translation deferred to bounded backfill:",Number(post?.id),result?.error||"translation incomplete");
-  return result;
-}
 async function translateAndSavePost(env,post,requestedLanguages=["te","hi"]) {
   try{
     if(!post?.id||!post.title||!post.body)return {success:false,error:"Post content is incomplete"};
@@ -3664,12 +3922,12 @@ async function translateAndSavePost(env,post,requestedLanguages=["te","hi"]) {
     const existing=await env.DB.prepare("SELECT lang FROM post_translations_v2 WHERE post_id=? AND source_hash=?").bind(post.id,sourceHash).all();
     const existingLanguages=new Set((existing.results||[]).map(row=>row.lang)),missingLanguages=targetLanguages.filter(lang=>!existingLanguages.has(lang));
     if(!missingLanguages.length)return {success:true,skipped:true};
-    const sourceNumbers=translationNumericTokens(source.title+"\n"+source.body).sort(),sourceLinks=translationUrls(source.body).sort(),sourceSymbols=translationSymbols(source.title+"\n"+source.body).sort(),translations={};
+    const sourceLinks=translationUrls(source.body).sort(),sourceSymbols=translationSymbols(source.title+"\n"+source.body).sort(),translations={};
     for(const lang of missingLanguages){
-      const title=await translateTextToLanguage(source.title,lang,source.sourceLang,env),body=await translateTextToLanguage(source.body,lang,source.sourceLang,env);
-      if(!title||!body)throw new Error("Workers AI did not return a complete contextual "+lang+" translation");
-      const numbers=translationNumericTokens(title+"\n"+body).sort(),links=translationUrls(body).sort(),symbols=translationSymbols(title+"\n"+body).sort();
-      if(sourceNumbers.join("|")!==numbers.join("|")||sourceLinks.join("|")!==links.join("|")||sourceSymbols.join("|")!==symbols.join("|"))throw new Error("Numeric, URL or market-symbol validation failed for "+lang+" translation");
+      const title=await translateTextToLanguage(source.title,lang,source.sourceLang,env,{azure:true}),body=await translateTextToLanguage(source.body,lang,source.sourceLang,env,{azure:true});
+      if(!title||!body)throw new Error("The translation services did not return a complete contextual "+lang+" translation");
+      const links=translationUrls(body).sort(),symbols=translationSymbols(title+"\n"+body).sort();
+      if(!numbersMatch(source.title+"\n"+source.body,title+"\n"+body)||sourceLinks.join("|")!==links.join("|")||sourceSymbols.join("|")!==symbols.join("|"))throw new Error("Numeric, URL or market-symbol validation failed for "+lang+" translation");
       translations[lang]={title,body};
     }
     for(const lang of missingLanguages){const t=translations[lang];await env.DB.prepare("INSERT INTO post_translations_v2 (post_id,lang,title,body,source_hash,updated_at) VALUES (?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(post_id,lang) DO UPDATE SET title=excluded.title,body=excluded.body,source_hash=excluded.source_hash,updated_at=CURRENT_TIMESTAMP").bind(post.id,lang,t.title,t.body,sourceHash).run();}
@@ -3700,12 +3958,13 @@ export async function backfillPostTranslations(env, limit = 3, now = Date.now())
   });
   const state=await env.DB.prepare("SELECT last_post_id FROM translation_backfill_state WHERE id=1").first();
   let afterId=Number(state?.last_post_id||0);
-  let rows=await env.DB.prepare("SELECT p.id,p.title,p.body,p.category FROM posts p WHERE p.status='published' AND p.id>? ORDER BY p.id ASC LIMIT ?").bind(afterId,Math.min(5,Math.max(1,Number(limit)||3))).all();
+  // News is translated before it is published, so it needs no backfill.
+  let rows=await env.DB.prepare("SELECT p.id,p.title,p.body,p.category FROM posts p WHERE p.status='published' AND p.category<>'news' AND p.id>? ORDER BY p.id ASC LIMIT ?").bind(afterId,Math.min(5,Math.max(1,Number(limit)||3))).all();
   // The cursor advances even when a translation provider temporarily fails; failed records are revisited after the cycle wraps.
   if(!(rows.results||[]).length){
     afterId=0;
     await env.DB.prepare("UPDATE translation_backfill_state SET last_post_id=0,updated_at=CURRENT_TIMESTAMP WHERE id=1").run();
-    rows=await env.DB.prepare("SELECT p.id,p.title,p.body,p.category FROM posts p WHERE p.status='published' AND p.id>? ORDER BY p.id ASC LIMIT ?").bind(afterId,Math.min(5,Math.max(1,Number(limit)||3))).all();
+    rows=await env.DB.prepare("SELECT p.id,p.title,p.body,p.category FROM posts p WHERE p.status='published' AND p.category<>'news' AND p.id>? ORDER BY p.id ASC LIMIT ?").bind(afterId,Math.min(5,Math.max(1,Number(limit)||3))).all();
   }
   let translated=0,failed=0,lastId=afterId;
   for(const post of rows.results||[]){
