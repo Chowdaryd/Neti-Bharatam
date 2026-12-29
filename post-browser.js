@@ -68,6 +68,10 @@ const css=`
  .news-archive .nb-post-browser-reader{padding:18px}
  .news-archive .nb-post-browser-reader h2{font-size:23px}
 }
+/* Stories on phones and tablets: page buttons under the list, as on laptops. */
+.nb-post-browser-pagination.is-compact{display:flex;align-items:center;justify-content:center;gap:14px;padding:12px 0 4px;font-weight:700;color:#245b3d}
+.nb-post-browser-pagination.is-compact button{min-width:96px;min-height:44px;padding:8px 12px;border:1px solid #b9cbbf;border-radius:8px;background:#fff;color:#17613b;font:inherit;cursor:pointer}
+.nb-post-browser-pagination.is-compact button:disabled{opacity:.4;cursor:not-allowed}
 /* Trading pages: the list is split into sections, each with its own page buttons. */
 .nb-post-browser-section{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;flex:0 0 auto;margin:0 0 10px}
 .nb-post-browser-section[hidden],.nb-post-browser-section [hidden]{display:none!important}
@@ -189,7 +193,7 @@ function enhance(root){
  compactComments(reader);new MutationObserver(()=>compactComments(reader)).observe(reader,{subtree:true,childList:true});
  const noMatch=document.createElement("p");noMatch.className="nb-post-browser-empty";noMatch.setAttribute("role","status");noMatch.hidden=true;noMatch.style.margin="0 0 9px";side.insertBefore(noMatch,itemsWrap);
  const buttons=[];
- const pageSize=7;let currentPage=0;let selectedIndex=0;let missingNotice=null;
+ const pagedOnPhone=listCategory==="stories";const pageSize=7;let currentPage=Number(root.dataset.listPage)||0;let selectedIndex=0;let missingNotice=null;
  const isDesktop=()=>window.matchMedia("(min-width:1001px)").matches;
  // Phones show the newest few posts and a "Show all" button instead of a small scrolling box.
  const phoneQuery=window.matchMedia("(max-width:700px)"),phoneCount=4;let showAllPosts=root.dataset.showAllPosts==="1";
@@ -228,7 +232,8 @@ function enhance(root){
   const matches=filteredIndexes(),totalPages=Math.max(1,Math.ceil(matches.length/pageSize));
   noMatch.hidden=matches.length>0;noMatch.textContent=document.documentElement.lang==="te"?"సరిపోలిన పోస్టులు లేవు.":document.documentElement.lang==="hi"?"कोई मिलती-जुलती पोस्ट नहीं मिली।":"No matching posts.";
   currentPage=Math.max(0,Math.min(currentPage,totalPages-1));
-  if(!isDesktop()){const canShorten=phoneQuery.matches&&!filter.value.trim()&&matches.length>phoneCount+1;const shorten=canShorten&&!showAllPosts;buttons.forEach((button,index)=>{const position=matches.indexOf(index);button.hidden=position<0||(shorten&&position>=phoneCount&&index!==selectedIndex);});moreButton.hidden=!canShorten;if(canShorten){const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";moreButton.setAttribute("aria-expanded",String(showAllPosts));moreButton.textContent=showAllPosts?(te?"తక్కువ చూపించండి":hi?"कम दिखाएँ":"Show fewer"):(te?"అన్ని పోస్టులు చూపించండి ("+matches.length+")":hi?"सभी पोस्ट दिखाएँ ("+matches.length+")":"Show all posts ("+matches.length+")");}pagination.hidden=true;pagination.replaceChildren();return;}
+  root.dataset.listPage=String(currentPage);pagination.classList.toggle("is-compact",!isDesktop());
+  if(!isDesktop()&&!pagedOnPhone){const canShorten=phoneQuery.matches&&!filter.value.trim()&&matches.length>phoneCount+1;const shorten=canShorten&&!showAllPosts;buttons.forEach((button,index)=>{const position=matches.indexOf(index);button.hidden=position<0||(shorten&&position>=phoneCount&&index!==selectedIndex);});moreButton.hidden=!canShorten;if(canShorten){const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";moreButton.setAttribute("aria-expanded",String(showAllPosts));moreButton.textContent=showAllPosts?(te?"తక్కువ చూపించండి":hi?"कम दिखाएँ":"Show fewer"):(te?"అన్ని పోస్టులు చూపించండి ("+matches.length+")":hi?"सभी पोस्ट दिखाएँ ("+matches.length+")":"Show all posts ("+matches.length+")");}pagination.hidden=true;pagination.replaceChildren();return;}
   moreButton.hidden=true;
   const start=currentPage*pageSize,shown=new Set(matches.slice(start,start+pageSize));
   buttons.forEach((button,index)=>{button.hidden=!shown.has(index);});
@@ -236,12 +241,15 @@ function enhance(root){
   if(pagination.hidden)return;
   const makePageButton=(label,page,aria)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.setAttribute("aria-label",aria);b.setAttribute("aria-current",String(page===currentPage));b.disabled=page===currentPage;b.addEventListener("click",()=>goToPage(page));return b;};
   const prev=document.createElement("button");prev.type="button";prev.textContent=document.documentElement.lang==="te"?"‹ ముందు":document.documentElement.lang==="hi"?"‹ पिछला":"‹ Prev";prev.disabled=currentPage===0;prev.setAttribute("aria-label","Previous page");prev.addEventListener("click",()=>goToPage(currentPage-1));pagination.append(prev);
-  for(let page=0;page<totalPages;page++){pagination.append(makePageButton(String(page+1),page,"Page "+(page+1)));}
+  if(isDesktop())for(let page=0;page<totalPages;page++){pagination.append(makePageButton(String(page+1),page,"Page "+(page+1)));}
+  else{const position=document.createElement("span");position.setAttribute("aria-live","polite");position.textContent=(currentPage+1)+" / "+totalPages;pagination.append(position);}
   const next=document.createElement("button");next.type="button";next.textContent=document.documentElement.lang==="te"?"తర్వాత ›":document.documentElement.lang==="hi"?"अगला ›":"Next ›";next.disabled=currentPage===totalPages-1;next.setAttribute("aria-label","Next page");next.addEventListener("click",()=>goToPage(currentPage+1));pagination.append(next);
  }
  function goToPage(page){
   const matches=filteredIndexes(),totalPages=Math.max(1,Math.ceil(matches.length/pageSize));
   currentPage=Math.max(0,Math.min(Number(page)||0,totalPages-1));
+  // Phones only turn the page: the open story stays open, so no comments are fetched for another one.
+  if(!isDesktop()){renderPagination();if(side.getBoundingClientRect().top<0)side.scrollIntoView({block:"start"});return;}
   const pageItems=matches.slice(currentPage*pageSize,(currentPage+1)*pageSize);
   if(pageItems.length&&!pageItems.includes(selectedIndex))select(pageItems[0],true);else renderPagination();
  }
@@ -251,7 +259,7 @@ function enhance(root){
   if(!articles.length)return;
   index=Math.max(0,Math.min(index,articles.length-1));selectedIndex=index;
   if(useSections){if(reveal)revealSelected();}
-  else if(isDesktop()){const position=filteredIndexes().indexOf(index);if(position>=0)currentPage=Math.floor(position/pageSize);}
+  else if(isDesktop()||(pagedOnPhone&&reveal)){const position=filteredIndexes().indexOf(index);if(position>=0)currentPage=Math.floor(position/pageSize);}
   articles.forEach((article,i)=>{article.hidden=i!==index;});
   buttons.forEach((button,i)=>button.setAttribute("aria-current",i===index?"true":"false"));
   if(updateHash&&missingNotice){missingNotice.remove();missingNotice=null;}
@@ -304,7 +312,7 @@ function enhance(root){
    info.forEach(card=>{card.style.cssText+=";display:flex;margin:8px 0;padding:11px;background:#fff;border:1px solid #e1e9e3;border-radius:8px;font-size:.9rem";});
   }
  }
- filter.addEventListener("input",()=>{currentPage=0;if(useSections){sectionState.pages={};if(!filter.value.trim())revealSelected();}const matches=filteredIndexes();if(isDesktop()&&matches.length&&!matches.includes(selectedIndex))select(matches[0],false);else renderPagination();});
+ filter.addEventListener("input",()=>{currentPage=0;if(useSections){sectionState.pages={};if(!filter.value.trim())revealSelected();}else if(pagedOnPhone&&!filter.value.trim())currentPage=Math.floor(selectedIndex/pageSize);const matches=filteredIndexes();if(isDesktop()&&matches.length&&!matches.includes(selectedIndex))select(matches[0],false);else renderPagination();});
  const layoutQuery=window.matchMedia("(min-width:1001px)");if(layoutQuery.addEventListener)layoutQuery.addEventListener("change",renderPagination);else if(layoutQuery.addListener)layoutQuery.addListener(renderPagination);
  if(phoneQuery.addEventListener)phoneQuery.addEventListener("change",renderPagination);
  new MutationObserver(renderPagination).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
