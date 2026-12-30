@@ -769,6 +769,31 @@ export function numbersMatch(source, translated) {
   }
   return !left.length;
 }
+// "9.4 million" must not become "9.4 lakh": the same digits with another unit are
+// another amount. Units that follow each other multiply, as in "2 lakh crore".
+const AMOUNT_UNITS = [
+  [1e3, "thousand|వేల|వెయ్యి|हज़ार|हजार"], [1e5, "lakhs?|lacs?|లక్ష|लाख"], [1e6, "million|మిలియన్|मिलियन"],
+  [1e7, "crores?|కోట్|కోటి|करोड़|करोड"], [1e9, "billion|బిలియన్|बिलियन|अरब"], [1e12, "trillion|ట్రిలియన్|ट्रिलियन"]
+].map(([size, words]) => [size, new RegExp("^[\\s-]*(?:" + words.normalize("NFC") + ")[\\p{L}\\p{M}\\u200c]*", "iu")]);
+function amountsWithUnits(text) {
+  const amounts = [];
+  const plain = String(text || "").normalize("NFC").replace(/[०-९]/g, d => d.charCodeAt(0) - 0x0966).replace(/[౦-౯]/g, d => d.charCodeAt(0) - 0x0C66);
+  for (const match of plain.matchAll(/\d+(?:,\d+)*(?:\.\d+)?/g)) {
+    let rest = plain.slice(match.index + match[0].length), size = 1;
+    for (let unit; (unit = AMOUNT_UNITS.map(([value, pattern]) => [value, rest.match(pattern)]).find(([, found]) => found));) {
+      size *= unit[0]; rest = rest.slice(unit[1][0].length);
+    }
+    if (size > 1) amounts.push({ digits: match[0].replace(/,/g, ""), size });
+  }
+  return amounts;
+}
+export function unitsMatch(source, translated) {
+  const found = amountsWithUnits(translated);
+  return amountsWithUnits(source).every(({ digits, size }) => {
+    const same = found.filter(amount => amount.digits === digits);
+    return !same.length || same.some(amount => amount.size === size);
+  });
+}
 const INDIC_TRANSLATION_MODEL = "@cf/ai4bharat/indictrans2-en-indic-1B";
 const INDIC_LANGUAGE_CODES = { te: "tel_Telu", hi: "hin_Deva" };
 function mostlyInLanguage(text, lang) {
@@ -780,7 +805,7 @@ function mostlyInLanguage(text, lang) {
 function isUsableTranslation(source, text, lang, keepSymbols) {
   const symbols = !keepSymbols || translationSymbols(source).sort().join("|") === translationSymbols(text).sort().join("|");
   // Under a third of the source length means that part of it was dropped.
-  return Boolean(text) && text.length >= source.length / 3 && symbols && numbersMatch(source, text) && mostlyInLanguage(text, lang);
+  return Boolean(text) && text.length >= source.length / 3 && symbols && numbersMatch(source, text) && unitsMatch(source, text) && mostlyInLanguage(text, lang);
 }
 // Microsoft Translator is used first when the Worker has the secret
 // AZURE_TRANSLATOR_KEY. Its free tier (F0) gives 2,000,000 characters a month
@@ -860,7 +885,7 @@ async function translateWithIndicModel(input, lang, env, keepSymbols) {
   if (failed.length > Math.max(3, sources.length / 3)) return "";
   for (const source of failed) {
     const text = await translateWithLanguageModel(source, lang, "en", env);
-    if (!text || !numbersMatch(source, text)) return "";
+    if (!text || !numbersMatch(source, text) || !unitsMatch(source, text)) return "";
     translated.set(source, text);
   }
   return lines.map(line => line.bullet + line.sentences.map(sentence => translated.get(sentence) || sentence).join(" ")).join("\n").trim();
@@ -884,13 +909,19 @@ export async function translateTextToLanguage(value, targetLang, sourceLang = "e
       const text = await translateWithIndicModel(input, targetLang, env, options.keepSymbols !== false);
       if (text) return text;
     } catch (error) {
-      console.error("Indian-language model failed:", String(error?.message || error));
+      lastTranslationError = String(error?.message || error);
+      console.error("Indian-language model failed:", lastTranslationError);
       if (input.length > (options.fallbackLimit || Infinity)) options.aiFailed = true;
     }
     // A long text would use up AI_MODEL's allowance and be cut at its answer limit.
     if (input.length > (options.fallbackLimit || Infinity)) return "";
   }
   return translateWithLanguageModel(value, targetLang, sourceLang, env, options);
+}
+// The last error of the translation service, shown in Admin > Cron Health.
+let lastTranslationError = "";
+function translationWaitReason() {
+  return "Waiting for the translation service" + (lastTranslationError ? ": " + lastTranslationError.slice(0, 200) : "");
 }
 async function translateWithLanguageModel(value, targetLang, sourceLang = "en", env = null, options = {}) {
   const input = String(value || "");
@@ -944,7 +975,8 @@ async function translateWithLanguageModel(value, targetLang, sourceLang = "en", 
       }
       translated.push(part);
     } catch (error) {
-      console.error("Workers AI " + languageName + " translation failed:", String(error?.message || error));
+      lastTranslationError = String(error?.message || error);
+      console.error("Workers AI " + languageName + " translation failed:", lastTranslationError);
       options.aiFailed = true;
       return "";
     }
@@ -1061,7 +1093,7 @@ export async function syncPibNews(env, now = Date.now()) {
       registryArgs: [item.prid, canonicalUrl, item.titleKey]
     });
     if (result.published) return { ...outcome, published: 1, slug: "pib-" + item.prid };
-    if (result.aiFailed) return { ...outcome, status: "waiting", reason: "Waiting for the translation service" };
+    if (result.aiFailed) return { ...outcome, status: "waiting", reason: translationWaitReason() };
   }
   return { ...outcome, status: "waiting", reason: "No PIB release was ready" };
 }
@@ -1094,7 +1126,8 @@ async function translateNews(env, title, body) {
     // The body first: it is the harder one, so a failure costs the least.
     const translatedBody = await translateTextToLanguage(body, lang, "en", env, options);
     const translatedTitle = translatedBody && await translateTextToLanguage(title, lang, "en", env, options);
-    if (!translatedTitle || !numbersMatch(title + "\n" + body, translatedTitle + "\n" + translatedBody)) {
+    const source = title + "\n" + body, translated = translatedTitle + "\n" + translatedBody;
+    if (!translatedTitle || !numbersMatch(source, translated) || !unitsMatch(source, translated)) {
       // A rejected answer counts as an attempt, so one item cannot use up the characters.
       return { translations: null, aiFailed: Boolean(options.aiFailed && !options.rejected) };
     }
@@ -1304,7 +1337,10 @@ async function publishRssBriefs(env,briefs,checked,now=Date.now()) {
   const recentTitles=await env.DB.prepare("SELECT title FROM posts WHERE category='news' AND status='published' AND created_at>=? ORDER BY created_at DESC LIMIT 300").bind(d1DaysAgo(3)).all();
   const existingTitles=(recentTitles.results||[]).map(row=>row.title);
   const attempts=await readNewsAttempts(env,briefs.map(item=>item.url));
-  const waiting=briefs.filter(item=>(attempts.get(item.url)?.attempts||0)<NEWS_MAX_ATTEMPTS).sort((a,b)=>attempts.turn(a.url)-attempts.turn(b.url));
+  // Some feeds (India Today) give only the headline, so the article would repeat
+  // its own title. Those wait until no other item of the region has a summary.
+  const headlineOnly=item=>normalizeNewsTitle(item.summary)===normalizeNewsTitle(item.title);
+  const waiting=briefs.filter(item=>(attempts.get(item.url)?.attempts||0)<NEWS_MAX_ATTEMPTS).sort((a,b)=>headlineOnly(a)-headlineOnly(b)||attempts.turn(a.url)-attempts.turn(b.url));
   const second=Math.floor(now/300000)%2?["uae","world","india"]:["world","uae","india"];
   for(const order of [["india","uae","world"],second]) {
     let done=false;
@@ -1316,7 +1352,7 @@ async function publishRssBriefs(env,briefs,checked,now=Date.now()) {
         if(!headline||!summary||existingTitles.some(title=>newsTitleSimilarity(title,headline)>=0.58)){outcome.skipped++;continue;}
         const storyKey=await sha256(normalizeNewsTitle(headline));
         const result=await publishTranslatedNews(env,{...globalNewsPost(storyKey,headline,summary,[item]),key:item.url});
-        if(result.aiFailed)return {...outcome,...(outcome.published?{}:{status:"waiting"}),reason:"Waiting for the translation service"};
+        if(result.aiFailed)return {...outcome,...(outcome.published?{}:{status:"waiting"}),reason:translationWaitReason()};
         if(result.published) {
           await rememberGlobalNewsUrls(env,[item.url]);
           existingTitles.push(headline);
