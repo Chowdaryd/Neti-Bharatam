@@ -4011,14 +4011,16 @@ async function ensureTradeStatusSchema(env){
   }
   await tradeStatusSchemaPromise;
 }
+// Statuses that end a trade. Each one saves the thread's opened and closed dates (IST).
+const CLOSED_TRADE_STATUSES_SQL="('target_hit_closed','trade_closed','completed','stop_loss','early_exit')";
 async function setTradeStatusForThread(env,postId,status){
   await env.DB.prepare(`
-    WITH RECURSIVE ancestors(id,parent_post_id,created_at) AS (
-      SELECT id,parent_post_id,created_at FROM posts WHERE id=?
+    WITH RECURSIVE ancestors(id,parent_post_id,created_at,trade_status) AS (
+      SELECT id,parent_post_id,created_at,trade_status FROM posts WHERE id=?
       UNION
-      SELECT p.id,p.parent_post_id,p.created_at FROM posts p JOIN ancestors a ON p.id=a.parent_post_id
+      SELECT p.id,p.parent_post_id,p.created_at,p.trade_status FROM posts p JOIN ancestors a ON p.id=a.parent_post_id
     ),
-    root AS (SELECT id,created_at FROM ancestors WHERE parent_post_id IS NULL LIMIT 1),
+    root AS (SELECT id,created_at,trade_status FROM ancestors WHERE parent_post_id IS NULL LIMIT 1),
     thread(id) AS (
       SELECT id FROM root
       UNION
@@ -4026,14 +4028,21 @@ async function setTradeStatusForThread(env,postId,status){
     )
     UPDATE posts
     SET trade_status=?,
-      trade_started_on=CASE WHEN ? IN ('active','target_hit_closed')
+      trade_started_on=CASE WHEN ?='active' OR ? IN ${CLOSED_TRADE_STATUSES_SQL}
         THEN COALESCE(trade_started_on,(SELECT date(created_at,'+5 hours','+30 minutes') FROM root))
         ELSE trade_started_on END,
-      trade_closed_on=CASE WHEN ?='target_hit_closed'
-        THEN COALESCE(trade_closed_on,date('now','+5 hours','+30 minutes'))
-        ELSE trade_closed_on END
+      trade_closed_on=CASE
+        WHEN ?='active' THEN NULL
+        WHEN ? NOT IN ${CLOSED_TRADE_STATUSES_SQL} THEN trade_closed_on
+        WHEN (SELECT COALESCE(trade_status,'') FROM root) NOT IN ${CLOSED_TRADE_STATUSES_SQL}
+          THEN COALESCE(trade_closed_on,date('now','+5 hours','+30 minutes'))
+        ELSE COALESCE(trade_closed_on,(SELECT trade_closed_on FROM posts WHERE id=(SELECT id FROM root)),
+          -- Closed before closing dates were saved: use its last earlier update, not today.
+          (SELECT date(MAX(created_at),'+5 hours','+30 minutes') FROM posts
+            WHERE id IN (SELECT id FROM thread) AND parent_post_id IS NOT NULL AND status='published'
+              AND created_at<datetime('now','-1 minute'))) END
     WHERE id IN (SELECT id FROM thread)
-  `).bind(Number(postId),status,status,status).run();
+  `).bind(Number(postId),status,status,status,status,status).run();
 }
 // Build common post indexes once per Worker isolate. IF NOT EXISTS makes cold-start races safe.
 async function ensurePostIndexes(env) {
