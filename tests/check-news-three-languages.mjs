@@ -13,7 +13,7 @@ globalThis.fetch = async input => {
   return new Response("{}", { status: 503 });
 };
 const worker = await import(new URL("../cloudflare-worker.js", import.meta.url));
-const { splitSentences, numbersMatch, unitsMatch, endAtSentence, newsExcerpt, htmlToPibText, translateTextToLanguage, syncPibNews, syncGlobalNews } = worker;
+const { splitSentences, numbersMatch, unitsMatch, newsSecondRegions, endAtSentence, newsExcerpt, htmlToPibText, translateTextToLanguage, syncPibNews, syncGlobalNews } = worker;
 
 // 1. Sentences: abbreviations do not end one; long and cut-off texts end on a whole one.
 assert.deepEqual(splitSentences("Dr. Rao paid Rs. 500 to M/s. A.B. Ltd. on Monday. He left at 5 p.m. for Delhi. Done."),
@@ -139,6 +139,9 @@ calls.indic = 0;
 await run();
 assert.ok(calls.indic <= 1, "after three failures the item costs no more AI");
 assert.equal(news().length, 8);
+
+// The feeds are read every ten minutes; the UAE and the world must still take turns.
+for (const start of [0, 5]) assert.deepEqual([0, 10, 20, 30].map(minute => newsSecondRegions((start + minute) * 60000)[0]), ["world", "uae", "world", "uae"]);
 
 // 7b. A feed that gives only the headline waits behind items with a summary.
 {

@@ -1328,6 +1328,9 @@ function globalNewsPost(storyKey,title,body,sources) {
     registryArgs:[storyKey,JSON.stringify(sources.map(x=>x.url)),JSON.stringify([...new Set(sources.map(x=>x.domain))])]
   };
 }
+export function newsSecondRegions(now) {
+  return Math.floor(now/600000)%2?["uae","world","india"]:["world","uae","india"];
+}
 // Publishes up to two publisher summaries a run, without the editor step: one
 // from India, then one from the UAE or the world in turn. A region with nothing
 // new gives its place to the next one.
@@ -1341,7 +1344,9 @@ async function publishRssBriefs(env,briefs,checked,now=Date.now()) {
   // its own title. Those wait until no other item of the region has a summary.
   const headlineOnly=item=>normalizeNewsTitle(item.summary)===normalizeNewsTitle(item.title);
   const waiting=briefs.filter(item=>(attempts.get(item.url)?.attempts||0)<NEWS_MAX_ATTEMPTS).sort((a,b)=>headlineOnly(a)-headlineOnly(b)||attempts.turn(a.url)-attempts.turn(b.url));
-  const second=Math.floor(now/300000)%2?["uae","world","india"]:["world","uae","india"];
+  // The feeds are read on every second five-minute run, so the turn changes every
+  // ten minutes: with five, the same region came first each time.
+  const second=newsSecondRegions(now);
   for(const order of [["india","uae","world"],second]) {
     let done=false;
     for(const region of order) {
