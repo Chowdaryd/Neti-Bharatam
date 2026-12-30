@@ -33,6 +33,7 @@
     "test:cache-keys": "node --no-warnings tests/check-public-cache-keys.mjs",
     "test:education-hindi": "node --no-warnings tests/check-education-hindi.mjs",
     "test:translations": "node tests/check-translations.mjs",
+    "test:trade-dates": "node --no-warnings tests/check-trade-dates.mjs",
     "test:trade-performance": "node tests/check-trade-performance.mjs"
   },
   "devDependencies": {

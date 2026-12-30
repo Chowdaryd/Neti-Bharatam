@@ -133,3 +133,36 @@ window.nbAppendFullStoryLink = (target, post, lang) => {
   line.append(a);
   target.append(line);
 };
+
+// Opened and closed dates of a finished trade, shown on the newest update of its
+// thread on every trading page. thread is the whole trade: main post and updates.
+window.NBTradeDates = function (post, thread) {
+  const status = String(post.trade_status || "").toLowerCase();
+  if (!["target_hit_closed", "trade_closed", "completed", "stop_loss", "early_exit"].includes(status)) return null;
+  const indianDate = value => {
+    const time = Date.parse(String(value || "").trim().replace(" ", "T").replace(/Z?$/, "Z"));
+    return Number.isNaN(time) ? "" : new Date(time + 330 * 60000).toISOString().slice(0, 10);
+  };
+  const main = thread.find(item => !item.parent_post_id) || post;
+  const saved = key => post[key] || main[key] || thread.map(item => item[key]).find(Boolean);
+  // Trades closed before closing dates were saved: the last update is the one that closed them.
+  const lastUpdate = thread.filter(item => item.parent_post_id).map(item => String(item.created_at || "")).sort().pop();
+  const opened = saved("trade_started_on") || indianDate(main.created_at);
+  const closed = saved("trade_closed_on") || indianDate(lastUpdate);
+  const box = document.createElement("div");
+  box.className = "trade-date-details";
+  box.style.cssText = "font-size:.84rem;color:#46564c;margin:-4px 0 10px;display:grid;gap:4px";
+  const addLine = (type, date, labels) => {
+    if (!date) return;
+    const line = document.createElement("div"), day = new Date(date + "T00:00:00Z");
+    line.dataset.tradeDateType = type;
+    for (const lang of ["en", "te", "hi"]) line.dataset[lang] = labels[lang] + ": " + (Number.isNaN(day.getTime()) ? date : day.toLocaleDateString(lang + "-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }));
+    line.textContent = line.dataset[document.documentElement.lang] || line.dataset.en;
+    box.append(line);
+  };
+  addLine("opened", opened, { en: "Trade Opened / Started on", te: "ట్రేడ్ ప్రారంభ తేదీ", hi: "ट्रेड शुरू होने की तारीख" });
+  addLine("closed", closed, status === "target_hit_closed"
+    ? { en: "Target Hit and Trade closed on", te: "టార్గెట్ చేరి ట్రేడ్ ముగిసిన తేదీ", hi: "लक्ष्य प्राप्त होने और ट्रेड बंद होने की तारीख" }
+    : { en: "Trade closed on", te: "ట్రేడ్ ముగిసిన తేదీ", hi: "ट्रेड बंद होने की तारीख" });
+  return box.children.length ? box : null;
+};
