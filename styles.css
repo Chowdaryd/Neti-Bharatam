@@ -851,40 +851,86 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
 }
 
 
-/* Trading Performance chart: one bar per market, coloured by how its trades stand. */
-.performance-chart{font-variant-numeric:tabular-nums}
-.performance-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:4px 0 8px;padding:0;list-style:none;color:var(--ink);font-size:16px}
-.performance-legend li{display:flex;align-items:center;gap:7px}
-.performance-legend strong{font-size:19px}
-.performance-key{flex:none;width:12px;height:12px;border-radius:3px}
-.performance-chart .is-active{background:#2a6fbb}
-.performance-chart .is-target_hit_closed{background:#187f49}
-.performance-chart .is-profit{background:#8260bb}
-.performance-chart .is-trade_closed{background:#66756e}
-.performance-chart .is-early_exit{background:#d08a12}
-.performance-part.is-early_exit{color:#2b1b00}
-.performance-chart .is-stop_loss{background:#c23b3b}
-.performance-group{margin:20px 0 9px;color:var(--navy);font-size:17px;font-weight:700}
-.performance-legend+.performance-group{margin-top:12px}
-.performance-row{display:grid;grid-template-columns:92px minmax(0,1fr) auto;align-items:center;gap:9px;min-height:50px;border-top:1px solid #e3ebe6;color:var(--ink);text-decoration:none}
-.performance-market{color:#175b3c;font-size:15px;font-weight:700}
-.performance-row:hover .performance-market{text-decoration:underline}
-.performance-row:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.performance-track{display:flex;align-items:center;min-height:32px}
-.performance-bar{display:flex;gap:2px;height:32px;min-width:6px}
-.performance-part{flex:1 1 0;min-width:2px;display:grid;place-items:center;overflow:hidden;border-radius:2px;container-type:inline-size;color:#fff;font-size:15px}
-.performance-part:last-child{border-radius:2px 5px 5px 2px}
-@container (max-width:21px){.performance-part b{display:none}}
-.performance-none{color:#5a6a63;font-size:15px}
-.performance-total{min-width:24px;text-align:right;font-size:19px;font-weight:700}
-.performance-caption{margin:14px 0 0;color:#5a6a63;font-size:14px;line-height:1.5}
-.performance-caption+.performance-caption{margin-top:4px}
-.performance-message{margin:0;padding:60px 12px;text-align:center;color:#5a6a63;font-size:15px}
+/* Trading Performance: the newest trade or chart of every market, each with a way in. */
+.market-stories{color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}
+.market-stories p{margin:0}
+.market-stories a{color:inherit;text-decoration:none}
+.market-stories a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.market-stories h2{margin:0;color:var(--navy);font:700 23px/1.25 Georgia,'Times New Roman',serif}
+.market-stories .is-up{color:#137344}
+.market-stories .is-down{color:#b8302f}
+.market-stories img[hidden]{display:none}
+.market-stories-message{padding:60px 12px;text-align:center;color:#53665b}
+.market-stories .market-stories-summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;margin:2px 0 16px;font-size:16px}
+.market-story-status{display:inline-flex;align-items:center;gap:7px}
+.market-story-status i{flex:none;width:10px;height:10px;border-radius:50%;background:#66756e}
+.market-story-status i.is-running{background:#2a6fbb}
+.market-story-status i.is-hit{background:#187f49}
+.market-story-status i.is-lost{background:#c23b3b}
+.market-stories-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.market-story{display:flex;flex-direction:column;gap:9px;min-width:0;padding:15px;border:1px solid #cfe0d6;border-radius:14px;background:#fff;overflow:hidden}
+.market-story-name{font-size:16px;font-weight:700;overflow-wrap:anywhere}
+.market-story-value{font-size:30px;line-height:1.1}
+.market-story-value small{font-size:17px}
+.market-stories .market-story-text{margin-bottom:4px;line-height:1.45;overflow-wrap:anywhere}
+.market-stories .market-story-button{display:block;margin-top:auto;padding:11px 16px;border-radius:8px;background:#e6f1ea;color:#125235;font-weight:700;text-align:center}
+.market-stories .market-story-button:hover{background:#d3e7da}
+.market-story-track{margin:8px 0 2px}
+.market-story-line{position:relative;height:8px;margin:6px 8px;border-radius:4px;background:#e3ebe6}
+.market-story-line span{position:absolute;top:0}
+.market-story-line .is-fill{height:8px;background:#66756e}
+.market-story-line .is-entry{top:-6px;width:3px;height:20px;margin-left:-1px;background:var(--ink)}
+.market-story-line .is-now{top:-5px;width:18px;height:18px;margin-left:-9px;box-sizing:border-box;border:3px solid #fff;border-radius:50%;background:#66756e;box-shadow:0 0 0 1px var(--ink)}
+.market-story-line .is-up{background:#137344}
+.market-story-line .is-down{background:#b8302f}
+.market-story-ends{display:flex;justify-content:space-between;margin-top:10px;color:#53665b;font-size:13px}
+.market-story-ends span:last-child{text-align:right}
+.market-story-ends b{display:block;color:var(--ink);font-size:15px}
+.market-stories .market-story-row{display:flex;flex:1 0 auto;justify-content:space-between;align-items:center;gap:12px;min-height:52px;padding:6px 0;border-top:1px solid #e3ebe6;font-size:17px}
+.market-stories .market-story-row:hover{background:#f3f8f5}
+.market-story-row small{display:block;margin-top:3px;color:#53665b;font-size:14px}
+.market-story-row strong{font-size:18px;white-space:nowrap}
+.market-story.has-picture{display:grid;grid-template-columns:112px minmax(0,1fr);grid-template-rows:auto auto 1fr auto;column-gap:14px;padding:0 14px 14px 0}
+.market-story.has-picture>*{grid-column:2}
+.market-story.has-picture img{grid-column:1;grid-row:1/span 5;width:112px;height:0;min-height:calc(100% + 14px);object-fit:cover;object-position:60% 40%;border-right:1px solid #cfe0d6}
+.market-story.has-picture h2{margin-top:14px}
+.market-lead{display:grid;grid-template-columns:minmax(0,1fr);border-radius:14px;background:var(--navy);color:#fff;overflow:hidden}
+.market-lead-trades{padding:18px 16px}
+.market-stories .market-lead h2{margin-bottom:8px;color:#fff;font-size:30px}
+.market-stories .market-lead-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:11px 0;border-top:1px solid #ffffff30}
+.market-lead-row:hover b{text-decoration:underline}
+.market-lead-row span{min-width:0;overflow-wrap:anywhere}
+.market-lead-row b{font-size:17px}
+.market-lead-row small{display:block;margin-top:3px;color:#cfe3d9;font-size:14px;line-height:1.4}
+.market-lead-row strong{font-size:20px;white-space:nowrap}
+.market-lead-row .is-up{color:#8fe3b0}
+.market-lead-row .is-down{color:#ffb3ad}
+.market-stories .market-lead .market-story-button{margin-top:12px;background:#f2a23a;color:#2b1b00}
+.market-stories .market-lead .market-story-button:hover{background:#ffb657}
+.market-stories .market-lead-chart{display:flex;flex-direction:column;min-height:220px;background:#fff;color:var(--ink)}
+.market-lead-chart img{flex:1;width:100%;height:0;min-height:0;object-fit:cover;object-position:70% 50%}
+.market-lead-chart span{margin-top:auto;padding:13px 18px;background:#fff3dc}
+.market-lead-chart b{display:block;color:var(--navy);font:700 19px/1.3 Georgia,'Times New Roman',serif}
+.market-lead-chart small{font-size:14px;line-height:1.45}
+.market-stories .market-stories-none{margin-top:14px;color:#53665b}
+.market-stories-none a{text-decoration:underline}
 @media (min-width:761px){
-  .performance-legend{gap:10px 26px}
-  .performance-row{grid-template-columns:130px minmax(0,1fr) auto;gap:14px}
-  .performance-market{font-size:17px}
-  .performance-total{min-width:36px}
+  .market-stories-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .market-lead{grid-column:1/-1;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  .market-lead.is-single{grid-template-columns:minmax(0,1fr)}
+  .market-lead-trades{display:flex;flex-direction:column;padding:22px 24px}
+  .market-lead-row strong{font-size:23px}
+  .market-stories .market-story-button{align-self:flex-start;padding:10px 16px;text-align:left}
+  .market-story{padding:18px}
+  .market-story.is-stocks,.market-story.is-wide{grid-column:1/-1}
+  .market-story.has-picture{display:flex;padding-top:0;padding:0 18px 18px}
+  .market-story.has-picture img{width:calc(100% + 36px);height:140px;min-height:0;margin:0 -18px 4px;border-right:0;border-bottom:1px solid #cfe0d6}
+  .market-story.has-picture h2{margin-top:0}
+}
+@media (min-width:1201px){
+  .market-stories-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .market-story.is-stocks{grid-column:3;grid-row:2/span var(--rows,1)}
+  .market-story.is-wide{grid-column:span 2}
 }
 
 

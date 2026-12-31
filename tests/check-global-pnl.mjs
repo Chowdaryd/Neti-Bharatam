@@ -56,6 +56,6 @@ assert.equal(quoteFor("bitcoin", feed).price, 50755);
 assert.equal(quoteFor("crude-oil", feed).asOf, Date.parse("2026-12-31T01:04:56Z"), "oil has its own price time");
 assert.equal(quoteFor("gold", { enabled: false }), null, "live feed switched off in Admin");
 
-for (const page of ["bitcoin", "gold", "crude-oil", "global-markets"]) assert.match(read(page + ".html"), /<script src="global-pnl\.js" defer><\/script>/, page);
-for (const page of ["nifty", "stocks", "sensex", "bank-nifty", "index"]) assert.doesNotMatch(read(page + ".html"), /global-pnl/, page + " is not changed");
+for (const page of ["bitcoin", "gold", "crude-oil", "global-markets", "index"]) assert.match(read(page + ".html"), /<script src="global-pnl\.js" defer><\/script>/, page);
+for (const page of ["nifty", "stocks", "sensex", "bank-nifty"]) assert.doesNotMatch(read(page + ".html"), /global-pnl/, page + " is not changed");
 console.log("Global Markets P&L checks passed.");

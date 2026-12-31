@@ -4088,6 +4088,148 @@ async function ensureTradeStatusSchema(env){
   }
   await tradeStatusSchemaPromise;
 }
+// Counts every trade once. Shared by /trade-performance and /market-highlights.
+// rows: one per trade, with category, trade_status and pnl.
+function countMarketTrades(rows) {
+  const categoryNames = {
+    nifty: { name: "Nifty", href: "nifty.html", group: "indian" },
+    "bank-nifty": { name: "Bank Nifty", href: "bank-nifty.html", group: "indian" },
+    sensex: { name: "Sensex", href: "sensex.html", group: "indian" },
+    stocks: { name: "Stocks", href: "stocks.html", group: "indian" },
+    bitcoin: { name: "Bitcoin", href: "bitcoin.html", group: "global" },
+    gold: { name: "Gold", href: "gold.html", group: "global" },
+    "crude-oil": { name: "Crude Oil", href: "crude-oil.html", group: "global" }
+  };
+  const makeCounts = () => ({ total_trades: 0, active: 0, profit_5k_plus: 0, profit_5_10k: 0, profit_10_15k: 0, profit_15_20k: 0, target_hit_closed: 0, stop_loss: 0, trade_closed: 0, early_exit: 0 });
+  const categories = Object.fromEntries(Object.keys(categoryNames).map(key => [key, { category: key, ...categoryNames[key], ...makeCounts() }]));
+  const totals = makeCounts();
+  const add = (target, key) => { target[key] += 1; };
+  for (const row of rows) {
+    const item = categories[row.category];
+    if (!item) continue;
+    const status = String(row.trade_status || "").toLowerCase();
+    const pnl = Number(row.pnl || 0);
+    add(item, "total_trades"); add(totals, "total_trades");
+    const isProfitClosed = ["target_hit_closed", "trade_closed", "completed", "early_exit"].includes(status) && pnl >= 5000;
+    if (isProfitClosed) { add(item, "profit_5k_plus"); add(totals, "profit_5k_plus"); }
+    let bucket = null;
+    if (["trade_closed", "completed", "early_exit"].includes(status) && pnl >= 5000 && pnl < 10000) bucket = "profit_5_10k";
+    else if (["trade_closed", "completed", "early_exit"].includes(status) && pnl >= 10000 && pnl < 15000) bucket = "profit_10_15k";
+    else if (["trade_closed", "completed", "early_exit"].includes(status) && pnl >= 15000 && pnl < 20000) bucket = "profit_15_20k";
+    if (status === "active") { add(item, "active"); add(totals, "active"); }
+    else if (status === "stop_loss") { add(item, "stop_loss"); add(totals, "stop_loss"); }
+    else if (status === "target_hit_closed") { add(item, "target_hit_closed"); add(totals, "target_hit_closed"); }
+    else if (bucket) { add(item, bucket); add(totals, bucket); }
+    else if (status === "early_exit") { add(item, "early_exit"); add(totals, "early_exit"); }
+    else if (["trade_closed", "completed"].includes(status)) { add(item, "trade_closed"); add(totals, "trade_closed"); }
+  }
+  return { categories: Object.values(categories), totals };
+}
+
+// ---------- Homepage: the newest trades and charts of every market page ----------
+const HIGHLIGHT_CHART_STATUSES = new Set(["educational_chart", "market_view"]);
+const HIGHLIGHT_TRADE_STATUSES = new Set(["active", "target_hit_closed", "stop_loss", "trade_closed", "completed", "early_exit"]);
+const HIGHLIGHT_LIMITS = { nifty: 3, stocks: 8 };
+// The writer's own words: the text before the picture, without the disclaimer.
+export function highlightText(body, limit = 160) {
+  const beforePicture = String(body || "").split(/!\[[^\]]*\]\(/)[0];
+  const lines = [];
+  for (const line of beforePicture.split(/\r?\n/)) {
+    if (/⚠|disclaimer|educational (?:chart|purpose)|విద్యా ప్రయోజనాల|शैक्षिक (?:उद्देश|प्रयोजन)/i.test(line)) break;
+    if (/^\s*\|/.test(line)) continue;
+    const clean = line.replace(/[*_`>]|^\s*#+\s+/g, "").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").replace(/\s+/g, " ").trim();
+    if (clean) lines.push(clean);
+  }
+  const text = lines.join(". ").replace(/([.!?।:])\. /g, "$1 ");
+  return text.length > limit ? text.slice(0, limit).replace(/\s+\S*$/, "") + "…" : text;
+}
+function highlightLevel(body, label) {
+  const match = String(body || "").match(new RegExp("^[\\s*_]*" + label + "[\\s*_]*[:=–-]\\s*(\\d[\\d,.]*(?:\\s*[-–]\\s*\\d[\\d,.]*)?)\\s*$", "im"));
+  return match ? match[1].replace(/\s+/g, "").replace(/[.,]$/, "") : null;
+}
+function highlightTarget(body) {
+  const match = String(body || "").match(/targets?(?:\s*price)?\s*[:=–-]\s*(?:₹|rs\.?)?\s*(\d[\d,]*(?:\.\d+)?)/i);
+  return match ? Number(match[1].replace(/,/g, "")) || null : null;
+}
+// "5th January 2027 - Nifty chart" is about 2027-01-05.
+function highlightDay(title) {
+  const match = String(title || "").match(/\b(\d{1,2})(?:st|nd|rd|th)?[\s-]+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s,-]+(20\d\d)\b/i);
+  if (!match) return null;
+  const month = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(match[2].toLowerCase()) + 1;
+  return match[3] + "-" + String(month).padStart(2, "0") + "-" + match[1].padStart(2, "0");
+}
+const highlightIndianDay = value => {
+  const time = Date.parse(String(value || "").trim().replace(" ", "T").replace(/Z?$/, "Z"));
+  return Number.isNaN(time) ? null : new Date(time + 330 * 60000).toISOString().slice(0, 10);
+};
+// posts: every published post of the seven markets. translate: adds title_te, body_te and so on.
+// Trades are picked by "running first, then latest update", never by profit or loss.
+export async function buildMarketHighlights(posts, translate = async list => list) {
+  const byId = new Map(posts.map(post => [Number(post.id), post]));
+  const threads = new Map();
+  for (const post of posts) {
+    let root = post;
+    for (let depth = 0; root?.parent_post_id && depth < 1000; depth++) root = byId.get(Number(root.parent_post_id));
+    if (!root || root.parent_post_id) continue;
+    if (!threads.has(root)) threads.set(root, []);
+    threads.get(root).push(post);
+  }
+  const newestFirst = (a, b) => String(b.created_at).localeCompare(String(a.created_at)) || Number(b.id) - Number(a.id);
+  const all = [...threads].map(([root, members]) => {
+    members.sort(newestFirst);
+    const status = String(root.trade_status || members.map(post => String(post.trade_status || "")).sort().pop() || "").toLowerCase();
+    return { root, members, status, category: root.category, updated: members[0].created_at };
+  }).sort((a, b) => newestFirst(a.members[0], b.members[0]));
+  const trades = all.filter(thread => !HIGHLIGHT_CHART_STATUSES.has(thread.status));
+  const { totals } = countMarketTrades(trades.map(({ root, status, category }) => ({ category, trade_status: status, pnl: root.stock_pnl_amount ?? root.trade_display_value ?? 0 })));
+
+  const markets = {}, shown = new Map();
+  const show = post => { if (post) shown.set(Number(post.id), post); };
+  for (const category of MARKET_TRADE_CATEGORIES) {
+    const own = trades.filter(thread => thread.category === category && HIGHLIGHT_TRADE_STATUSES.has(thread.status));
+    const running = own.filter(thread => thread.status === "active");
+    const pool = category === "stocks" && running.length ? running : [...running, ...own.filter(thread => thread.status !== "active")];
+    const picked = pool.slice(0, HIGHLIGHT_LIMITS[category] || 1);
+    const chart = all.find(thread => thread.category === category && HIGHLIGHT_CHART_STATUSES.has(thread.status) && thread.members.some(post => latestTradeScreenshotUrl(post.body)));
+    for (const thread of picked) { show(thread.root); show(thread.members[0]); }
+    if (chart) show(chart.root);
+    markets[category] = { picked, chart, running: running.length };
+  }
+  const translated = new Map((await translate([...shown.values()])).map(post => [Number(post.id), post]));
+  const titles = post => { const own = translated.get(Number(post.id)) || post; return { title: own.title_en || own.title, title_te: own.title_te || "", title_hi: own.title_hi || "" }; };
+  const words = (post, key, skip = /^$/) => { const own = translated.get(Number(post.id)) || post, clean = body => highlightText(body).replace(skip, ""); return { [key]: clean(own.body_en || own.body), [key + "_te"]: clean(own.body_te), [key + "_hi"]: clean(own.body_hi) }; };
+  const number = value => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+  const output = {};
+  for (const [category, { picked, chart, running }] of Object.entries(markets)) {
+    output[category] = {
+      running,
+      trades: picked.map(({ root, members, status, updated }) => {
+        const saved = key => root[key] || members.map(post => post[key]).find(Boolean) || null;
+        const trade = {
+          slug: root.slug, ...titles(root), status, updates: members.length, updated_at: updated,
+          opened: saved("trade_started_on") || highlightIndianDay(root.created_at),
+          closed: status === "active" ? null : saved("trade_closed_on") || highlightIndianDay(updated),
+          // What changed last, without its "Update #14" number. Only the index trades show it.
+          ...(status === "active" && members.length > 1 && ["nifty", "sensex", "bank-nifty"].includes(category) ? words(members[0], "note", /^\S+\s*#\s*\d+[\s.:–-]*/) : {})
+        };
+        if (category === "stocks") Object.assign(trade, { entry: number(root.stock_entry_price), change_percent: number(root.stock_change_percent), target: members.map(post => highlightTarget(post.body)).find(Boolean) || null });
+        else trade.pnl = number(root.trade_display_value);
+        // global-pnl.js reads entry, target and stop loss from the posts, as on the market pages.
+        if (["bitcoin", "gold", "crude-oil"].includes(category)) trade.posts = members.map(post => ({ id: post.id, slug: post.slug, title: post.title, parent_post_id: post.parent_post_id, trade_status: post.trade_status, trade_display_value: post.trade_display_value, created_at: post.created_at, body: String(post.body || "").replace(/!\[[^\]]*\]\([^)]*\)/g, "").slice(0, 1500) }));
+        return trade;
+      }),
+      chart: chart ? {
+        slug: chart.root.slug, ...titles(chart.root), ...words(chart.root, "text"), updated_at: chart.updated,
+        image: chart.members.map(post => latestTradeScreenshotUrl(post.body)).find(Boolean),
+        support: chart.members.map(post => highlightLevel(post.body, "support")).find(Boolean) || null,
+        resistance: chart.members.map(post => highlightLevel(post.body, "resistance")).find(Boolean) || null,
+        day: highlightDay(chart.root.title)
+      } : null
+    };
+  }
+  return { totals, markets: output };
+}
+
 // Statuses that end a trade. Each one saves the thread's opened and closed dates (IST).
 const CLOSED_TRADE_STATUSES_SQL="('target_hit_closed','trade_closed','completed','stop_loss','early_exit')";
 async function setTradeStatusForThread(env,postId,status){
@@ -4121,6 +4263,7 @@ async function setTradeStatusForThread(env,postId,status){
     WHERE id IN (SELECT id FROM thread)
   `).bind(Number(postId),status,status,status,status,status).run();
 }
+
 // Build common post indexes once per Worker isolate. IF NOT EXISTS makes cold-start races safe.
 async function ensurePostIndexes(env) {
   if (!postIndexesPromise) {
@@ -4159,6 +4302,7 @@ ensureTradeStatusSchema = onceSchema("ensureTradeStatusSchema", ensureTradeStatu
 const ROUTES = [
   ["GET", "/announcement"],
   ["GET", "/trade-performance"],
+  ["GET", "/market-highlights"],
   ["GET", "/live-feed"],
   ["GET", "/news"],
   ["POST", "/news/sync"],
@@ -4414,43 +4558,29 @@ export default {
         const result = await env.DB.prepare(
           "WITH RECURSIVE thread_tree(post_id,root_id) AS (SELECT id,id FROM posts WHERE parent_post_id IS NULL UNION ALL SELECT child.id,thread_tree.root_id FROM posts child JOIN thread_tree ON child.parent_post_id=thread_tree.post_id) SELECT root.id,root.category,COALESCE(NULLIF(root.trade_status,''),MAX(NULLIF(member.trade_status,''))) AS trade_status,COALESCE(root.stock_pnl_amount,root.trade_display_value,0) AS pnl FROM thread_tree JOIN posts root ON root.id=thread_tree.root_id JOIN posts member ON member.id=thread_tree.post_id WHERE root.status='published' AND member.status='published' AND root.category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold','crude-oil') GROUP BY root.id HAVING LOWER(COALESCE(NULLIF(root.trade_status,''),MAX(NULLIF(member.trade_status,'')),'')) NOT IN ('market_view','educational_chart')"
         ).all();
-        const categoryNames = {
-          nifty: { name: "Nifty", href: "nifty.html", group: "indian" },
-          "bank-nifty": { name: "Bank Nifty", href: "bank-nifty.html", group: "indian" },
-          sensex: { name: "Sensex", href: "sensex.html", group: "indian" },
-          stocks: { name: "Stocks", href: "stocks.html", group: "indian" },
-          bitcoin: { name: "Bitcoin", href: "bitcoin.html", group: "global" },
-          gold: { name: "Gold", href: "gold.html", group: "global" },
-          "crude-oil": { name: "Crude Oil", href: "crude-oil.html", group: "global" }
-        };
-        const makeCounts = () => ({ total_trades: 0, active: 0, profit_5k_plus: 0, profit_5_10k: 0, profit_10_15k: 0, profit_15_20k: 0, target_hit_closed: 0, stop_loss: 0, trade_closed: 0, early_exit: 0 });
-        const categories = Object.fromEntries(Object.keys(categoryNames).map(key => [key, { category: key, ...categoryNames[key], ...makeCounts() }]));
-        const totals = makeCounts();
-        const add = (target, key) => { target[key] += 1; };
-        for (const row of result.results || []) {
-          const item = categories[row.category];
-          if (!item) continue;
-          const status = String(row.trade_status || "").toLowerCase();
-          const pnl = Number(row.pnl || 0);
-          add(item, "total_trades"); add(totals, "total_trades");
-          const isProfitClosed = ["target_hit_closed", "trade_closed", "completed", "early_exit"].includes(status) && pnl >= 5000;
-          if (isProfitClosed) { add(item, "profit_5k_plus"); add(totals, "profit_5k_plus"); }
-          let bucket = null;
-          if (["trade_closed", "completed", "early_exit"].includes(status) && pnl >= 5000 && pnl < 10000) bucket = "profit_5_10k";
-          else if (["trade_closed", "completed", "early_exit"].includes(status) && pnl >= 10000 && pnl < 15000) bucket = "profit_10_15k";
-          else if (["trade_closed", "completed", "early_exit"].includes(status) && pnl >= 15000 && pnl < 20000) bucket = "profit_15_20k";
-          if (status === "active") { add(item, "active"); add(totals, "active"); }
-          else if (status === "stop_loss") { add(item, "stop_loss"); add(totals, "stop_loss"); }
-          else if (status === "target_hit_closed") { add(item, "target_hit_closed"); add(totals, "target_hit_closed"); }
-          else if (bucket) { add(item, bucket); add(totals, bucket); }
-          else if (status === "early_exit") { add(item, "early_exit"); add(totals, "early_exit"); }
-          else if (["trade_closed", "completed"].includes(status)) { add(item, "trade_closed"); add(totals, "trade_closed"); }
-        }
-        const payload = { categories: Object.values(categories), totals };
+        const payload = countMarketTrades(result.results || []);
         return await writePublicCache(performanceCacheKey, json(payload, 200, allowedOrigin), 60);
       } catch (error) {
         console.error("Trade performance read failed:", error);
         return json({ error: "Trade performance is temporarily unavailable" }, 500, allowedOrigin);
+      }
+    }
+    // PUBLIC MARKET HIGHLIGHTS: the homepage's Trading Performance section. One indexed read of
+    // the seven market categories and the translations of the posts shown, kept for 10 minutes.
+    if (path === "/market-highlights" && method === "GET") {
+      try {
+        if (!env.DB) return json({ error: "Market highlights storage is unavailable" }, 503, allowedOrigin);
+        const highlightsCacheKey = publicCacheKey(url, "/market-highlights", { translation_version: TRANSLATION_ENGINE_VERSION });
+        const cached = await readPublicCache(highlightsCacheKey);
+        if (cached) return cached;
+        await ensurePostIndexes(env);
+        await ensureTradeStatusSchema(env);
+        const result = await env.DB.prepare("SELECT id,slug,title,body,category,trade_status,trade_started_on,trade_closed_on,trade_display_value,stock_entry_price,stock_pnl_amount,stock_change_percent,parent_post_id,created_at FROM posts WHERE status='published' AND category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold','crude-oil')").all();
+        const payload = await buildMarketHighlights(result.results || [], list => attachPostTranslations(env, list));
+        return await writePublicCache(highlightsCacheKey, json({ generated_at: new Date().toISOString(), ...payload }, 200, allowedOrigin), 600);
+      } catch (error) {
+        console.error("Market highlights read failed:", error);
+        return json({ error: "Market highlights are temporarily unavailable" }, 500, allowedOrigin);
       }
     }
     // PUBLIC LIVE FEED: one cached spot request supplies gold, FX and Bitcoin rates.
