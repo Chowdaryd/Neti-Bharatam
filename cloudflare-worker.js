@@ -4147,6 +4147,7 @@ const ROUTES = [
   ["GET", "/admin/posts"],
   ["POST", "/admin/posts"],
   ["POST", "/admin/images"],
+  ["DELETE", "/admin/images"],
   ["POST", "/admin/trade-pnl/read"],
   ["POST", "/admin/comments"],
   ["GET", "/admin/comments"],
@@ -4961,6 +4962,18 @@ export default {
               : "Image upload failed (" + githubResponse.status + "). Please try again." }, 502, allowedOrigin);
           }
           return json({ success: true, url: "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/" + imagePath, path: imagePath }, 201, allowedOrigin);
+        }
+
+        // ADMIN IMAGE DELETE: removes a wrongly uploaded image before it is published.
+        // Runs only on an Admin click; the file stays if any saved post or draft uses it.
+        if (path === "/admin/images" && method === "DELETE") {
+          const data = await readJson(request);
+          const url = String(data?.url || "");
+          if (!/^https:\/\/raw\.githubusercontent\.com\/mad7289\/Neti-Bharatam\/media\/uploads\/\d{4}\/\d{2}\/[a-f0-9-]{36}\.(?:webp|png|jpg)$/.test(url)) {
+            return json({ error: "Only images uploaded from this Admin page can be deleted." }, 400, allowedOrigin);
+          }
+          const cleanup = await deleteUnusedGithubImages(env, [url], []);
+          return json({ success: true, deleted: cleanup.deleted === 1 }, 200, allowedOrigin);
         }
 
         // ADMIN DIRECT COMMENT: publish an admin-authored comment on a selected published post.

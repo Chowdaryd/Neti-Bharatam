@@ -65,6 +65,8 @@ jobs:
         run: npm run test:story-themes
       - name: Verify opened and closed dates on closed trades
         run: npm run test:trade-dates
+      - name: Verify Admin deletes only unused uploaded images
+        run: npm run test:admin-image-delete
       - name: Verify digital trading performance dashboard
         run: npm run test:trade-performance
       - name: Install Playwright
