@@ -361,7 +361,7 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
    const thread=[post],queue=[...(children.get(String(post.id))||[])];
    while(queue.length){const child=queue.shift();thread.push(child);(children.get(String(child.id))||[]).forEach(next=>queue.push(next));}
    thread.sort((a,b)=>publishedTime(b)-publishedTime(a)||Number(b.id||0)-Number(a.id||0));
-   thread.forEach((item,index)=>addEntry(article,item,!!item.parent_post_id,index===0?thread:null));
+   article.nbThread=thread;thread.forEach((item,index)=>addEntry(article,item,!!item.parent_post_id,index===0?thread:null));
    const share=document.createElement("button");share.type="button";share.textContent=document.documentElement.lang==="te"?"పోస్ట్ షేర్ చేయండి":document.documentElement.lang==="hi"?"पोस्ट साझा करें":"Share post";share.setAttribute("aria-label",share.textContent+": "+(localizedPostField(post,"title")||"post"));share.style.cssText="margin-top:12px;padding:8px 12px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;cursor:pointer";
    share.addEventListener("click",async()=>{const url=location.origin+location.pathname+"#"+encodeURIComponent(post.slug);try{if(navigator.share){await navigator.share({title:localizedPostField(post,"title")||"Neti Bharatam",url});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);share.textContent=document.documentElement.lang==="te"?"లింక్ కాపీ అయింది":document.documentElement.lang==="hi"?"लिंक कॉपी हो गया":"Link copied";}else{window.prompt("Copy this post link:",url);}}catch(error){if(error.name!=="AbortError")window.prompt("Copy this post link:",url);}});article.append(share);
    container.append(article);
