@@ -84,6 +84,9 @@ for (const language of ["te", "hi"]) {
 }
 assert.match((await show("en", null)).text, /Report temporarily unavailable/);
 assert.match((await show("en", { ...payload, markets: {} })).text, /No published trades yet/);
+assert.match(css, /\.market-story,\.market-lead-trades\{position:relative\}/, "A click anywhere on a card must stay inside that card.");
+assert.match(css, /\.market-story-button::after\{content:"";position:absolute;inset:0\}/, "A click anywhere on a card must open its page.");
+assert.match(css, /\.market-story-row,\.market-lead-row\{position:relative;z-index:1\}/, "Each trade's own link must stay on top.");
 console.log("Market stories: losses, links into every page, empty markets, failed loading and three languages are correct.");
 
 assert.match(html, /class="trade-performance digital-performance"[\s\S]*id="marketStories"[\s\S]*id="visitorNoteTitle"/, "The market stories must stay inside the Trading Performance panel");

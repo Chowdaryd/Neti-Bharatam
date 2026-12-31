@@ -875,6 +875,10 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
 .market-stories .market-story-text{margin-bottom:4px;line-height:1.45;overflow-wrap:anywhere}
 .market-stories .market-story-button{display:block;margin-top:auto;padding:11px 16px;border-radius:8px;background:#e6f1ea;color:#125235;font-weight:700;text-align:center}
 .market-stories .market-story-button:hover{background:#d3e7da}
+/* The button's link covers its whole card; each trade's own row stays on top of it. */
+.market-story,.market-lead-trades{position:relative}
+.market-stories .market-story-button::after{content:"";position:absolute;inset:0}
+.market-story-row,.market-lead-row{position:relative;z-index:1}
 .market-story-track{margin:8px 0 2px}
 .market-story-line{position:relative;height:8px;margin:6px 8px;border-radius:4px;background:#e3ebe6}
 .market-story-line span{position:absolute;top:0}
