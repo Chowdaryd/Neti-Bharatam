@@ -97,6 +97,30 @@ assert.equal(await crude(oil(80, ["2026-12-24T05:00:00Z", 80.93], ["2026-12-24T2
 assert.equal(await crude(oil(80.93, ["2026-12-24T05:00:00Z", null], ["2026-12-24T14:30:00Z", 80.93])), -0.44);
 assert.equal((await feed({ "%5ETNX": yahoo(5.1, -21600, yieldBars) })).us_10y_yield_change_pct, 1.43);
 
+// 31 Dec 2026, 11:37 AM IST: Yahoo sent the price with no daily bars. The change
+// then comes from the backup closes. NYMEX settled at 76.36 on 30 Dec.
+const seconds = time => Date.parse(time) / 1000;
+const backup = { points: [
+  { t: seconds("2026-12-29T05:00:00Z"), c: 78.93 }, { t: seconds("2026-12-30T05:00:00Z"), c: 76.36 }, { t: seconds("2026-12-31T05:00:00Z"), c: 79.19 }] };
+const noBars = yahoo(79.19, -18000, [], "2026-12-31T05:04:59Z");
+noBars.chart.result[0].timestamp = undefined;
+noBars.chart.result[0].indicators = { quote: [{}] };
+prices = await feed({ "CL%3DF": noBars, "symbol=oil": backup });
+assert.deepEqual([prices.crude_oil_usd_bbl, prices.crude_oil_change_pct], [79.19, 3.71]);
+const stooq = { "CL%3DF": null, "stooq.com": "Symbol,Date,Time,Open,High,Low,Close,Volume\nCL.F,2026-12-31,06:05:00,77.3,79.4,77.2,79.19,100\n" };
+prices = await feed({ ...stooq, "symbol=oil": backup });
+assert.deepEqual([prices.crude_oil_usd_bbl, prices.crude_oil_change_pct], [79.19, 3.71], "Stooq price also gets its change");
+prices = await feed({ ...stooq, "symbol=oil": "timeout" });
+assert.deepEqual([prices.crude_oil_usd_bbl, prices.crude_oil_change_pct], [79.19, null], "backup down: price stays, no wrong change");
+let asked = [];
+await feed();
+const answer = globalThis.fetch;
+globalThis.fetch = async input => { asked.push(String(input?.url || input)); return answer(input); };
+store.clear();
+await worker.fetch(new Request("https://api.test/live-feed"), env, { waitUntil() {} });
+assert.ok(asked.some(url => url.includes("CL%3DF?range=1mo&interval=1d")), "a month of daily bars");
+assert.ok(!asked.some(url => url.includes("symbol=oil")), "backup is not called when Yahoo has the bars");
+
 // A failed change source hides only that change; every price stays.
 for (const failure of [null, "timeout", "not json"]) {
   prices = await feed({ "/api/v1/history": failure, "BTC-USD/stats": failure });
@@ -108,7 +132,7 @@ prices = await feed({ "%5ETNX": yahoo(5.03, -21600, []), "CL%3DF": yahoo(80.93, 
 assert.deepEqual([prices.us_10y_yield_change_pct, prices.crude_oil_change_pct], [null, null], "no earlier bar: no change");
 
 // Daily fallbacks compare with the observation before the latest one.
-prices = await feed({ "%5ETNX?range=5d": null, "%5ETNX?range=1d": yahoo(5.028, -21600, yieldBars) });
+prices = await feed({ "%5ETNX?range=1mo": null, "%5ETNX?range=1d": yahoo(5.028, -21600, yieldBars) });
 assert.deepEqual([prices.us_10y_yield_pct, prices.us_10y_yield_change_pct], [5.028, null]);
 prices = await feed({ "%5ETNX": null, "CL%3DF": null,
   "home.treasury.gov": "<entry><d:NEW_DATE>2026-12-23T00:00:00</d:NEW_DATE><d:BC_10YEAR>5.00</d:BC_10YEAR></entry><entry><d:NEW_DATE>2026-12-24T00:00:00</d:NEW_DATE><d:BC_10YEAR>5.03</d:BC_10YEAR></entry>",

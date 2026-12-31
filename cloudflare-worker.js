@@ -99,9 +99,31 @@ function yahooPreviousSessionClose(result) {
   }
   return null;
 }
+// Backup for the WTI previous close, used when the price source gives no daily
+// bars, so the price is never shown without its change. latestSeconds is when
+// the shown price was quoted.
+async function fetchCrudeOilBackupChangePercent(value, latestSeconds) {
+  try {
+    const response = await fetch("https://xaus.com/api/v1/chart?symbol=oil&range=1mo&interval=1d", {
+      headers: { "Accept": "application/json", "User-Agent": "NetiBharatam-Live-Market-Feed/1.0" },
+      signal: AbortSignal.timeout(4000),
+      cf: { cacheTtl: 900, cacheEverything: true }
+    });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const points = (await response.json())?.points || [];
+    return percentChange(value, yahooPreviousSessionClose({
+      meta: { regularMarketTime: latestSeconds, gmtoffset: -5 * 3600 },
+      timestamp: points.map(point => point.t),
+      indicators: { quote: [{ close: points.map(point => point.c) }] }
+    }));
+  } catch (error) {
+    console.error("WTI daily change unavailable:", error.message || error);
+    return null;
+  }
+}
 async function fetchUs10YearChangePercent(value) {
   try {
-    const response = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/%5ETNX?range=5d&interval=1d", {
+    const response = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/%5ETNX?range=1mo&interval=1d", {
       headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; NetiBharatamMarketFeed/3.0)" },
       signal: AbortSignal.timeout(4000),
       cf: { cacheTtl: 300, cacheEverything: true }
@@ -288,9 +310,11 @@ async function fetchUs10YearYield() {
 async function fetchCrudeOilQuote() {
   const failures = [];
   // Yahoo's chart endpoint supplies the WTI front-month continuous futures quote.
+  // Ask for a month: from midnight New York time Yahoo can answer shorter ranges
+  // with the price but no daily bars, which left the price without its change.
   for (const host of ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]) {
     try {
-      const url = "https://" + host + "/v8/finance/chart/CL%3DF?range=5d&interval=1d";
+      const url = "https://" + host + "/v8/finance/chart/CL%3DF?range=1mo&interval=1d";
       const response = await fetch(url, {
         headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; NetiBharatamMarketFeed/3.0)" },
         cf: { cacheTtl: 300, cacheEverything: true }
@@ -305,7 +329,8 @@ async function fetchCrudeOilQuote() {
       const timestamps = Array.isArray(result?.timestamp) ? result.timestamp : [];
       const timestamp = Number(result?.meta?.regularMarketTime) || Number(timestamps[timestamps.length - 1]);
       if (Number.isFinite(value) && value > 0) {
-        return { value, change_pct: percentChange(value, yahooPreviousSessionClose(result)), as_on: timestamp > 0 ? new Date(timestamp * 1000).toISOString() : null, source: "Yahoo Finance · WTI front-month futures (CL=F)", diagnostics: { status: "available", provider: host } };
+        const change = percentChange(value, yahooPreviousSessionClose(result)) ?? await fetchCrudeOilBackupChangePercent(value, timestamp);
+        return { value, change_pct: change, as_on: timestamp > 0 ? new Date(timestamp * 1000).toISOString() : null, source: "Yahoo Finance · WTI front-month futures (CL=F)", diagnostics: { status: "available", provider: host } };
       }
       throw new Error("No valid CL=F price in chart response");
     } catch (error) {
@@ -328,7 +353,9 @@ async function fetchCrudeOilQuote() {
       const timeIndex = headers.indexOf("time");
       const value = Number(cols[closeIndex]);
       if (closeIndex >= 0 && Number.isFinite(value) && value > 0) {
-        return { value, as_on: dateIndex >= 0 ? cols[dateIndex] + (timeIndex >= 0 && cols[timeIndex] ? " " + cols[timeIndex] : "") : null, source: "Stooq · WTI continuous futures", diagnostics: { status: "available", provider: "Stooq", fallback_used: true, previous_provider_errors: failures } };
+        // Stooq dates the quote by its trading session; noon keeps it on that day.
+        const change = await fetchCrudeOilBackupChangePercent(value, Date.parse(cols[dateIndex] + "T12:00:00Z") / 1000);
+        return { value, change_pct: change, as_on: dateIndex >= 0 ? cols[dateIndex] + (timeIndex >= 0 && cols[timeIndex] ? " " + cols[timeIndex] : "") : null, source: "Stooq · WTI continuous futures", diagnostics: { status: "available", provider: "Stooq", fallback_used: true, previous_provider_errors: failures } };
       }
     }
     throw new Error("No valid WTI close price in CSV");
