@@ -18,40 +18,75 @@ for (const key of ["profit_5k_plus", "profit_5_10k", "profit_10_15k", "profit_15
 assert.match(worker, /pnl >= 5000 && pnl < 10000/);
 assert.match(worker, /pnl >= 10000 && pnl < 15000/);
 assert.match(worker, /pnl >= 15000 && pnl < 20000/);
-assert.match(html, /id="tradePerformanceChart"/);
-assert.match(script, /loadTradePerformance\(\);/);
-for (const result of ["active", "target_hit_closed", "profit", "trade_closed", "early_exit", "stop_loss"]) {
-  assert.ok(css.includes(".performance-chart .is-" + result + "{background:"), "Bar colour missing: " + result);
+assert.match(html, /id="marketStories"/);
+assert.match(html, /<script src="global-pnl\.js" defer><\/script>\s*<script src="market-stories\.js" defer>/, "The global P&L code must load before the market stories.");
+assert.match(script, /window\.NBLiveFeed = data;/, "Live prices must be shared with the market stories.");
+assert.doesNotMatch(html + script + css, /tradePerformanceChart|renderTradePerformance|performance-chart/, "The old bar chart must stay removed.");
+
+// The real Worker code that picks each market's trades and chart.
+const { buildMarketHighlights, highlightText } = await import("../cloudflare-worker.js");
+const post = (id, category, status, more = {}) => ({ id, slug: "post-" + id, title: "Post " + id, body: "Body " + id, category, trade_status: status, status: "published", created_at: "2026-12-01 05:00:00", updated_at: "2026-12-01 05:00:00", ...more });
+const asked = [];
+const { markets } = await buildMarketHighlights([
+  post(1, "nifty", "trade_closed", { trade_display_value: 90000, updated_at: "2026-12-30 05:00:00", trade_closed_on: "2026-12-30" }),
+  post(2, "nifty", "active", { trade_display_value: -4000 }),
+  post(3, "nifty", "", { parent_post_id: 2, updated_at: "2026-12-20 05:00:00", body: "Update #02. Shorted 25800 CE\n\n![Chart](https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/a.png)" }),
+  post(4, "nifty", "educational_chart", { title: "5th January 2027 - Nifty chart", body: "Support : 24832-24900\nResistance : 25600\n\n![Chart](https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/b.png)" }),
+  post(5, "stocks", "active", { stock_entry_price: 100, stock_change_percent: -5, body: "Target : 120" }),
+  post(6, "bitcoin", "active", { body: "Sell\nEntry : 100\nTarget : 90\nStop loss : 105" })
+], async list => { asked.push(...list); return list; });
+assert.equal(markets.nifty.trades[0].slug, "post-2", "A running trade comes before a closed one, whatever its profit or loss.");
+assert.equal(markets.nifty.trades[0].pnl, -4000, "A running loss must be shown.");
+assert.equal(markets.nifty.trades[0].updates, 2);
+assert.equal(markets.nifty.trades[0].note, "Shorted 25800 CE");
+assert.equal(markets.nifty.chart.day, "2027-01-05");
+assert.equal(markets.nifty.chart.support, "24832-24900");
+assert.equal(markets.stocks.trades[0].change_percent, -5);
+assert.equal(markets.stocks.trades[0].target, 120);
+assert.ok(markets.bitcoin.trades[0].posts.length === 1 && markets["bank-nifty"].trades.length === 0);
+assert.ok(asked.length <= 6, "Translations are read only for the posts that are shown.");
+assert.ok(highlightText("word ".repeat(200)).length <= 165);
+console.log("Market highlights: running trades first, losses shown, chart levels and dates are correct.");
+
+// The homepage code, on a small stand-in for the browser's document.
+const stories = readFileSync(new URL("../market-stories.js", import.meta.url), "utf8");
+class Element {
+  constructor(tag) { this.tag = tag; this.nodes = []; this.className = ""; this.style = { setProperty() {} }; this.classList = { add: name => { this.className += " " + name; } }; }
+  set textContent(value) { this.nodes = [String(value)]; }
+  get textContent() { return this.nodes.map(node => node.textContent ?? node).join(""); }
+  append(...nodes) { this.nodes.push(...nodes); }
+  prepend(...nodes) { this.nodes.unshift(...nodes); }
+  insertBefore(node, before) { this.nodes.splice(before ? this.nodes.indexOf(before) : this.nodes.length, 0, node); }
+  replaceChildren(...nodes) { this.nodes = nodes; }
+  setAttribute() {} addEventListener() {} contains() { return false; }
+  all() { return [this, ...this.nodes.flatMap(node => node.all ? node.all() : [])]; }
 }
+async function show(language, payload) {
+  const root = new Element("div"), updated = new Element("p"), window = { NB_API: "", setInterval() {} };
+  const document = { documentElement: { lang: language }, getElementById: id => id === "marketStories" ? root : updated, createElement: tag => new Element(tag), addEventListener() {} };
+  runInNewContext(stories, { window, document, fetch: async () => payload ? { ok: true, json: async () => payload } : { ok: false } });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  return { text: root.textContent, updated: updated.textContent, links: root.all().filter(el => el.tag === "a").map(el => el.href), tags: root.all().map(el => el.tag) };
+}
+const payload = { generated_at: "2026-12-31T08:00:00.000Z", totals: { total_trades: 4, active: 3, trade_closed: 1, stop_loss: 0 }, markets };
+markets.nifty.trades[1].title = "<img src=x>";
+const page = await show("en", payload);
+assert.match(page.text, /4 trades posted so far\.3 running0 hit the target1 closed0 hit the stop loss/, "The stop loss count is always shown, also at zero.");
+assert.match(page.text, /−₹4,000/);
+assert.match(page.text, /−5\.00%/);
+assert.match(page.text, /1 trade running: 0 up, 1 down/);
+assert.match(page.text, /Nothing is posted yet on Bank Nifty, Sensex, Gold, Crude Oil\./);
+assert.ok(page.text.includes("<img src=x>") && page.tags.filter(tag => tag === "img").length === 1, "Titles must be shown as text, never as HTML.");
+for (const href of ["nifty.html", "nifty.html#post-2", "nifty.html#post-4", "stocks.html", "stocks.html#post-5", "bitcoin.html#post-6", "bank-nifty.html"]) assert.ok(page.links.includes(href), "Link missing: " + href);
+for (const language of ["te", "hi"]) {
+  const { text } = await show(language, payload);
+  assert.doesNotMatch(text, /running|Running|closed|Closed|Open the|Follow|Entry|Support|See |Nothing|undefined|NaN/, "Text must be translated: " + language);
+}
+assert.match((await show("en", null)).text, /Report temporarily unavailable/);
+assert.match((await show("en", { ...payload, markets: {} })).text, /No published trades yet/);
+console.log("Market stories: losses, links into every page, empty markets, failed loading and three languages are correct.");
 
-// Run the real chart code with sample counts.
-const chartSource = script.match(/  const performanceMarkets = \{[\s\S]*?(?=  async function loadTradePerformance)/)?.[0];
-assert.ok(chartSource, "The Trading Performance chart code must be found.");
-const draw = (data, language) => runInNewContext("const currentLanguage=" + JSON.stringify(language) + ";\n" + chartSource + "\nrenderTradePerformance(data)", { data });
-const zero = { total_trades: 0, active: 0, profit_5_10k: 0, profit_10_15k: 0, profit_15_20k: 0, target_hit_closed: 0, stop_loss: 0, trade_closed: 0, early_exit: 0 };
-const sample = {
-  categories: [
-    { ...zero, category: "nifty", group: "indian", total_trades: 10, active: 2, profit_5_10k: 1, profit_10_15k: 2, target_hit_closed: 1, stop_loss: 1, trade_closed: 2, early_exit: 1 },
-    { ...zero, category: "sensex", group: "indian" },
-    { ...zero, category: "gold", group: "global", total_trades: 5, target_hit_closed: 5 },
-    { ...zero, category: "unknown", group: "global", total_trades: 99 }
-  ],
-  totals: { ...zero, total_trades: 15, active: 2, profit_5_10k: 1, profit_10_15k: 2, target_hit_closed: 6, stop_loss: 1, trade_closed: 2, early_exit: 1 }
-};
-const chart = draw(sample, "en");
-assert.match(chart, /href="nifty\.html" aria-label="Nifty: 10 \(Running 2, Target hit 1, Closed in profit 3, Closed 2, Exited early 1, Stop loss 1\)"/);
-assert.match(chart, /href="gold\.html"[\s\S]*?width:50\.00%/, "Bars must share one scale.");
-assert.match(chart, /aria-label="Sensex: No trades yet"/);
-assert.match(chart, /<strong>6<\/strong> Target hit/);
-assert.match(chart, /Closed in profit \(₹5K–10K: 1, ₹10K–15K: 2\)/, "Profit bands must stay visible.");
-assert.match(chart, /15 in all/);
-assert.doesNotMatch(chart, /unknown|99|undefined|NaN/);
-assert.match(draw({ categories: [{ ...zero, category: "nifty", group: "indian" }], totals: zero }, "en"), /<strong>0<\/strong> Stop loss/, "Stop loss is always shown, also at zero.");
-for (const language of ["te", "hi"]) assert.doesNotMatch(draw(sample, language), /Running|Target hit|Closed|Nifty|undefined/, "Chart text must be translated: " + language);
-assert.equal(draw({}, "en"), "", "Missing data must fall back to the message.");
-console.log("Trading performance chart: market links, shared bar scale, results, profit bands, empty markets and three languages are correct.");
-
-assert.match(script, /document\.querySelector\('\.digital-performance'\)/, "Dashboard loading must target the redesigned panel, not the removed legacy grid ID");
+assert.match(html, /class="trade-performance digital-performance"[\s\S]*id="marketStories"[\s\S]*id="visitorNoteTitle"/, "The market stories must stay inside the Trading Performance panel");
 assert.ok(css.includes("grid-template-columns: minmax(0, 2.3fr) minmax(340px, 1fr)"), "Desktop trading performance must use the expanded left-side layout");
 
 assert.ok(worker.includes("COALESCE(NULLIF(root.trade_status,''),MAX(NULLIF(member.trade_status,''))) AS trade_status"), "The original trade's status must take precedence over continuation labels.");
