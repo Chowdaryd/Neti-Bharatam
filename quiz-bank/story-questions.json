@@ -3189,6 +3189,296 @@
           "answer": 0
         }
       ]
+    },
+    {
+      "title_en": "Markandeya: The Young Sage Who Faced Fear with Faith",
+      "questions": [
+        {
+          "en": "What did the prophecy say about Markandeya?",
+          "te": "మార్కండేయుడి గురించి జ్యోతిష్య సూచన ఏమని చెప్పింది?",
+          "hi": "मार्कंडेय के बारे में भविष्यवाणी क्या थी?",
+          "options": [
+            {
+              "en": "He would become a king",
+              "te": "అతను రాజు అవుతాడు",
+              "hi": "वह राजा बनेगा"
+            },
+            {
+              "en": "He would lose his way in a forest",
+              "te": "అతను అడవిలో దారి తప్పుతాడు",
+              "hi": "वह जंगल में रास्ता भटकेगा"
+            },
+            {
+              "en": "His life would be short",
+              "te": "అతని ఆయుష్షు తక్కువ",
+              "hi": "उसका जीवन छोटा होगा"
+            },
+            {
+              "en": "He would find a treasure",
+              "te": "అతనికి నిధి దొరుకుతుంది",
+              "hi": "उसे ख़ज़ाना मिलेगा"
+            }
+          ],
+          "answer": 2
+        },
+        {
+          "en": "Which god did Markandeya worship with deep concentration?",
+          "te": "మార్కండేయుడు ఏ దేవుణ్ణి ఏకాగ్రతతో ఆరాధించాడు?",
+          "hi": "मार्कंडेय ने किस देवता की एकाग्र मन से पूजा की?",
+          "options": [
+            {
+              "en": "Shiva",
+              "te": "శివుడు",
+              "hi": "शिव"
+            },
+            {
+              "en": "Indra",
+              "te": "ఇంద్రుడు",
+              "hi": "इंद्र"
+            },
+            {
+              "en": "Varuna",
+              "te": "వరుణుడు",
+              "hi": "वरुण"
+            },
+            {
+              "en": "Agni",
+              "te": "అగ్ని",
+              "hi": "अग्नि"
+            }
+          ],
+          "answer": 0
+        },
+        {
+          "en": "Who came to take Markandeya's life?",
+          "te": "మార్కండేయుడి ప్రాణం తీసుకెళ్లడానికి ఎవరు వచ్చారు?",
+          "hi": "मार्कंडेय के प्राण लेने कौन आया?",
+          "options": [
+            {
+              "en": "Kubera",
+              "te": "కుబేరుడు",
+              "hi": "कुबेर"
+            },
+            {
+              "en": "Ravana",
+              "te": "రావణుడు",
+              "hi": "रावण"
+            },
+            {
+              "en": "Vayu",
+              "te": "వాయువు",
+              "hi": "वायु"
+            },
+            {
+              "en": "Yama",
+              "te": "యముడు",
+              "hi": "यम"
+            }
+          ],
+          "answer": 3
+        },
+        {
+          "en": "What did Yama's noose touch when it reached Markandeya?",
+          "te": "యముడి పాశం మార్కండేయుడిని చేరినప్పుడు దేన్ని తాకింది?",
+          "hi": "यम का पाश मार्कंडेय तक पहुँचकर किसे छू गया?",
+          "options": [
+            {
+              "en": "A big tree",
+              "te": "ఒక పెద్ద చెట్టును",
+              "hi": "एक बड़े पेड़ को"
+            },
+            {
+              "en": "The Shiva linga he was embracing",
+              "te": "అతను ఆలింగనం చేసుకున్న శివలింగాన్ని",
+              "hi": "उस शिवलिंग को जिससे वह लिपटा था"
+            },
+            {
+              "en": "His father's hand",
+              "te": "తండ్రి చేతిని",
+              "hi": "उसके पिता के हाथ को"
+            },
+            {
+              "en": "The temple bell",
+              "te": "గుడి గంటను",
+              "hi": "मंदिर की घंटी को"
+            }
+          ],
+          "answer": 1
+        },
+        {
+          "en": "What did Markandeya ask his parents when he learned about the prophecy?",
+          "te": "జ్యోతిష్య సూచన గురించి తెలిశాక మార్కండేయుడు తల్లిదండ్రులను ఏమడిగాడు?",
+          "hi": "भविष्यवाणी जानकर मार्कंडेय ने माता-पिता से क्या पूछा?",
+          "options": [
+            {
+              "en": "Where he could hide",
+              "te": "ఎక్కడ దాక్కోవచ్చో",
+              "hi": "वह कहाँ छिप सकता है"
+            },
+            {
+              "en": "How he could use his time well",
+              "te": "తన సమయాన్ని ఎలా మంచిగా వాడుకోవచ్చో",
+              "hi": "वह अपने समय का अच्छा उपयोग कैसे करे"
+            },
+            {
+              "en": "Who had made the prophecy",
+              "te": "ఆ సూచన ఎవరు చెప్పారో",
+              "hi": "भविष्यवाणी किसने की थी"
+            },
+            {
+              "en": "How he could become rich",
+              "te": "ఎలా ధనవంతుడు కావచ్చో",
+              "hi": "वह धनी कैसे बने"
+            }
+          ],
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "title_en": "The Govardhana Hill: How a Village Learned to Stand Together",
+      "questions": [
+        {
+          "en": "What did Krishna ask the villagers to honour?",
+          "te": "దేన్ని గౌరవించాలని కృష్ణుడు గ్రామస్థులకు సూచించాడు?",
+          "hi": "कृष्ण ने गाँव वालों को किनका सम्मान करने को कहा?",
+          "options": [
+            {
+              "en": "The king's palace",
+              "te": "రాజభవనం",
+              "hi": "राजा का महल"
+            },
+            {
+              "en": "The stars and the Moon",
+              "te": "నక్షత్రాలు, చంద్రుడు",
+              "hi": "तारे और चाँद"
+            },
+            {
+              "en": "Gold and jewels",
+              "te": "బంగారం, ఆభరణాలు",
+              "hi": "सोना और गहने"
+            },
+            {
+              "en": "The hill, forests and cows",
+              "te": "కొండ, అడవులు, ఆవులు",
+              "hi": "पहाड़, जंगल और गायें"
+            }
+          ],
+          "answer": 3
+        },
+        {
+          "en": "Who became angry when the usual worship changed?",
+          "te": "సాధారణ పూజ మారినందుకు ఎవరు కోపగించుకున్నారు?",
+          "hi": "पूजा बदल जाने पर कौन क्रोधित हुआ?",
+          "options": [
+            {
+              "en": "Indra",
+              "te": "ఇంద్రుడు",
+              "hi": "इंद्र"
+            },
+            {
+              "en": "Shiva",
+              "te": "శివుడు",
+              "hi": "शिव"
+            },
+            {
+              "en": "Yama",
+              "te": "యముడు",
+              "hi": "यम"
+            },
+            {
+              "en": "Brahma",
+              "te": "బ్రహ్మ",
+              "hi": "ब्रह्मा"
+            }
+          ],
+          "answer": 0
+        },
+        {
+          "en": "What danger came to the village near Govardhana?",
+          "te": "గోవర్ధన పర్వతం దగ్గరి గ్రామానికి ఏ ప్రమాదం వచ్చింది?",
+          "hi": "गोवर्धन के पास के गाँव पर कौन-सा संकट आया?",
+          "options": [
+            {
+              "en": "A forest fire",
+              "te": "అడవిలో మంటలు",
+              "hi": "जंगल की आग"
+            },
+            {
+              "en": "An earthquake",
+              "te": "భూకంపం",
+              "hi": "भूकंप"
+            },
+            {
+              "en": "Heavy rain",
+              "te": "భారీ వర్షం",
+              "hi": "भारी वर्षा"
+            },
+            {
+              "en": "A long drought",
+              "te": "దీర్ఘకాల కరువు",
+              "hi": "लंबा सूखा"
+            }
+          ],
+          "answer": 2
+        },
+        {
+          "en": "How did Krishna give shelter to the villagers?",
+          "te": "కృష్ణుడు గ్రామస్థులకు ఎలా ఆశ్రయం కల్పించాడు?",
+          "hi": "कृष्ण ने गाँव वालों को आश्रय कैसे दिया?",
+          "options": [
+            {
+              "en": "He lifted Govardhana Hill",
+              "te": "గోవర్ధన పర్వతాన్ని ఎత్తాడు",
+              "hi": "उन्होंने गोवर्धन पर्वत उठाया"
+            },
+            {
+              "en": "He built a stone wall",
+              "te": "రాతి గోడ కట్టాడు",
+              "hi": "उन्होंने पत्थर की दीवार बनाई"
+            },
+            {
+              "en": "He took them across a river",
+              "te": "వారిని నది దాటించాడు",
+              "hi": "उन्हें नदी पार कराई"
+            },
+            {
+              "en": "He made a big boat",
+              "te": "పెద్ద పడవ తయారు చేశాడు",
+              "hi": "उन्होंने बड़ी नाव बनाई"
+            }
+          ],
+          "answer": 0
+        },
+        {
+          "en": "Why did the people under Govardhana Hill stay calm?",
+          "te": "గోవర్ధన పర్వతం కింద ఉన్న ప్రజలు ఎందుకు ప్రశాంతంగా ఉన్నారు?",
+          "hi": "गोवर्धन पर्वत के नीचे लोग शांत क्यों रहे?",
+          "options": [
+            {
+              "en": "The rain stopped at once",
+              "te": "వర్షం వెంటనే ఆగిపోయింది",
+              "hi": "वर्षा तुरंत रुक गई"
+            },
+            {
+              "en": "They were all asleep",
+              "te": "అందరూ నిద్రపోతున్నారు",
+              "hi": "सब सो रहे थे"
+            },
+            {
+              "en": "Nobody was left alone",
+              "te": "ఎవరూ ఒంటరిగా లేరు",
+              "hi": "कोई अकेला नहीं था"
+            },
+            {
+              "en": "They could not hear the rain",
+              "te": "వారికి వర్షం శబ్దం వినిపించలేదు",
+              "hi": "उन्हें वर्षा सुनाई नहीं दे रही थी"
+            }
+          ],
+          "answer": 2
+        }
+      ]
     }
   ]
 }
