@@ -38,58 +38,92 @@
   // The redesigned dashboard no longer has the legacy tradePerformanceGrid ID.
   // Gate loading on the actual dashboard container so the API request always runs.
   const performancePanel = document.querySelector('.digital-performance');
+  const performanceMarkets = {
+    nifty:{href:'nifty.html',en:'Nifty',te:'నిఫ్టీ',hi:'निफ्टी'},
+    'bank-nifty':{href:'bank-nifty.html',en:'Bank Nifty',te:'బ్యాంక్ నిఫ్టీ',hi:'बैंक निफ्टी'},
+    sensex:{href:'sensex.html',en:'Sensex',te:'సెన్సెక్స్',hi:'सेंसेक्स'},
+    stocks:{href:'stocks.html',en:'Stocks',te:'స్టాక్స్',hi:'स्टॉक्स'},
+    bitcoin:{href:'bitcoin.html',en:'Bitcoin',te:'బిట్‌కాయిన్',hi:'बिटकॉइन'},
+    gold:{href:'gold.html',en:'Gold',te:'బంగారం',hi:'सोना'},
+    'crude-oil':{href:'crude-oil.html',en:'Crude Oil',te:'ముడి చమురు',hi:'कच्चा तेल'}
+  };
+  const performanceGroups = [
+    {key:'indian',en:'Indian markets',te:'భారత మార్కెట్లు',hi:'भारतीय बाज़ार'},
+    {key:'global',en:'Global markets',te:'ప్రపంచ మార్కెట్లు',hi:'वैश्विक बाज़ार'}
+  ];
+  const performanceBands = [
+    {key:'profit_5_10k',label:'₹5K–10K'},
+    {key:'profit_10_15k',label:'₹10K–15K'},
+    {key:'profit_15_20k',label:'₹15K–20K'}
+  ];
+  // The API counts every trade in exactly one of these results. "profit" adds up the three bands.
+  const performanceResults = [
+    {key:'active',en:'Running',te:'యాక్టివ్',hi:'सक्रिय'},
+    {key:'target_hit_closed',en:'Target hit',te:'టార్గెట్ హిట్',hi:'लक्ष्य पूरा'},
+    {key:'profit',en:'Closed in profit',te:'లాభంతో క్లోజ్డ్',hi:'लाभ में बंद'},
+    {key:'trade_closed',en:'Closed',te:'క్లోజ్డ్',hi:'बंद'},
+    {key:'early_exit',en:'Exited early',te:'ముందుగానే ఎగ్జిట్',hi:'समय से पहले निकास'},
+    {key:'stop_loss',en:'Stop loss',te:'స్టాప్ లాస్',hi:'स्टॉप लॉस'}
+  ];
+  function performanceCount(counts, key) {
+    if (key === 'profit') return performanceBands.reduce((sum, band) => sum + performanceCount(counts, band.key), 0);
+    const value = Number(counts?.[key]);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  }
+  // One bar per market. Bars share one scale, so a longer bar always means more trades.
+  function renderTradePerformance(data) {
+    const language = currentLanguage;
+    const number = value => value.toLocaleString(language === 'te' ? 'te-IN' : language === 'hi' ? 'hi-IN' : 'en-IN');
+    const totals = data.totals || {};
+    const markets = (Array.isArray(data.categories) ? data.categories : []).filter(item => performanceMarkets[item.category]);
+    const largest = Math.max(1, ...markets.map(item => performanceCount(item, 'total_trades')));
+    const noTrades = language === 'te' ? 'ఇంకా ట్రేడ్లు లేవు' : language === 'hi' ? 'अभी कोई ट्रेड नहीं' : 'No trades yet';
+    const legend = performanceResults
+      .filter(result => performanceCount(totals, result.key) || result.key === 'stop_loss')
+      .map(result => '<li><i class="performance-key is-' + result.key + '" aria-hidden="true"></i><strong>' + number(performanceCount(totals, result.key)) + '</strong> ' + result[language] + '</li>').join('');
+    const row = item => {
+      const market = performanceMarkets[item.category];
+      const total = performanceCount(item, 'total_trades');
+      const parts = performanceResults.map(result => ({ result, count: performanceCount(item, result.key) })).filter(part => part.count);
+      const summary = market[language] + ': ' + (total ? number(total) + ' (' + parts.map(part => part.result[language] + ' ' + number(part.count)).join(', ') + ')' : noTrades);
+      const bar = total
+        ? '<span class="performance-bar" style="width:' + (total / largest * 100).toFixed(2) + '%">' + parts.map(part => '<span class="performance-part is-' + part.result.key + '" style="flex-grow:' + part.count + '" title="' + part.result[language] + ': ' + number(part.count) + '"><b>' + number(part.count) + '</b></span>').join('') + '</span>'
+        : '<span class="performance-none">' + noTrades + '</span>';
+      return '<a class="performance-row" href="' + market.href + '" aria-label="' + summary + '"><span class="performance-market">' + market[language] + '</span><span class="performance-track">' + bar + '</span><span class="performance-total">' + (total ? number(total) : '') + '</span></a>';
+    };
+    const groups = performanceGroups.map(group => {
+      const rows = markets.filter(item => item.group === group.key).map(row).join('');
+      return rows ? '<h2 class="performance-group">' + group[language] + '</h2>' + rows : '';
+    }).join('');
+    if (!groups) return '';
+    const all = number(performanceCount(totals, 'total_trades'));
+    const caption = language === 'te' ? 'ప్రతి బార్ ప్రచురించిన ట్రేడ్ల సంఖ్యను చూపిస్తుంది. చివరి సంఖ్య ఆ మార్కెట్ మొత్తం; అన్నీ కలిపి ' + all + '.'
+      : language === 'hi' ? 'हर बार दिखाता है कि कितने ट्रेड प्रकाशित हुए। आख़िर की संख्या उस मार्केट का कुल है; सब मिलाकर ' + all + '।'
+      : 'Each bar shows how many trades were posted. The number at the end is the total, ' + all + ' in all.';
+    const bands = performanceBands.filter(band => performanceCount(totals, band.key)).map(band => band.label + ': ' + number(performanceCount(totals, band.key))).join(', ');
+    const profitLine = bands ? '<p class="performance-caption">' + performanceResults[2][language] + ' (' + bands + ')</p>' : '';
+    return '<ul class="performance-legend">' + legend + '</ul>' + groups + profitLine + '<p class="performance-caption">' + caption + '</p>';
+  }
   async function loadTradePerformance() {
     if (!performancePanel) return;
+    const chart = document.getElementById('tradePerformanceChart');
     const updated = document.getElementById('tradePerformanceUpdated');
+    const showMessage = text => {
+      if (!chart) return;
+      const message = document.createElement('p');
+      message.className = 'performance-message';
+      message.textContent = text;
+      chart.replaceChildren(message);
+    };
     try {
       const response = await fetch(PERFORMANCE_API);
       if (!response.ok) throw new Error('Trading performance unavailable');
-      const data = await response.json();
-      const rows = document.getElementById('tradePerformanceRows');
-      const totals = data.totals || {};
-      const categories = Array.isArray(data.categories) ? data.categories : [];
-      const keys = ['total_trades','active','profit_5_10k','profit_10_15k','profit_15_20k','target_hit_closed','stop_loss','trade_closed','early_exit'];
-      const names = {
-        nifty:{en:'Nifty',te:'నిఫ్టీ',hi:'निफ्टी'},
-        'bank-nifty':{en:'Bank Nifty',te:'బ్యాంక్ నిఫ్టీ',hi:'बैंक निफ्टी'},
-        sensex:{en:'Sensex',te:'సెన్సెక్స్',hi:'सेंसेक्स'},
-        stocks:{en:'Stocks',te:'స్టాక్స్',hi:'स्टॉक्स'},
-        bitcoin:{en:'Bitcoin',te:'బిట్‌కాయిన్',hi:'बिटकॉइन'},
-        gold:{en:'Gold',te:'బంగారం',hi:'सोना'},
-        'crude-oil':{en:'Crude Oil',te:'ముడి చమురు',hi:'कच्चा तेल'}
-      };
-      const groups = [
-        {key:'indian',label:{en:'INDIAN MARKETS',te:'భారత మార్కెట్లు',hi:'भारतीय बाज़ार'}},
-        {key:'global',label:{en:'GLOBAL MARKETS',te:'ప్రపంచ మార్కెట్లు',hi:'वैश्विक बाज़ार'}}
-      ];
-      const number=(value)=>Number(value||0).toLocaleString(currentLanguage==='te'?'te-IN':currentLanguage==='hi'?'hi-IN':'en-IN');
-      // On phones each row is a small card, so every value carries its column name (see styles.css).
-      // is-zero is hidden on phones; is-empty is only shown quietly on laptops.
-      const labels=Array.from(document.querySelectorAll('.performance-table thead th:not([colspan])')).slice(1).map(th=>th.dataset[currentLanguage]||th.dataset.en);
-      const escapeAttribute=text=>String(text||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;');
-      const cell=(value,kind,column)=>'<td class="'+kind+(Number(value)?'':column>1?' is-empty is-zero':' is-empty')+'" data-label="'+escapeAttribute(labels[column])+'">'+number(value)+'</td>';
-      const html=groups.map(group=>{
-        const subset=categories.filter(item=>item.group===group.key);
-        if(!subset.length)return '';
-        return '<tr class="performance-group-row"><th colspan="10">'+group.label[currentLanguage]+'</th></tr>'+
-          subset.map(item=>{
-            const name=names[item.category]?.[currentLanguage]||item.name;
-            const href={'nifty':'nifty.html','bank-nifty':'bank-nifty.html','sensex':'sensex.html','stocks':'stocks.html','bitcoin':'bitcoin.html','gold':'gold.html','crude-oil':'crude-oil.html'}[item.category];
-            if(!href)return '';
-            return '<tr><th scope="row"><a class="performance-page-link" href="'+href+'">'+name+' <span aria-hidden="true">↗</span></a></th>'+
-              cell(item.total_trades,'',0)+cell(item.active,'active-value',1)+
-              cell(item.profit_5_10k,'profit-value',2)+cell(item.profit_10_15k,'profit-value',3)+
-              cell(item.profit_15_20k,'profit-value',4)+cell(item.target_hit_closed,'closed-value',5)+
-              cell(item.stop_loss,'loss-value',6)+cell(item.trade_closed,'closed-value',7)+cell(item.early_exit,'early-value',8)+'</tr>';
-          }).join('');
-      }).join('');
-      if(rows)rows.innerHTML=html||'<tr><td colspan="10" class="performance-loading">No published trade data yet.</td></tr>';
-      const totalRow=document.getElementById('tradePerformanceTotals');
-      if(totalRow)totalRow.innerHTML='<tr><th scope="row">'+(currentLanguage==='te'?'మొత్తం':currentLanguage==='hi'?'कुल':'TOTAL')+'</th>'+keys.map((key,index)=>cell(totals[key],index===1?'active-value':index>=2&&index<=5?'profit-value':index===6?'loss-value':index===7?'closed-value':index===8?'early-value':'',index)).join('')+'</tr>';
+      const html = renderTradePerformance(await response.json());
+      if (html && chart) chart.innerHTML = html;
+      else showMessage(currentLanguage === 'te' ? 'ఇంకా ప్రచురించిన ట్రేడ్లు లేవు.' : currentLanguage === 'hi' ? 'अभी कोई प्रकाशित ट्रेड नहीं है।' : 'No published trades yet.');
       if (updated) updated.textContent = (currentLanguage === 'te' ? 'చివరి అప్‌డేట్: ' : currentLanguage === 'hi' ? 'अंतिम अपडेट: ' : 'Updated: ') + new Date().toLocaleTimeString(currentLanguage === 'te' ? 'te-IN' : currentLanguage === 'hi' ? 'hi-IN' : 'en-AE', { hour: '2-digit', minute: '2-digit' });
     } catch (error) {
-      const rows=document.getElementById('tradePerformanceRows');
-      if(rows)rows.innerHTML='<tr><td colspan="10" class="performance-loading">'+(currentLanguage==='te'?'నివేదిక తాత్కాలికంగా అందుబాటులో లేదు':currentLanguage==='hi'?'रिपोर्ट अस्थायी रूप से उपलब्ध नहीं है':'Report temporarily unavailable')+'</td></tr>';
+      showMessage(currentLanguage === 'te' ? 'నివేదిక తాత్కాలికంగా అందుబాటులో లేదు' : currentLanguage === 'hi' ? 'रिपोर्ट अस्थायी रूप से उपलब्ध नहीं है' : 'Report temporarily unavailable');
       if (updated) updated.textContent = currentLanguage === 'te' ? 'నివేదిక అందుబాటులో లేదు' : currentLanguage === 'hi' ? 'रिपोर्ट उपलब्ध नहीं है' : 'Report temporarily unavailable';
     }
   }

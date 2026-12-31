@@ -745,34 +745,11 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
 .performance-active-display strong{color:#17608e}
 .performance-profit-display{background:linear-gradient(135deg,#eff9f1,#e0f3e6)!important;border-color:#c3e0cc!important}
 .performance-profit-display strong{color:#147442}
-.performance-table-wrap{width:100%;overflow-x:auto;border:1px solid #dce6df;border-radius:11px;background:#fff}
-.performance-table{width:100%;min-width:920px;border-collapse:separate;border-spacing:0;font-size:12px;font-variant-numeric:tabular-nums}
-.performance-table th,.performance-table td{padding:12px 10px;border-bottom:1px solid #edf0ed;text-align:right;white-space:nowrap}
-.performance-table thead th{position:sticky;top:0;background:#173f30;color:#fff;font-size:10px;letter-spacing:.025em}
-.performance-table thead th:first-child,.performance-table tbody th,.performance-table tfoot th{text-align:left}
-.performance-table thead th:first-child{border-radius:10px 0 0 0}
-.performance-table thead th:last-child{border-radius:0 10px 0 0}
-.performance-table tbody tr:not(.performance-group-row):hover{background:#f5faf6}
-.performance-table tbody th{font-weight:700;color:#234b37}
-.performance-page-link{display:inline-flex;align-items:center;gap:7px;color:#175b3c;text-decoration:none;font-weight:800}
-.performance-page-link:hover{text-decoration:underline;color:#0b8b53}
-.performance-page-link span{font-size:11px;color:#7d9b89}
-.performance-table .active-value{color:#17618e;background:#f1f7fc;font-weight:800}
-.performance-table .profit-value{color:#137344;background:#f0f8f2;font-weight:800}
-.performance-table .loss-value{color:#bd3838;background:#fff3f2;font-weight:800}
-.performance-table .closed-value{color:#59636c;font-weight:800}
-.performance-table .early-value{color:#b36b12;background:#fff8ed;font-weight:800}
-.performance-table .performance-group-row th{padding:9px 10px;background:#edf4ef;color:#567064;text-align:left;font-size:10px;letter-spacing:.12em}
-.performance-table tfoot th,.performance-table tfoot td{background:#eaf3ed;border-bottom:0;color:#163f2e;font-weight:900}
-.performance-table tfoot th{letter-spacing:.07em}
-.performance-loading{text-align:center!important;color:#77847b!important;padding:22px!important}
 @media(max-width:760px){
  .performance-summary-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
  .performance-summary-strip>div{min-height:69px;padding:9px 8px}
  .performance-summary-strip small{font-size:8px;line-height:1.3}
  .performance-summary-strip strong{font-size:23px}
- .performance-table{min-width:900px}
- .performance-table th,.performance-table td{padding:10px 8px}
 }
 
 
@@ -800,16 +777,6 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
     gap: 16px;
     margin-top: 22px;
     margin-bottom: 20px;
-  }
-  .digital-performance .performance-table-wrap {
-    min-height: clamp(420px, calc(100vh - 340px), 650px);
-  }
-  .digital-performance .performance-table {
-    height: 100%;
-  }
-  .digital-performance .performance-table th,
-  .digital-performance .performance-table td {
-    padding: 16px 14px;
   }
   .home-dashboard-grid > .market-dashboard {
     min-width: 0;
@@ -842,9 +809,6 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
     min-height: calc(100vh - 48px);
     padding: clamp(24px, 2.2vw, 34px);
   }
-  .digital-performance .performance-table-wrap {
-    min-height: clamp(500px, calc(100vh - 260px), 820px);
-  }
   .digital-performance .dashboard-section-heading h1 {
     font-size: clamp(30px, 2.4vw, 42px);
     line-height: 1.15;
@@ -862,25 +826,6 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
   .digital-performance .performance-summary-strip strong {
     font-size: clamp(34px, 2.5vw, 42px);
   }
-  .digital-performance .performance-table {
-    font-size: 14px;
-  }
-  .digital-performance .performance-table thead th {
-    font-size: 13px;
-  }
-  .digital-performance .performance-table th,
-  .digital-performance .performance-table td {
-    padding: 18px 16px;
-  }
-  .digital-performance .performance-table .performance-group-row th {
-    font-size: 12px;
-  }
-  .digital-performance .performance-page-link {
-    font-size: 15px;
-  }
-  .digital-performance .performance-page-link span {
-    font-size: 13px;
-  }
 }
 @media (min-width: 1000px) and (max-width: 1200px) {
   .home-dashboard-grid {
@@ -895,12 +840,6 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
   .digital-performance .dashboard-section-heading p {
     font-size: 14px;
   }
-  .digital-performance .performance-table {
-    font-size: 13px;
-  }
-  .digital-performance .performance-table thead th {
-    font-size: 12px;
-  }
 }
 @media (max-width: 760px) {
   .digital-performance .performance-summary-strip small {
@@ -909,36 +848,43 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
   .digital-performance .performance-summary-strip strong {
     font-size: 25px;
   }
-  .digital-performance .performance-table th,
-  .digital-performance .performance-table td {
-    padding: 12px 10px;
-  }
 }
 
 
-/* Phones: the ten-column table becomes one short card per market, so nothing is hidden
-   off the right edge. Results that are zero are left out of the card. */
-@media (max-width: 760px) {
-  .digital-performance .performance-table-wrap{overflow:visible}
-  .digital-performance .performance-table{display:block;min-width:0}
-  .digital-performance .performance-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .digital-performance .performance-table tbody,.digital-performance .performance-table tfoot{display:block}
-  .digital-performance .performance-table tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:9px 10px;border-bottom:1px solid #edf0ed}
-  .digital-performance .performance-table tr>th,.digital-performance .performance-table tr>td{padding:0;border:0;background:transparent}
-  .digital-performance .performance-table tr>th{flex:1 1 calc(100% - 190px);min-width:0;white-space:normal}
-  .digital-performance .performance-table tr>td{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:999px;background:#f1f4f2;font-weight:800}
-  .digital-performance .performance-table tr>td::before{content:attr(data-label);color:#53665b;font-size:11px;font-weight:600}
-  .digital-performance .performance-table tr>td.performance-loading{display:block;flex:1 1 100%;background:transparent}
-  .digital-performance .performance-table tr>td.performance-loading::before{content:none}
-  .digital-performance .performance-table tr>td.is-zero{display:none}
-  .digital-performance .performance-table tr>td.active-value{background:#e8f1f9}
-  .digital-performance .performance-table tr>td.profit-value{background:#e6f4ea}
-  .digital-performance .performance-table tr>td.loss-value{background:#fdeceb}
-  .digital-performance .performance-table tr>td.early-value{background:#fff1dc}
-  .digital-performance .performance-table .performance-group-row{padding:7px 10px;background:#edf4ef}
-  .digital-performance .performance-table .performance-group-row th{flex:1 1 100%;padding:0}
-  .digital-performance .performance-table tfoot tr{border-bottom:0;background:#eaf3ed}
-  .digital-performance .performance-page-link{min-height:32px}
+/* Trading Performance chart: one bar per market, coloured by how its trades stand. */
+.performance-chart{font-variant-numeric:tabular-nums}
+.performance-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:4px 0 8px;padding:0;list-style:none;color:var(--ink);font-size:16px}
+.performance-legend li{display:flex;align-items:center;gap:7px}
+.performance-legend strong{font-size:19px}
+.performance-key{flex:none;width:12px;height:12px;border-radius:3px}
+.performance-chart .is-active{background:#2a6fbb}
+.performance-chart .is-target_hit_closed{background:#187f49}
+.performance-chart .is-profit{background:#8260bb}
+.performance-chart .is-trade_closed{background:#66756e}
+.performance-chart .is-early_exit{background:#d08a12}
+.performance-part.is-early_exit{color:#2b1b00}
+.performance-chart .is-stop_loss{background:#c23b3b}
+.performance-group{margin:20px 0 9px;color:var(--navy);font-size:17px;font-weight:700}
+.performance-legend+.performance-group{margin-top:12px}
+.performance-row{display:grid;grid-template-columns:92px minmax(0,1fr) auto;align-items:center;gap:9px;min-height:50px;border-top:1px solid #e3ebe6;color:var(--ink);text-decoration:none}
+.performance-market{color:#175b3c;font-size:15px;font-weight:700}
+.performance-row:hover .performance-market{text-decoration:underline}
+.performance-row:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.performance-track{display:flex;align-items:center;min-height:32px}
+.performance-bar{display:flex;gap:2px;height:32px;min-width:6px}
+.performance-part{flex:1 1 0;min-width:2px;display:grid;place-items:center;overflow:hidden;border-radius:2px;container-type:inline-size;color:#fff;font-size:15px}
+.performance-part:last-child{border-radius:2px 5px 5px 2px}
+@container (max-width:21px){.performance-part b{display:none}}
+.performance-none{color:#5a6a63;font-size:15px}
+.performance-total{min-width:24px;text-align:right;font-size:19px;font-weight:700}
+.performance-caption{margin:14px 0 0;color:#5a6a63;font-size:14px;line-height:1.5}
+.performance-caption+.performance-caption{margin-top:4px}
+.performance-message{margin:0;padding:60px 12px;text-align:center;color:#5a6a63;font-size:15px}
+@media (min-width:761px){
+  .performance-legend{gap:10px 26px}
+  .performance-row{grid-template-columns:130px minmax(0,1fr) auto;gap:14px}
+  .performance-market{font-size:17px}
+  .performance-total{min-width:36px}
 }
 
 
@@ -982,37 +928,9 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
 }
 
 
-/* Laptop and tablet: all ten columns fit without sideways scrolling, zeros stay quiet
-   and only real results carry colour. Phones keep the cards above. */
+/* Laptop and tablet: the panel ends at its content and the notes are easy to read. */
 @media (min-width:761px){
   .home-dashboard-grid>.digital-performance{align-self:start;min-height:0}
-  .digital-performance .performance-table-wrap{min-height:0}
-  .digital-performance .performance-table{height:auto;min-width:0;table-layout:fixed;font-size:16px}
-  .digital-performance .performance-market-column{width:17%}
-  .digital-performance .performance-table th,.digital-performance .performance-table td{height:56px;padding:4px 6px;box-sizing:border-box;text-align:center}
-  .digital-performance .performance-table tr>th:first-child:not(.profit-col){padding-left:16px;text-align:left}
-  .digital-performance .performance-table thead th{position:static;height:auto;padding:9px 5px;font-size:12px;line-height:1.3;letter-spacing:0;white-space:normal;vertical-align:middle}
-  .digital-performance .performance-table thead th:first-child,.digital-performance .performance-table thead th:last-child{border-radius:0}
-  .digital-performance .performance-table thead th.profit-col{text-align:center;white-space:nowrap}
-  .digital-performance .performance-table thead .performance-column-group{padding:8px 5px;border-bottom:1px solid rgba(255,255,255,.22);border-left:1px solid rgba(255,255,255,.22);font-size:13px}
-  .digital-performance .performance-table thead tr:last-child th:nth-child(1),.digital-performance .performance-table thead tr:last-child th:nth-child(4){border-left:1px solid rgba(255,255,255,.22)}
-  .digital-performance .performance-table td:nth-child(4),.digital-performance .performance-table td:nth-child(7){border-left:1px solid #dfe8e2}
-  .digital-performance .performance-table .performance-group-row th{height:36px;padding:4px 16px;font-size:12px}
-  .digital-performance .performance-table tr>td{background:transparent;color:#173f30;font-weight:800}
-  .digital-performance .performance-table tr>td.active-value{color:#17618e}
-  .digital-performance .performance-table tr>td.profit-value{color:#137344}
-  .digital-performance .performance-table tr>td.loss-value{color:#b03030}
-  .digital-performance .performance-table tr>td.early-value{color:#8a5008}
-  .digital-performance .performance-table tr>td.active-value:not(.is-empty){background:#e8f1f9}
-  .digital-performance .performance-table tr>td.profit-value:not(.is-empty),.digital-performance .performance-table tr>td:nth-child(7):not(.is-empty){background:#e2f3e7;color:#137344}
-  .digital-performance .performance-table tr>td.loss-value:not(.is-empty){background:#fdeceb}
-  .digital-performance .performance-table tr>td.early-value:not(.is-empty){background:#fff1dc}
-  .digital-performance .performance-table tr>td.is-empty{color:#6f7d74;font-weight:400}
-  .digital-performance .performance-table tr>td.performance-loading{height:160px}
-  .digital-performance .performance-table tfoot th,.digital-performance .performance-table tfoot td{border-top:2px solid #348361}
-  .digital-performance .performance-table tfoot td:not(.active-value):not(.profit-value):not(.loss-value):not(.early-value),.digital-performance .performance-table tfoot td.is-empty{background:#eaf3ed}
-  .digital-performance .performance-table tfoot td.is-empty{color:#5a6a60}
-  .digital-performance .performance-page-link{font-size:16px}
   .digital-performance .performance-footnote{font-size:13px}
   .digital-performance .visitor-note{padding:18px 20px}
   .digital-performance .visitor-note h2{font-size:18px}
@@ -1020,16 +938,6 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
   .digital-performance .visitor-note strong{font-size:15px}
   .digital-performance .visitor-note small{font-size:13px}
 }
-@media (min-width:761px) and (max-width:1200px){
-  .digital-performance .performance-table thead th{padding:8px 3px;font-size:11px}
-  .digital-performance .performance-table thead th.profit-col{padding:8px 0;font-size:10.5px}
-  .digital-performance .performance-table thead .performance-column-group{font-size:12px}
-  .digital-performance .performance-table tr>th:first-child:not(.profit-col){padding-left:8px;padding-right:2px}
-  .digital-performance .performance-market-column{width:18%}
-  .digital-performance .performance-page-link{gap:3px;font-size:14px}
-}
-
-
 /* Desktop, laptop and tablet header: the logo keeps its own width and the menu,
    Subscribe button and language buttons wrap onto a second line when they do not
    fit, instead of squeezing the logo to nothing or widening the page. */
