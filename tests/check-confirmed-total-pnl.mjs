@@ -25,6 +25,6 @@ assert.doesNotMatch(readRoute, /env\.DB/, "the pre-read route makes no D1 querie
 assert.match(readRoute, /fetchTradeScreenshotDataUrl/, "only the site's own uploaded screenshots can be read");
 assert.match(admin, /trade_pnl_confirmed:totalPnlTouched&&rawDisplayValue!==""/, "Admin marks a value confirmed only when it was read or typed in this edit");
 assert.match(admin, /Total P&L is empty\. Click \\"Read from screenshot\\" or type it/, "publishing with an empty box asks once first");
-assert.match(admin, /readTotalPnlFromScreenshot\(\);\s*\}catch/, "uploading a screenshot starts the read");
+assert.match(admin, /if\(inserted\.length&&\(needsTotalPnl\(\)[^\n]*readTotalPnlFromScreenshot\(\);\n\}/, "uploading a screenshot starts the read");
 
 console.log("Confirmed Total P&L tests passed.");
