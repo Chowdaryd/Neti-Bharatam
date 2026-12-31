@@ -64,9 +64,10 @@
       ];
       const number=(value)=>Number(value||0).toLocaleString(currentLanguage==='te'?'te-IN':currentLanguage==='hi'?'hi-IN':'en-IN');
       // On phones each row is a small card, so every value carries its column name (see styles.css).
-      const labels=Array.from(document.querySelectorAll('.performance-table thead th')).slice(1).map(th=>th.dataset[currentLanguage]||th.dataset.en);
+      // is-zero is hidden on phones; is-empty is only shown quietly on laptops.
+      const labels=Array.from(document.querySelectorAll('.performance-table thead th:not([colspan])')).slice(1).map(th=>th.dataset[currentLanguage]||th.dataset.en);
       const escapeAttribute=text=>String(text||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;');
-      const cell=(value,kind,column)=>'<td class="'+kind+(column>1&&!Number(value)?' is-zero':'')+'" data-label="'+escapeAttribute(labels[column])+'">'+number(value)+'</td>';
+      const cell=(value,kind,column)=>'<td class="'+kind+(Number(value)?'':column>1?' is-empty is-zero':' is-empty')+'" data-label="'+escapeAttribute(labels[column])+'">'+number(value)+'</td>';
       const html=groups.map(group=>{
         const subset=categories.filter(item=>item.group===group.key);
         if(!subset.length)return '';
