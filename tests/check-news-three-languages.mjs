@@ -13,7 +13,7 @@ globalThis.fetch = async input => {
   return new Response("{}", { status: 503 });
 };
 const worker = await import(new URL("../cloudflare-worker.js", import.meta.url));
-const { splitSentences, numbersMatch, endAtSentence, newsExcerpt, htmlToPibText, translateTextToLanguage, syncPibNews, syncGlobalNews } = worker;
+const { splitSentences, numbersMatch, unitsMatch, newsSecondRegions, endAtSentence, newsExcerpt, htmlToPibText, translateTextToLanguage, syncPibNews, syncGlobalNews } = worker;
 
 // 1. Sentences: abbreviations do not end one; long and cut-off texts end on a whole one.
 assert.deepEqual(splitSentences("Dr. Rao paid Rs. 500 to M/s. A.B. Ltd. on Monday. He left at 5 p.m. for Delhi. Done."),
@@ -30,6 +30,11 @@ assert.ok(numbersMatch("3 people paid Rs 16,800, up 5.2%", "ముగ్గు�
 assert.ok(!numbersMatch("Rates rose 5%", "రేట్లు పెరిగాయి"));
 assert.ok(!numbersMatch("Paid Rs 16,800", "రూ.16,900"));
 assert.ok(!numbersMatch("No amount", "రూ.50"));
+assert.ok(!unitsMatch("about $9.4 million", "సుమారు 9.4 లక్షల డాలర్లు"));
+assert.ok(!unitsMatch("about $9.4 million", "लगभग 9.4 लाख डॉलर"));
+assert.ok(unitsMatch("$185 billion and 25 million tonnes", "185 अरब डॉलर और 25 मिलियन टन"));
+assert.ok(unitsMatch("Rs 2 lakh crore, Rs 85,000 crore", "రూ.2 లక్షల కోట్లు, రూ.85,000 కోట్లు"));
+assert.ok(unitsMatch("Rs 2.5 crore for 3 people", "2.5 करोड़ रुपये 3 लोगों के लिए"));
 
 // 3. The whole PIB page is one <form>; its paragraphs must be kept.
 const pibPage = (id, body) => `<html><body><form id="form1"><script>x()</script><h1>Title</h1><div id="PrDateTime">Posted On:\n 26 DEC 2026 7:18PM by PIB Delhi</div>${body}<p>***</p><p>RK/VV/PR</p><p>(Release ID: ${id}) Visitor Counter : 12</p>Read this release in: Hindi</form></body></html>`;
@@ -92,7 +97,7 @@ assert.equal((await syncPibNews(env, midnight)).published, 1);
 assert.match((await syncPibNews(env, midnight + 60000)).reason, /Enough PIB/);
 assert.equal((await syncPibNews(env, midnight + 80 * 60000)).slug, "pib-901");
 mode = "quota";
-assert.match((await syncPibNews(env, midnight + 6 * 3600000)).reason, /Waiting for the translation/);
+assert.match((await syncPibNews(env, midnight + 6 * 3600000)).reason, /Waiting for the translation service: 4006/);
 assert.equal(news().length, 2, "nothing is published in English only");
 mode = "ok";
 assert.equal((await syncPibNews(env, midnight + 6 * 3600000)).slug, "pib-902", "it is published once the AI answers again");
@@ -134,6 +139,23 @@ calls.indic = 0;
 await run();
 assert.ok(calls.indic <= 1, "after three failures the item costs no more AI");
 assert.equal(news().length, 8);
+
+// The feeds are read every ten minutes; the UAE and the world must still take turns.
+for (const start of [0, 5]) assert.deepEqual([0, 10, 20, 30].map(minute => newsSecondRegions((start + minute) * 60000)[0]), ["world", "uae", "world", "uae"]);
+
+// 7b. A feed that gives only the headline waits behind items with a summary.
+{
+  const run0 = AI.run;
+  AI.run = async (model, input) => { if (!input.text) throw new Error("no editor"); const word = input.target_language === "tel_Telu" ? "వార్త" : "समाचार"; return { translations: input.text.map(text => text.replace(/[A-Za-z]+/g, word)) }; };
+  pages.set("rss/1206578", `<rss><item><title>Village school in Kerala wins national cleanliness prize</title><link>https://www.indiatoday.in/a</link><pubDate>${new Date().toUTCString()}</pubDate><description>Village school in Kerala wins national cleanliness prize</description></item></rss>`);
+  pages.set("india-news-216.rss", feed("www.business-standard.com", ["Engineers finished the new dam wall on Friday evening."]).replace(/story-0/g, "story-15").replace("bridge opens tomorrow", "engineers complete dam wall repairs"));
+  const before = news().length;
+  await run();
+  assert.match(news()[before].title, /engineers complete dam wall repairs/);
+  pages.delete("rss/1206578");
+  sqlite.prepare("DELETE FROM posts WHERE id>?").run(news()[before - 1].id);
+  AI.run = run0;
+}
 
 // 8. With its key, Microsoft Translator does the work and Workers AI is not needed.
 const azure = { calls: 0, status: 200, wrong: false };
