@@ -37,11 +37,11 @@ assert.match(statusPropagation, /WITH RECURSIVE ancestors/);
 assert.doesNotMatch(statusPropagation, /\.all\(\)|\.first\(\)|for\s*\(/, "thread status propagation must not read/loop over posts");
 assert.match(worker, /SELECT status,category,trade_status,body,stock_symbol FROM posts WHERE id=\?/);
 assert.match(worker, /if\(tradeStatus\|\|existingPost\.trade_status\|\|MARKET_TRADE_CATEGORIES\.has\(category\)/, "non-market post edits must not traverse trade threads");
-assert.match(worker, /TOTAL_PNL_MARKET_CATEGORIES = new Set\(\["nifty", "sensex", "bank-nifty", "bitcoin", "gold", "crude-oil"\]\)/);
+assert.match(worker, /TOTAL_PNL_MARKET_CATEGORIES = new Set\(\["nifty", "sensex", "bank-nifty", "bitcoin", "gold", "silver", "copper", "crude-oil"\]\)/);
 assert.doesNotMatch(admin, /scanActiveTradePnlButton|trade-pnl\/backfill/);
-assert.match(worker, /MARKET_TRADE_CATEGORIES = new Set\(\["nifty", "sensex", "bank-nifty", "stocks", "bitcoin", "gold", "crude-oil"\]\)/);
-assert.match(postBrowser, /"bitcoin","gold","crude-oil"\]\.includes\(category\)/, "Global Markets thumbnail performance must be displayed");
-assert.match(admin, /const ok=\["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"\]\.includes\(category\)/);
+assert.match(worker, /MARKET_TRADE_CATEGORIES = new Set\(\["nifty", "sensex", "bank-nifty", "stocks", "bitcoin", "gold", "silver", "copper", "crude-oil"\]\)/);
+assert.match(postBrowser, /"bitcoin","gold","silver","copper","crude-oil"\]\.includes\(category\)/, "Global Markets thumbnail performance must be displayed");
+assert.match(admin, /const ok=\["nifty","stocks","sensex","bank-nifty","bitcoin","gold","silver","copper","crude-oil"\]\.includes\(category\)/);
 assert.match(admin, /tradeDisplayValueField"\)\.style\.display=ok/);
 
 console.log("D1 read guards verified: background polls are throttled and Total P&L runs only on publish events without a full-table scan.");

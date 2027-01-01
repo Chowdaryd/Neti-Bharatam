@@ -110,9 +110,9 @@ function labelFor(article,category){
  const allowedStatuses=["active","trade_closed","completed","target_hit_closed"];
  const latestValueEntry=entries.find(entry=>entry.dataset.tradeDisplayValue!==undefined&&entry.dataset.tradeDisplayValue!=="");
  const rawValue=latestValueEntry?Number(latestValueEntry.dataset.tradeDisplayValue):NaN;const rootEntry=article.querySelector(".nb-original-entry");const stockValue=(key)=>rootEntry?.dataset[key]!==undefined&&rootEntry.dataset[key]!==""?Number(rootEntry.dataset[key]):NaN;const stockPoints=stockValue("stockPoints"),stockPnlAmount=stockValue("stockPnlAmount"),stockChangePercent=stockValue("stockChangePercent"),stockEntryPrice=stockValue("stockEntryPrice"),stockCurrentPrice=stockValue("stockCurrentPrice"),stockQuantity=stockValue("stockQuantity");const showStockPerformance=category==="stocks"&&["active","trade_closed","completed","target_hit_closed","stop_loss","early_exit"].includes(tradeStatus)&&Number.isFinite(stockPoints)&&Number.isFinite(stockPnlAmount)&&Number.isFinite(stockChangePercent);
- const showPerformance=category==="stocks"?showStockPerformance:(allowedStatuses.includes(tradeStatus)&&Number.isFinite(rawValue)&&["nifty","sensex","bank-nifty","bitcoin","gold","crude-oil"].includes(category));
+ const showPerformance=category==="stocks"?showStockPerformance:(allowedStatuses.includes(tradeStatus)&&Number.isFinite(rawValue)&&["nifty","sensex","bank-nifty","bitcoin","gold","silver","copper","crude-oil"].includes(category));
  const tradeDates=Array.from(article.querySelectorAll(".trade-date-details [data-trade-date-type]")).map(el=>(el.textContent||"").trim());
- // Bitcoin, Gold and Crude Oil: global-pnl.js puts the calculated P&L on the thread.
+ // Bitcoin, Gold, Silver, Copper and Crude Oil: global-pnl.js puts the calculated P&L on the thread.
  const globalPnl=!showPerformance&&article.dataset.globalPnl?JSON.parse(article.dataset.globalPnl):null;
  return {globalPnl,title:title||"Update",date:d?(d.textContent||"").trim():"",tradeStatus,tradeDates,performanceValue:showPerformance?(category==="stocks"&&showStockPerformance?stockPoints:rawValue):null,performanceKind:category==="stocks"?"points":"total",stockPnlAmount:showStockPerformance?stockPnlAmount:null,stockChangePercent:showStockPerformance?stockChangePercent:null,stockEntryPrice:Number.isFinite(stockEntryPrice)?stockEntryPrice:null,stockCurrentPrice:Number.isFinite(stockCurrentPrice)?stockCurrentPrice:null,stockQuantity:Number.isFinite(stockQuantity)&&stockQuantity>0?stockQuantity:50};
 }
@@ -150,7 +150,7 @@ new MutationObserver(()=>document.querySelectorAll(".nb-comment-open-button").fo
 // Trading pages split the list into sections. Active trades are always all listed; the
 // other sections show five posts at a time. Every post is already in the page, so
 // changing a page never asks the Worker for anything.
-const sectionCategories=["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"];
+const sectionCategories=["nifty","stocks","sensex","bank-nifty","bitcoin","gold","silver","copper","crude-oil"];
 const sectionPageSize=5;
 const sectionTypes=[
  {key:"active",color:"#16834a",en:"Active trades",te:"యాక్టివ్ ట్రేడ్‌లు",hi:"सक्रिय ट्रेड",statuses:["active"],showAll:true},

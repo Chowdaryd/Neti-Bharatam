@@ -6,7 +6,7 @@ for (const page of ["nifty", "sensex", "bank-nifty", "stocks"]) {
   const html = readFileSync(new URL("../" + page + ".html", import.meta.url), "utf8");
   assert.match(html, /<script src="live-pnl-note\.js[^"]*" defer><\/script>/, page + ".html loads the banner");
 }
-for (const page of ["gold", "bitcoin", "crude-oil"]) {
+for (const page of ["gold", "silver", "copper", "bitcoin", "crude-oil"]) {
   const html = readFileSync(new URL("../" + page + ".html", import.meta.url), "utf8");
   assert.doesNotMatch(html, /live-pnl-note/, page + " has no automatic P&L, so no banner");
 }

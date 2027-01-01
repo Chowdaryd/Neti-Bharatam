@@ -276,7 +276,7 @@ function renderBody(container,source,lightboxGroup){
  if(category==="news") source=cleanPibNewsBody(source);
  source=localizedStoryText(source);
  let lines=String(source||"").split(/\r?\n/);
- if(["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"].includes(category)){
+ if(["nifty","stocks","sensex","bank-nifty","bitcoin","gold","silver","copper","crude-oil"].includes(category)){
   lines=lines.filter(line=>!/^\s*\**Disclaimer:\s*For educational purposes only\.?\s*Not investment advice\.?\**\s*$/i.test(line.trim()));
  }
  let i=0;
@@ -337,14 +337,14 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
    const date=document.createElement("div");date.className="post-date";date.dataset.createdAt=post.created_at||post.updated_at||"";if(post.updated_at&&post.created_at&&post.updated_at!==post.created_at)date.dataset.updatedAt=post.updated_at;date.style.cssText="font-size:.82rem;color:#68776f;margin:0 0 10px";
    const body=document.createElement("div");body.className="post-body";if(translationMissing(post)){const note=document.createElement("p");note.className="nb-translation-note";note.textContent=document.documentElement.lang==="te"?"తెలుగు అనువాదం ఇంకా సిద్ధం కాలేదు; ఇంగ్లీష్‌లో చూపిస్తున్నాం.":"हिंदी अनुवाद अभी तैयार नहीं है; अंग्रेज़ी में दिखाया जा रहा है।";note.style.cssText="margin:0 0 10px;padding:7px 10px;border-radius:7px;background:#fff7e0;color:#6b5000;font-size:.88rem";body.append(note);}renderBody(body,localizedPostField(post,"body"),article);
    entry.append(tag,titleLine,date);const tradeDates=datesThread&&window.NBTradeDates(post,datesThread);if(tradeDates)entry.append(tradeDates);entry.append(body);
-   if(["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"].includes(category)){
+   if(["nifty","stocks","sensex","bank-nifty","bitcoin","gold","silver","copper","crude-oil"].includes(category)){
     const disclaimer=document.createElement("aside");disclaimer.className="post-market-disclaimer";disclaimer.setAttribute("aria-label","Market disclaimer");disclaimer.style.cssText="margin:18px 0 3px;padding:15px 17px;border:1px solid #d7e2d9;border-left:5px solid #c18a22;border-radius:9px;background:#f2f7f3;color:#263b2e;font-size:16px;font-weight:700;line-height:1.7";
     const disclaimerTitle=document.createElement("strong");disclaimerTitle.dataset.en="Market Disclaimer";disclaimerTitle.dataset.te="మార్కెట్ హెచ్చరిక";disclaimerTitle.dataset.hi="बाज़ार संबंधी सूचना";disclaimerTitle.style.cssText="display:block;margin-bottom:7px;color:#244b33;font-size:16px;font-weight:800;letter-spacing:.01em;text-transform:none";
     const disclaimerText=document.createElement("p");disclaimerText.style.cssText="margin:0;color:#263b2e;font-size:16px;font-weight:700;line-height:1.7";
-    disclaimerText.dataset.en=["bitcoin","gold","crude-oil"].includes(category)
+    disclaimerText.dataset.en=["bitcoin","gold","silver","copper","crude-oil"].includes(category)
      ?"This content is shared solely for educational and informational purposes and does not constitute investment advice. Global markets are subject to volatility, currency fluctuations, and financial risks. Always assess the risks independently and prioritise protecting your capital."
      :"This post is for educational and informational purposes only, not investment advice or a trading recommendation. Markets involve risk, and your capital is at risk. Do your own research, follow proper risk management, and never risk money you cannot afford to lose.";
-    const globalMarket=["bitcoin","gold","crude-oil"].includes(category);
+    const globalMarket=["bitcoin","gold","silver","copper","crude-oil"].includes(category);
     disclaimerText.dataset.te=globalMarket?"ఈ సమాచారం విద్య మరియు అవగాహన కోసం మాత్రమే. ఇది పెట్టుబడి సలహా కాదు. ప్రపంచ మార్కెట్లలో హెచ్చుతగ్గులు, కరెన్సీ మార్పులు మరియు ఆర్థిక రిస్క్ ఉంటాయి. రిస్క్‌ను మీరే స్వయంగా అంచనా వేసి, మీ మూలధనాన్ని కాపాడుకోవడానికి ప్రాధాన్యం ఇవ్వండి.":"ఈ పోస్ట్ విద్య మరియు సమాచారం కోసం మాత్రమే. ఇది పెట్టుబడి సలహా లేదా ట్రేడింగ్ సిఫార్సు కాదు. మార్కెట్లలో రిస్క్ ఉంటుంది, మీ మూలధనం నష్టపోయే అవకాశం ఉంది. మీరే స్వయంగా పరిశీలించండి, సరైన రిస్క్ మేనేజ్‌మెంట్ పాటించండి, నష్టపోతే భరించలేని డబ్బును ఎప్పుడూ పెట్టవద్దు.";
     disclaimerText.dataset.hi=globalMarket?"यह सामग्री केवल शिक्षा और जानकारी के लिए है और निवेश सलाह नहीं है। वैश्विक बाज़ारों में उतार-चढ़ाव, मुद्रा में बदलाव और वित्तीय जोखिम होते हैं। जोखिम का आकलन हमेशा स्वयं करें और अपनी पूँजी की सुरक्षा को प्राथमिकता दें।":"यह पोस्ट केवल शिक्षा और जानकारी के लिए है। यह निवेश सलाह या ट्रेडिंग की सिफारिश नहीं है। बाज़ार में जोखिम होता है और आपकी पूँजी जोखिम में रहती है। स्वयं जाँच करें, सही जोखिम प्रबंधन अपनाएँ और ऐसा पैसा कभी न लगाएँ जिसका नुकसान आप सह न सकें।";
     [disclaimerTitle,disclaimerText].forEach(el=>{el.textContent=el.dataset[document.documentElement.lang]||el.dataset.en;});

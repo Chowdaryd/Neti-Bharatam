@@ -35,7 +35,7 @@ assert.equal(accepted("Total P&L", "Total P&L: ₹500", 0.89), null);
 
 
 const screenshot = "![trade](https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/trade.webp)";
-for (const category of ["nifty", "sensex", "bank-nifty", "bitcoin", "gold", "crude-oil"]) {
+for (const category of ["nifty", "sensex", "bank-nifty", "bitcoin", "gold", "silver", "copper", "crude-oil"]) {
   assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category, tradeStatus:"active", body:screenshot}), true, category);
 }
 for (const tradeStatus of ["", "stop_loss", "target_hit_closed", "completed"]) {
@@ -44,7 +44,7 @@ for (const tradeStatus of ["", "stop_loss", "target_hit_closed", "completed"]) {
 for (const category of ["nifty", "sensex", "bank-nifty"]) {
   assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category, tradeStatus:"trade_closed", body:screenshot}), true, category + " Trade closed");
 }
-for (const category of ["bitcoin", "gold", "crude-oil"]) {
+for (const category of ["bitcoin", "gold", "silver", "copper", "crude-oil"]) {
   assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category, tradeStatus:"trade_closed", body:screenshot}), false, category + " must not gain closed-status scans");
 }
 assert.equal(shouldExtractTotalPnlOnPublish({status:"draft", category:"nifty", tradeStatus:"active", body:screenshot}), false);

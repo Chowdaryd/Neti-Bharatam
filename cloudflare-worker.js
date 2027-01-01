@@ -378,6 +378,48 @@ async function fetchCrudeOilQuote() {
     return { value: null, as_on: null, source: null, diagnostics: { status: "unavailable", providers_checked: ["Yahoo Finance query1", "Yahoo Finance query2", "Stooq", "FRED/EIA DCOILWTICO"], errors: failures } };
   }
 }
+// COMEX silver or copper futures. Yahoo's general symbol (SI=F, HG=F) gives the
+// price of the busiest month but daily bars of the nearest, hardly traded one, and
+// comparing the two is about 1% wrong. So the busiest month is read from the general
+// symbol ("Copper Mar 27") and its own price and daily bars (HGH27.CMX) are used.
+const FUTURES_MONTH_CODES = { jan: "F", feb: "G", mar: "H", apr: "J", may: "K", jun: "M", jul: "N", aug: "Q", sep: "U", oct: "V", nov: "X", dec: "Z" };
+async function fetchMetalFuturesQuote(symbol, name) {
+  const failures = [];
+  for (const host of ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]) {
+    const read = async ticker => {
+      const response = await fetch("https://" + host + "/v8/finance/chart/" + encodeURIComponent(ticker) + "?range=1mo&interval=1d", {
+        headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; NetiBharatamMarketFeed/3.0)" },
+        signal: AbortSignal.timeout(4000),
+        cf: { cacheTtl: 300, cacheEverything: true }
+      });
+      if (!response.ok) throw new Error(ticker + " HTTP " + response.status);
+      const result = (await response.json())?.chart?.result?.[0];
+      const value = Number(result?.meta?.regularMarketPrice), time = Number(result?.meta?.regularMarketTime);
+      if (!(value > 0) || !(time > 0)) throw new Error("No valid " + ticker + " price and time");
+      return { result, value, time };
+    };
+    try {
+      const general = await read(symbol + "=F");
+      const month = String(general.result.meta.shortName || "").match(/\b([A-Z][a-z]{2}) (\d{2})$/);
+      const code = month && FUTURES_MONTH_CODES[month[1].toLowerCase()];
+      let quote = general, change = null;
+      if (code) {
+        try {
+          quote = await read(symbol + code + month[2] + ".CMX");
+          change = percentChange(quote.value, yahooPreviousSessionClose(quote.result));
+        } catch (error) {
+          // The price stays; no change is shown instead of a wrong one.
+          console.error(name + " daily change unavailable:", error.message || error);
+        }
+      }
+      return { value: quote.value, change_pct: change, as_on: new Date(quote.time * 1000).toISOString(), source: "Yahoo Finance · COMEX " + name + " futures" + (month ? " (" + month[0] + ")" : ""), diagnostics: { status: "available", provider: host } };
+    } catch (error) {
+      failures.push(host + ": " + (error.message || "request or parse failed"));
+    }
+  }
+  console.error(name + " quote unavailable:", failures.join("; "));
+  return { value: null, change_pct: null, as_on: null, source: null, diagnostics: { status: "unavailable", providers_checked: ["Yahoo Finance query1", "Yahoo Finance query2"], errors: failures } };
+}
 async function fetchLiveMarketPrices() {
   const response = await fetch("https://xaus.com/api/v1/spot?currency=AED&unit=gram", {
     headers: { "Accept": "application/json", "User-Agent": "NetiBharatam-Live-Market-Feed/1.0" },
@@ -391,12 +433,17 @@ async function fetchLiveMarketPrices() {
   if (![gold24Aed, goldUsdOz, bitcoinUsd].every(Number.isFinite) || gold24Aed <= 0 || goldUsdOz <= 0 || bitcoinUsd <= 0) {
     throw new Error("Market price provider returned incomplete price data");
   }
-  const [us10y, crudeOil, bitcoinChange, goldChange] = await Promise.all([
+  const [us10y, crudeOil, bitcoinChange, goldChange, silver, copper] = await Promise.all([
     fetchUs10YearYield(),
     fetchCrudeOilQuote(),
     fetchBitcoinChangePercent(),
-    fetchGoldChangePercent(goldUsdOz, data.price_as_of || data.data_state?.as_of || data.updated_at)
+    fetchGoldChangePercent(goldUsdOz, data.price_as_of || data.data_state?.as_of || data.updated_at),
+    fetchMetalFuturesQuote("SI", "silver"),
+    fetchMetalFuturesQuote("HG", "copper")
   ]);
+  // Silver shows the spot price, like gold. Its day's change is the futures' own move,
+  // because the spot source keeps no daily closes.
+  const silverSpot = Number(data?.silver_usd_oz) > 0 ? Number(data.silver_usd_oz) : null;
   return {
     enabled: true,
     prices: {
@@ -408,10 +455,16 @@ async function fetchLiveMarketPrices() {
       us_10y_yield_as_of: us10y?.as_of ?? null,
       crude_oil_usd_bbl: crudeOil?.value ?? null,
       crude_oil_as_on: crudeOil?.as_on ?? null,
+      silver_usd_oz: silverSpot ?? silver.value,
+      silver_as_on: silverSpot ? data.price_as_of || data.data_state?.as_of || null : silver.as_on,
+      copper_usd_lb: copper.value,
+      copper_as_on: copper.as_on,
       bitcoin_change_24h_pct: bitcoinChange,
       gold_change_pct: goldChange,
       us_10y_yield_change_pct: us10y?.change_pct ?? null,
-      crude_oil_change_pct: crudeOil?.change_pct ?? null
+      crude_oil_change_pct: crudeOil?.change_pct ?? null,
+      silver_change_pct: silver.change_pct,
+      copper_change_pct: copper.change_pct
     },
     data_state: data.data_state || { status: data.stale ? "stale" : "fresh", as_of: data.price_as_of || null },
     price_as_of: data.price_as_of || data.data_state?.as_of || null,
@@ -419,13 +472,17 @@ async function fetchLiveMarketPrices() {
     source: "XAUS spot market data",
     additional_sources: {
       us_10y_yield: us10y?.source || "Unavailable",
-      crude_oil: crudeOil?.source || "Unavailable"
+      crude_oil: crudeOil?.source || "Unavailable",
+      silver: silverSpot ? "XAUS spot silver" : silver.source || "Unavailable",
+      copper: copper.source || "Unavailable"
     },
     market_data_status: {
       us_10y_yield: us10y?.diagnostics || { status: "unavailable", errors: ["No provider result"] },
-      crude_oil: crudeOil?.diagnostics || { status: "unavailable", errors: ["No provider result"] }
+      crude_oil: crudeOil?.diagnostics || { status: "unavailable", errors: ["No provider result"] },
+      silver: silver.diagnostics,
+      copper: copper.diagnostics
     },
-    disclaimer: "Gold and Bitcoin are indicative spot references. US 10-year yield uses the 15-minute-delayed CBOE ^TNX market index when available, with the official daily Treasury par-yield curve and FRED DGS10 as fallbacks. WTI crude is a front-month futures quote when available, with official daily EIA WTI spot as fallback; it is not an MCX quote or a guaranteed Moneycontrol CFD quote."
+    disclaimer: "Gold, Silver and Bitcoin are indicative spot references. Copper is a COMEX futures quote in US dollars per pound. US 10-year yield uses the 15-minute-delayed CBOE ^TNX market index when available, with the official daily Treasury par-yield curve and FRED DGS10 as fallbacks. WTI crude is a front-month futures quote when available, with official daily EIA WTI spot as fallback; it is not an MCX quote or a guaranteed Moneycontrol CFD quote."
   };
 }
 // Per-IP fixed-window rate limiter stored in D1. The IP is hashed with the
@@ -523,7 +580,7 @@ async function writeAuditLog(env, request, session, method, path) {
   }
 }
 function validCategory(value) {
-  return ["nifty","stocks","sensex","bank-nifty","stories","science","maths","career-guidance","bitcoin","gold","crude-oil","news"].includes(value);
+  return ["nifty","stocks","sensex","bank-nifty","stories","science","maths","career-guidance","bitcoin","gold","silver","copper","crude-oil","news"].includes(value);
 }
 // ============================================================
 // 3. IMAGE CLEANUP HELPERS
@@ -1990,8 +2047,8 @@ function latestTradeScreenshotUrl(body) {
   const matches = [...String(body || "").matchAll(/!\[[^\]]*\]\((https:\/\/raw\.githubusercontent\.com\/mad7289\/Neti-Bharatam\/media\/uploads\/[^)\s]+)\)/g)];
   return matches.length ? matches[matches.length - 1][1] : null;
 }
-const MARKET_TRADE_CATEGORIES = new Set(["nifty", "sensex", "bank-nifty", "stocks", "bitcoin", "gold", "crude-oil"]);
-const TOTAL_PNL_MARKET_CATEGORIES = new Set(["nifty", "sensex", "bank-nifty", "bitcoin", "gold", "crude-oil"]);
+const MARKET_TRADE_CATEGORIES = new Set(["nifty", "sensex", "bank-nifty", "stocks", "bitcoin", "gold", "silver", "copper", "crude-oil"]);
+const TOTAL_PNL_MARKET_CATEGORIES = new Set(["nifty", "sensex", "bank-nifty", "bitcoin", "gold", "silver", "copper", "crude-oil"]);
 export function shouldExtractTotalPnlOnPublish({ status, category, tradeStatus, body }) {
   const normalizedStatus = String(tradeStatus || "").toLowerCase();
   const isIndexMarket = ["nifty", "sensex", "bank-nifty"].includes(String(category || ""));
@@ -4098,6 +4155,8 @@ function countMarketTrades(rows) {
     stocks: { name: "Stocks", href: "stocks.html", group: "indian" },
     bitcoin: { name: "Bitcoin", href: "bitcoin.html", group: "global" },
     gold: { name: "Gold", href: "gold.html", group: "global" },
+    silver: { name: "Silver", href: "silver.html", group: "global" },
+    copper: { name: "Copper", href: "copper.html", group: "global" },
     "crude-oil": { name: "Crude Oil", href: "crude-oil.html", group: "global" }
   };
   const makeCounts = () => ({ total_trades: 0, active: 0, profit_5k_plus: 0, profit_5_10k: 0, profit_10_15k: 0, profit_15_20k: 0, target_hit_closed: 0, stop_loss: 0, trade_closed: 0, early_exit: 0 });
@@ -4215,7 +4274,7 @@ export async function buildMarketHighlights(posts, translate = async list => lis
         if (category === "stocks") Object.assign(trade, { entry: number(root.stock_entry_price), change_percent: number(root.stock_change_percent), target: members.map(post => highlightTarget(post.body)).find(Boolean) || null });
         else trade.pnl = number(root.trade_display_value);
         // global-pnl.js reads entry, target and stop loss from the posts, as on the market pages.
-        if (["bitcoin", "gold", "crude-oil"].includes(category)) trade.posts = members.map(post => ({ id: post.id, slug: post.slug, title: post.title, parent_post_id: post.parent_post_id, trade_status: post.trade_status, trade_display_value: post.trade_display_value, created_at: post.created_at, body: String(post.body || "").replace(/!\[[^\]]*\]\([^)]*\)/g, "").slice(0, 1500) }));
+        if (["bitcoin", "gold", "silver", "copper", "crude-oil"].includes(category)) trade.posts = members.map(post => ({ id: post.id, slug: post.slug, title: post.title, parent_post_id: post.parent_post_id, trade_status: post.trade_status, trade_display_value: post.trade_display_value, created_at: post.created_at, body: String(post.body || "").replace(/!\[[^\]]*\]\([^)]*\)/g, "").slice(0, 1500) }));
         return trade;
       }),
       chart: chart ? {
@@ -4556,7 +4615,7 @@ export default {
         if (cached) return cached;
         await ensureTradeStatusSchema(env);
         const result = await env.DB.prepare(
-          "WITH RECURSIVE thread_tree(post_id,root_id) AS (SELECT id,id FROM posts WHERE parent_post_id IS NULL UNION ALL SELECT child.id,thread_tree.root_id FROM posts child JOIN thread_tree ON child.parent_post_id=thread_tree.post_id) SELECT root.id,root.category,COALESCE(NULLIF(root.trade_status,''),MAX(NULLIF(member.trade_status,''))) AS trade_status,COALESCE(root.stock_pnl_amount,root.trade_display_value,0) AS pnl FROM thread_tree JOIN posts root ON root.id=thread_tree.root_id JOIN posts member ON member.id=thread_tree.post_id WHERE root.status='published' AND member.status='published' AND root.category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold','crude-oil') GROUP BY root.id HAVING LOWER(COALESCE(NULLIF(root.trade_status,''),MAX(NULLIF(member.trade_status,'')),'')) NOT IN ('market_view','educational_chart')"
+          "WITH RECURSIVE thread_tree(post_id,root_id) AS (SELECT id,id FROM posts WHERE parent_post_id IS NULL UNION ALL SELECT child.id,thread_tree.root_id FROM posts child JOIN thread_tree ON child.parent_post_id=thread_tree.post_id) SELECT root.id,root.category,COALESCE(NULLIF(root.trade_status,''),MAX(NULLIF(member.trade_status,''))) AS trade_status,COALESCE(root.stock_pnl_amount,root.trade_display_value,0) AS pnl FROM thread_tree JOIN posts root ON root.id=thread_tree.root_id JOIN posts member ON member.id=thread_tree.post_id WHERE root.status='published' AND member.status='published' AND root.category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold','silver','copper','crude-oil') GROUP BY root.id HAVING LOWER(COALESCE(NULLIF(root.trade_status,''),MAX(NULLIF(member.trade_status,'')),'')) NOT IN ('market_view','educational_chart')"
         ).all();
         const payload = countMarketTrades(result.results || []);
         return await writePublicCache(performanceCacheKey, json(payload, 200, allowedOrigin), 60);
@@ -4575,7 +4634,7 @@ export default {
         if (cached) return cached;
         await ensurePostIndexes(env);
         await ensureTradeStatusSchema(env);
-        const result = await env.DB.prepare("SELECT id,slug,title,body,category,trade_status,trade_started_on,trade_closed_on,trade_display_value,stock_entry_price,stock_pnl_amount,stock_change_percent,parent_post_id,created_at FROM posts WHERE status='published' AND category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold','crude-oil')").all();
+        const result = await env.DB.prepare("SELECT id,slug,title,body,category,trade_status,trade_started_on,trade_closed_on,trade_display_value,stock_entry_price,stock_pnl_amount,stock_change_percent,parent_post_id,created_at FROM posts WHERE status='published' AND category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold','silver','copper','crude-oil')").all();
         const payload = await buildMarketHighlights(result.results || [], list => attachPostTranslations(env, list));
         return await writePublicCache(highlightsCacheKey, json({ generated_at: new Date().toISOString(), ...payload }, 200, allowedOrigin), 600);
       } catch (error) {
@@ -4970,7 +5029,7 @@ export default {
           const body = String(data?.body || "").trim();
           const slug = slugify(data?.slug || title);
           const category = String(data?.category || "nifty");
-          const status=data?.status==="draft"?"draft":"published";const allowedTradeStatuses=["","active","target_hit_closed","stop_loss","trade_closed","early_exit","completed","educational_chart","market_view"];let tradeStatus=allowedTradeStatuses.includes(String(data?.trade_status||""))?(String(data?.trade_status||"")||null):null;if(!["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"].includes(category))tradeStatus=null;
+          const status=data?.status==="draft"?"draft":"published";const allowedTradeStatuses=["","active","target_hit_closed","stop_loss","trade_closed","early_exit","completed","educational_chart","market_view"];let tradeStatus=allowedTradeStatuses.includes(String(data?.trade_status||""))?(String(data?.trade_status||"")||null):null;if(!["nifty","stocks","sensex","bank-nifty","bitcoin","gold","silver","copper","crude-oil"].includes(category))tradeStatus=null;
           const parentId = data?.parent_post_id ? getId(data.parent_post_id) : null;
           if (!title || !body || !slug || !validCategory(category)) return json({ error: "Title, body, slug and valid category are required" }, 400, allowedOrigin);
           if (title.length > 200 || body.length > 50000) return json({ error: "Title or body is too long" }, 400, allowedOrigin);
@@ -5046,7 +5105,7 @@ export default {
             const body = String(data?.body || "").trim();
             const slug = slugify(data?.slug || title);
             const category = String(data?.category || "nifty");
-            const status=data?.status==="draft"?"draft":"published";const allowedTradeStatuses=["","active","target_hit_closed","stop_loss","trade_closed","early_exit","completed","educational_chart","market_view"];const rawTradeStatus=allowedTradeStatuses.includes(String(data?.trade_status||""))?(String(data?.trade_status||"")||null):null;const tradeStatus=["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"].includes(category)?rawTradeStatus:null;
+            const status=data?.status==="draft"?"draft":"published";const allowedTradeStatuses=["","active","target_hit_closed","stop_loss","trade_closed","early_exit","completed","educational_chart","market_view"];const rawTradeStatus=allowedTradeStatuses.includes(String(data?.trade_status||""))?(String(data?.trade_status||"")||null):null;const tradeStatus=["nifty","stocks","sensex","bank-nifty","bitcoin","gold","silver","copper","crude-oil"].includes(category)?rawTradeStatus:null;
             const parentId = data?.parent_post_id ? getId(data.parent_post_id) : null;
             if (!title || !body || !slug || !validCategory(category)) return json({ error: "Title, body, slug and valid category are required" }, 400, allowedOrigin);
             if (parentId === id) return json({ error: "A post cannot be its own follow-up" }, 400, allowedOrigin);
@@ -5168,7 +5227,7 @@ export default {
           await ensureAutoApprovalTrackingSchema(env);
           const status = url.searchParams.get("status") || "pending";
           const category = String(url.searchParams.get("category") || "").trim();
-          const validCategories = ["nifty","sensex","bank-nifty","stocks","bitcoin","gold","crude-oil","stories","science","maths","career-guidance","news"];
+          const validCategories = ["nifty","sensex","bank-nifty","stocks","bitcoin","gold","silver","copper","crude-oil","stories","science","maths","career-guidance","news"];
           if (!["pending","approved","rejected","auto-approved"].includes(status)) return json({ error: "Invalid comment status" }, 400, allowedOrigin);
           if (category && !validCategories.includes(category)) return json({ error: "Invalid comment page" }, 400, allowedOrigin);
           const pendingCount = await env.DB.prepare("SELECT COUNT(*) AS total FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = 'pending' AND p.status = 'published'").first();
@@ -5398,7 +5457,7 @@ export default {
         const data = await readJson(request);
         const browserId = String(data?.browser_id || "");
         const categories = Array.isArray(data?.categories)
-          ? [...new Set(data.categories.filter(validCategory))].slice(0, 12)
+          ? [...new Set(data.categories.filter(validCategory))].slice(0, 20)
           : [];
         if (!/^[a-f0-9-]{36}$/i.test(browserId)) return json({ error: "Invalid browser ID" }, 400, allowedOrigin);
         if (!categories.length) return json({ error: "Choose at least one category to follow" }, 400, allowedOrigin);
@@ -5431,7 +5490,7 @@ export default {
         // Read the subscriber's saved categories and matching posts in one D1 query.
         // json_each replaces the separate follower lookup + dynamic IN-list query.
         const result = await env.DB.prepare(
-          "SELECT p.id, p.slug, p.title, p.category, p.created_at FROM posts p JOIN json_each((SELECT categories FROM site_followers WHERE browser_id = ?)) followed ON followed.value = p.category WHERE p.status = 'published' AND p.category IN ('nifty','stocks','sensex','bank-nifty','stories','science','maths','career-guidance','bitcoin','gold','crude-oil','news') AND p.created_at > ? ORDER BY p.created_at ASC LIMIT 100"
+          "SELECT p.id, p.slug, p.title, p.category, p.created_at FROM posts p JOIN json_each((SELECT categories FROM site_followers WHERE browser_id = ?)) followed ON followed.value = p.category WHERE p.status = 'published' AND p.category IN ('nifty','stocks','sensex','bank-nifty','stories','science','maths','career-guidance','bitcoin','gold','silver','copper','crude-oil','news') AND p.created_at > ? ORDER BY p.created_at ASC LIMIT 100"
         ).bind(browserId, d1Timestamp(Date.parse(since))).all();
         const notifications = await attachPostTranslations(env,result.results || []);
         return json({ notifications }, 200, allowedOrigin);

@@ -3,7 +3,7 @@
   const API = window.NB_API;
   const categories = [
     ["nifty","Nifty"],["stocks","Stocks"],["sensex","Sensex"],["bank-nifty","Bank Nifty"],
-    ["stories","Stories"],["career-guidance","Career Guidance"],["bitcoin","Bitcoin"],["gold","Gold"],["crude-oil","Crude Oil"],
+    ["stories","Stories"],["career-guidance","Career Guidance"],["bitcoin","Bitcoin"],["gold","Gold"],["silver","Silver"],["copper","Copper"],["crude-oil","Crude Oil"],
     ["science","Science"],["maths","Maths"]
   ];
   const idKey = "nb_follow_browser_id";
@@ -148,7 +148,7 @@
     } catch {}
   }
   function postUrl(item) {
-    const pages = {"nifty":"nifty.html","stocks":"stocks.html","sensex":"sensex.html","bank-nifty":"bank-nifty.html","stories":"stories.html","career-guidance":"career-guidance.html","bitcoin":"bitcoin.html","gold":"gold.html","crude-oil":"crude-oil.html","science":"science.html","maths":"maths.html"};
+    const pages = {"nifty":"nifty.html","stocks":"stocks.html","sensex":"sensex.html","bank-nifty":"bank-nifty.html","stories":"stories.html","career-guidance":"career-guidance.html","bitcoin":"bitcoin.html","gold":"gold.html","silver":"silver.html","copper":"copper.html","crude-oil":"crude-oil.html","science":"science.html","maths":"maths.html"};
     return (pages[item.category] || "index.html") + "#" + encodeURIComponent(item.slug);
   }
   function readStoredArray(key) {

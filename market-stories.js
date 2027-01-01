@@ -1,7 +1,7 @@
 // Homepage "Trading Performance": the newest trade or chart of every market, with a
 // link into its page. The Worker's /market-highlights picks the posts (running trades
 // first, then the latest update, never by profit or loss) and keeps them for 10 minutes.
-// Bitcoin, Gold and Crude Oil P&L is worked out by global-pnl.js, as on their pages.
+// Bitcoin, Gold, Silver, Copper and Crude Oil P&L is worked out by global-pnl.js, as on their pages.
 (function () {
   "use strict";
   const root = document.getElementById("marketStories");
@@ -13,6 +13,8 @@
     stocks: { page: "stocks.html", en: "Stocks", te: "స్టాక్స్", hi: "स्टॉक्स" },
     bitcoin: { page: "bitcoin.html", en: "Bitcoin", te: "బిట్‌కాయిన్", hi: "बिटकॉइन" },
     gold: { page: "gold.html", en: "Gold", te: "బంగారం", hi: "सोना" },
+    silver: { page: "silver.html", en: "Silver", te: "వెండి", hi: "चांदी" },
+    copper: { page: "copper.html", en: "Copper", te: "రాగి", hi: "तांबा" },
     "crude-oil": { page: "crude-oil.html", en: "Crude Oil", te: "ముడి చమురు", hi: "कच्चा तेल" }
   };
   const days = (n, one, many) => n + " " + (n === 1 ? one : many);
@@ -63,7 +65,7 @@
   const signed = (value, text) => (value > 0 ? "+" : value < 0 ? "−" : "") + text;
   const rupees = value => signed(value, "₹" + Math.abs(value).toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }));
   const percent = value => signed(value, Math.abs(value).toFixed(2) + "%");
-  const dollars = value => "$" + value.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 });
+  const dollars = value => "$" + value.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: value < 20 ? 3 : 2 });   // copper needs the third digit
   const tone = value => value > 0 ? " is-up" : value < 0 ? " is-down" : "";
   const own = (item, key) => item[key + "_" + lang()] || item[key] || "";
   // "NIfty-January-OptionSelling" reads better as "Nifty January Option Selling".
@@ -106,7 +108,7 @@
     return box;
   }
   function globalTrade(category, trade) {
-    const pnl = window.NBGlobalPnl, details = trade.pnl === null && pnl ? pnl.readTrade(trade.posts || []) : null;
+    const pnl = window.NBGlobalPnl, details = trade.pnl === null && pnl ? pnl.readTrade(trade.posts || [], category) : null;
     if (!details) return { details: null, result: null };
     return { details, result: pnl.calculate(details, pnl.quoteFor(category, window.NBLiveFeed)) };
   }
@@ -115,7 +117,7 @@
     el.append(make("p", "market-story-name", titleOf(category, trade) + (details ? ", " + (details.side > 0 ? t.buy : t.sell) : "")));
     el.append(status(DOTS[trade.status] || "closed", statusText(trade)));
     if (result) {
-      const value = make("strong", "market-story-value" + tone(result.amount), signed(result.amount, "$" + Math.abs(result.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + " ");
+      const value = make("strong", "market-story-value" + tone(result.amount), signed(result.amount, "$" + Math.abs(result.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: result.digits || 2 })) + " ");
       value.append(make("small", "", percent(result.percent)));
       el.append(value);
     } else if (trade.pnl !== null) el.append(make("strong", "market-story-value" + tone(trade.pnl), rupees(trade.pnl)));
