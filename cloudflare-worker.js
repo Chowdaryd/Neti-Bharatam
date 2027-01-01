@@ -1130,13 +1130,14 @@ async function fetchPibArticle(item, env) {
     publishedAt: item.published_at || new Date().toISOString()
   };
 }
-// PIB allows its releases to be reprinted in full with credit. They are long, so
-// only this many are published a day, spread over the day, to stay inside the
+// PIB releases are long and official in tone. They are written again in simple
+// words, with a link to the full release. They cost the most AI, so only this many are published a day, spread over the day, to stay inside the
 // free Workers AI allowance.
 const PIB_DAILY_LIMIT = 20;
 const PIB_MAX_LENGTH = 9000;
 export async function syncPibNews(env, now = Date.now()) {
   await ensurePibNewsSchema(env);
+  await ensureTradeStatusSchema(env); // adds posts.news_translations, read below
   const feedUrl = "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3&reg=3";
   const response = await fetch(feedUrl, {
     headers: { "Accept": "application/rss+xml, application/xml, text/xml" },
@@ -1162,7 +1163,7 @@ export async function syncPibNews(env, now = Date.now()) {
 
   // One read of the recent headlines serves both the daily limit and the duplicate check.
   const recent = (await env.DB.prepare(
-    "SELECT slug, title, created_at FROM posts WHERE category='news' AND status='published' AND created_at>=? ORDER BY created_at DESC LIMIT 300"
+    "SELECT slug, COALESCE(json_extract(news_translations,'$.source_title'),title) AS title, created_at FROM posts WHERE category='news' AND status='published' AND created_at>=? ORDER BY created_at DESC LIMIT 300"
   ).bind(new Date(now - 86400000).toISOString().slice(0, 19).replace("T", " ")).all()).results || [];
   const today = new Date(now).toISOString().slice(0, 10);
   const publishedToday = recent.filter(row => String(row.slug).startsWith("pib-") && String(row.created_at).startsWith(today)).length;
@@ -1181,7 +1182,7 @@ export async function syncPibNews(env, now = Date.now()) {
     const letters = (article.body.match(/\p{L}/gu) || []).length, latin = (article.body.match(/[A-Za-z]/g) || []).length;
     if (article.body.length > PIB_MAX_LENGTH || latin < letters * 0.8) { await countNewsAttempt(env, item.key, NEWS_MAX_ATTEMPTS); continue; }
     const result = await publishTranslatedNews(env, {
-      slug: "pib-" + item.prid, title: article.title, body: article.body, key: item.key,
+      slug: "pib-" + item.prid, title: article.title, body: article.body, key: item.key, domains: ["pib.gov.in"],
       registrySql: "INSERT OR IGNORE INTO pib_news_registry (post_id, prid, canonical_url, title_key) SELECT id, ?, ?, ? FROM posts WHERE slug=?",
       registryArgs: [item.prid, canonicalUrl, item.titleKey]
     });
@@ -1228,21 +1229,34 @@ async function translateNews(env, title, body) {
   }
   return { translations, aiFailed: false };
 }
-async function saveNewsTranslationStatements(env, slug, title, body, translations) {
+async function saveNewsTranslationStatements(env, slug, title, body, translations, sourceTitle = "") {
   await ensurePostTranslationsSchema(env);
   await ensureTradeStatusSchema(env);
   const hash = await sha256(postTranslationHashInput(splitPostTranslationSource({ title, body })));
   // A copy inside the post itself: the News page then reads one row for each
   // post, not three. post_translations_v2 still serves notifications.
-  const copy = env.DB.prepare("UPDATE posts SET news_translations=? WHERE slug=?").bind(JSON.stringify({ hash, ...translations }), slug);
+  const copy = env.DB.prepare("UPDATE posts SET news_translations=? WHERE slug=?").bind(JSON.stringify({ hash, ...translations, ...(sourceTitle ? { source_title: sourceTitle } : {}) }), slug);
   return [copy, ...Object.entries(translations).map(([lang, text]) => env.DB.prepare(
     "INSERT INTO post_translations_v2 (post_id,lang,title,body,source_hash,updated_at) SELECT id,?,?,?,?,CURRENT_TIMESTAMP FROM posts WHERE slug=? ON CONFLICT(post_id,lang) DO UPDATE SET title=excluded.title,body=excluded.body,source_hash=excluded.source_hash,updated_at=CURRENT_TIMESTAMP"
   ).bind(lang, text.title, text.body, hash, slug))];
 }
-// Translates first, then saves the post, its source and both translations
-// together, so a reader never meets a news item without its Telugu and Hindi.
-async function publishTranslatedNews(env, { slug, title, body, key, registrySql, registryArgs }) {
+// Writes the item again in simple words and translates it, then saves the post,
+// its source and both translations together, so a reader never meets a news item
+// without its Telugu and Hindi. rewrite=false is for text that is already simple.
+async function publishTranslatedNews(env, { slug, title, body, key, registrySql, registryArgs, domains = [], rewrite = true }) {
   if (await env.DB.prepare("SELECT id FROM posts WHERE slug=? LIMIT 1").bind(slug).first()) return { published: false, duplicate: true };
+  // The publisher's own headline is kept with the post, unseen by readers: the
+  // same story from another publisher is recognised by it.
+  const sourceTitle = title;
+  if (rewrite) {
+    const simple = await rewriteNews(env, { title, body, domains });
+    if (!simple.title) {
+      if (simple.problem) console.warn("News item not used:", slug, simple.problem);
+      await countNewsAttempt(env, key, simple.aiFailed ? 0 : 1, simple.aiFailed ? 1 : 0);
+      return { published: false, aiFailed: Boolean(simple.aiFailed) };
+    }
+    ({ title, body } = simple);
+  }
   const { translations, aiFailed } = await translateNews(env, title, body);
   if (!translations) {
     await countNewsAttempt(env, key, aiFailed ? 0 : 1, aiFailed ? 1 : 0);
@@ -1251,9 +1265,224 @@ async function publishTranslatedNews(env, { slug, title, body, key, registrySql,
   await env.DB.batch([
     env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id,created_at) VALUES (?,?,?,'news','published',NULL,CURRENT_TIMESTAMP)").bind(slug, title, body),
     env.DB.prepare(registrySql).bind(...registryArgs, slug),
-    ...await saveNewsTranslationStatements(env, slug, title, body, translations)
+    ...await saveNewsTranslationStatements(env, slug, title, body, translations, sourceTitle)
   ]);
-  return { published: true };
+  return { published: true, title };
+}
+
+// ---- News in simple words ----
+// Every news item is written again in new, easy words (a child of 10 should
+// understand it) before it is translated. The publisher is not named in the
+// article; the page shows one small source line at the end. The rewritten text
+// is checked against the original, and an item that fails is not published.
+// Gemma 4 writes well and is cheap (about 9 neurons an item); its thinking step is
+// switched off, as it would cost more than the article. Llama is the reserve.
+const NEWS_REWRITE_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+const NEWS_REWRITE_RESERVE_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
+const NEWS_SOURCE_ALIASES = {
+  "bloomberg.com":["Bloomberg"],"wsj.com":["The Wall Street Journal","Wall Street Journal","WSJ"],"cnbc.com":["CNBC"],"ft.com":["Financial Times","FT"],
+  "moneycontrol.com":["Moneycontrol"],"ndtvprofit.com":["NDTV Profit","NDTV"],"business-standard.com":["Business Standard"],
+  "coindesk.com":["CoinDesk"],"cointelegraph.com":["Cointelegraph"],"kitco.com":["Kitco NewsWire","Kitco News","Kitco"],
+  "bbc.co.uk":["BBC News","BBC"],"bbc.com":["BBC News","BBC"],"dw.com":["Deutsche Welle","DW"],"aljazeera.com":["Al Jazeera"],
+  "indiatoday.in":["India Today"],"khaleejtimes.com":["Khaleej Times","KT"],"pib.gov.in":["Press Information Bureau","PIB"]
+};
+function newsSourceAliases(domains) {
+  const names = [];
+  for (const domain of domains || []) {
+    const clean = String(domain || "").toLowerCase().replace(/^www\./, "");
+    const known = Object.keys(NEWS_SOURCE_ALIASES).find(item => clean === item || clean.endsWith("." + item));
+    if (known) names.push(...NEWS_SOURCE_ALIASES[known]);
+  }
+  return [...new Set(names)];
+}
+function aliasPattern(aliases, before = "", after = "", flags = "g") {
+  return new RegExp(before + "(?<![\\p{L}\\p{N}])(?:" + aliases.map(name => name.replace(/ /g, "\\s+")).join("|") + ")(?![\\p{L}\\p{N}])" + after, flags + "u");
+}
+// "(Kitco NewsWire) - Gold rose", "Gold rises – Kitco PM Report", "told CNBC".
+export function removeSourceMentions(value, domains) {
+  const aliases = newsSourceAliases(domains);
+  let text = String(value || "");
+  if (!aliases.length) return text;
+  text = text.replace(aliasPattern(aliases, "^\\s*[(\\[]?\\s*", "[^)\\]\\n]{0,20}[)\\]]\\s*[-–—:]*\\s*", "gm"), "")
+    .replace(aliasPattern(aliases, "\\s+[-–—|]\\s+", "[^.!?\\n]{0,24}$", "gm"), "")
+    .replace(aliasPattern(aliases, ",?\\s+(?:according to|as reported by|reported by)\\s+"), "")
+    .replace(aliasPattern(aliases, "\\b(told|tells)\\s+"), (_, verb) => verb === "told" ? "said" : "says")
+    .replace(aliasPattern(aliases, "\\s+(?:in an interview (?:with|to)|speaking to|in comments to)\\s+"), "");
+  return text.replace(/[ \t]{2,}/g, " ").trim();
+}
+// "$11M", "$7.3bn" and "$50K" in full, so that the unit can be read and checked.
+export function spellOutUnits(value) {
+  const words = { k: "thousand", m: "million", mn: "million", b: "billion", bn: "billion", t: "trillion", tn: "trillion" };
+  return String(value || "").replace(/([$€£₹]\s?\d[\d,]*(?:\.\d+)?)\s?(K|M|B|T|mn|bn|tn)(?![\p{L}\p{N}])/gu, (_, amount, unit) => amount + " " + words[unit.toLowerCase()])
+    .replace(/(?<![\p{L}\p{N}])(\d[\d,]*(?:\.\d+)?)\s?(mn|bn|tn)(?![\p{L}\p{N}])/gu, (_, amount, unit) => amount + " " + words[unit]);
+}
+const SMALL_NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const NEWS_CURRENCIES = [["rupees", /₹|\brs\b|\binr\b|rupee/i], ["dollars", /\$|\busd\b|dollar/i], ["euros", /€|\beuros?\b/i], ["pounds", /£|\bpounds?\b|sterling/i], ["dirhams", /\bdhs?\.?\s?\d|\baed\b|dirham/i]];
+// Meanings given to the writer, so that it does not have to invent them.
+const NEWS_WORD_MEANINGS = [
+  [/\bbitcoin\b/i, "Bitcoin", "a kind of digital money that exists only on computers"],
+  [/\b(?:crypto|cryptocurrenc(?:y|ies))\b/i, "cryptocurrency", "digital money that exists only on computers"],
+  [/\bETFs?\b/, "ETF", "a fund that many people put money into together"],
+  [/\bhedge funds?\b/i, "hedge fund", "a company that invests money for rich people and big groups"],
+  [/\binflation\b/i, "inflation", "when prices of everyday things go up"],
+  [/\binterest rates?\b/i, "interest rate", "the extra money paid when you borrow"],
+  [/\btariffs?\b/i, "tariff", "a tax on goods that come from another country"],
+  [/\bbankrupt(?:cy)?\b/i, "bankrupt", "not able to pay back the money it owes"],
+  [/\bsanctions\b/i, "sanctions", "punishments that stop trade with a country"],
+  [/\bcasualt(?:y|ies)\b/i, "casualties", "people who were hurt or killed"],
+  [/\bceasefire\b/i, "ceasefire", "when both sides agree to stop fighting"],
+  [/\bmemorand(?:um|a) of understanding\b|\bMoUs?\b/i, "memorandum of understanding", "a written promise to work together"],
+  [/\bGDP\b/, "GDP", "the value of everything a country makes in a year"],
+  [/\bIPO\b/, "IPO", "when a company sells its shares to the public for the first time"],
+  [/\bsubsid(?:y|ies)\b/i, "subsidy", "money the government gives to make something cheaper"],
+  [/\brepo rate\b/i, "repo rate", "the interest rate at which the central bank lends to banks"]
+];
+const NEWS_NAMES_ALWAYS_ALLOWED = new Set(("i us usa uk uae eu un united states america american kingdom arab emirates european union nations india indian " +
+  "reserve bank monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december " +
+  "mr mrs ms dr rs am pm bitcoin etf etfs gdp ipo new year middle east").split(" "));
+const plainWords = value => String(value || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+// Says what is wrong with a rewritten item, or "" when it can be published.
+export function newsRewriteProblem(source, rewritten, domains = []) {
+  // "12.26am" and "12:26 AM" are the same time, not a decimal number.
+  const splitTimes = value => String(value || "").replace(/(?<![\d.,])(\d{1,2})[.:](\d{2})(?=\s*(?:[ap]\.?m\b|IST\b))/gi, "$1 $2");
+  source = splitTimes(source);
+  const text = splitTimes(rewritten);
+  const aliases = newsSourceAliases(domains);
+  if (aliases.length && aliasPattern(aliases).test(text)) return "it names the news company " + text.match(aliasPattern(aliases))[0];
+  if (/\b(?:this article|the article|this report says|news agency|10[- ]year[- ]old|rewritten|original text)\b/i.test(text)) return "it talks about the article itself";
+  // Numbers: nothing new, and the same unit as in the original.
+  const numbers = value => (String(value || "").match(/\d+(?:,\d+)*(?:\.\d+)?/g) || []).map(number => String(Number(number.replace(/,/g, ""))));
+  const known = new Set(numbers(source));
+  for (const word of plainWords(source)) { const at = SMALL_NUMBER_WORDS.indexOf(word); if (at >= 0) known.add(String(at)); }
+  const sourceAmounts = amountsWithUnits(source), textAmounts = amountsWithUnits(text);
+  for (const { digits, size } of sourceAmounts) known.add(String(Math.round(Number(digits) * size)));
+  const wrongNumber = numbers(text).find(number => !known.has(number));
+  if (wrongNumber) return "the number " + wrongNumber + " is not in the original";
+  const wrongWord = plainWords(text).find(word => SMALL_NUMBER_WORDS.indexOf(word) > 2 && !known.has(String(SMALL_NUMBER_WORDS.indexOf(word))));
+  if (wrongWord) return "the number " + wrongWord + " is not in the original";
+  const sameAmount = (a, b) => Number(a.digits) * a.size === Number(b.digits) * b.size;
+  const plainAmounts = numbers(source).map(number => ({ digits: number, size: 1 }));
+  const wrongUnit = textAmounts.find(amount => ![...sourceAmounts, ...plainAmounts].some(other => sameAmount(amount, other)));
+  if (wrongUnit) return "the amount " + wrongUnit.digits + " has another unit in the original";
+  const unitless = sourceAmounts.find(({ digits }) => numbers(text).includes(String(Number(digits))) && !textAmounts.some(amount => Number(amount.digits) === Number(digits)) && !plainAmounts.filter(item => Number(item.digits) === Number(digits))[1]);
+  if (unitless) return "the amount " + unitless.digits + " lost its unit";
+  const percents = value => new Set((String(value || "").match(/\d+(?:,\d+)*(?:\.\d+)?(?=\s*(?:%|per ?cent))/gi) || []).map(number => String(Number(number.replace(/,/g, "")))));
+  const sourcePercents = percents(source), wrongPercent = [...percents(text)].find(number => !sourcePercents.has(number));
+  if (wrongPercent) return wrongPercent + "% is not in the original";
+  const currency = NEWS_CURRENCIES.find(([, pattern]) => pattern.test(text) && !pattern.test(source));
+  if (currency) return "the original does not speak of " + currency[0];
+  // Something that is only alleged must not become a fact.
+  if (/\balleged(?:ly)?\b/i.test(source) && !/\b(?:alleged(?:ly)?|accused of|said to|claim(?:s|ed)?|may have|might have|police (?:say|said|think|believe)|according to)\b/i.test(text)) return "the original says alleged, which means that it is not proven; say so";
+  // Names: a capital letter inside a sentence must come from the original.
+  const sourceWords = new Set(plainWords(source));
+  const starts = new Set([...sourceWords].filter(word => word.length >= 4).map(word => word.slice(0, 4)));
+  for (const sentence of text.split(/\n+/).flatMap(splitSentences)) {
+    for (const match of [...sentence.matchAll(/(?<![\p{L}\p{N}])\p{Lu}[\p{L}\p{N}]*/gu)].filter(match => match.index > 1)) {
+      const [word] = plainWords(match[0]);
+      if (word && !sourceWords.has(word) && !sourceWords.has(word + "s") && !starts.has(word.slice(0, 4)) && !NEWS_NAMES_ALWAYS_ALLOWED.has(word)) return "the name " + match[0] + " is not in the original";
+    }
+  }
+  return "";
+}
+// The longest run of words that stands in both texts. (Not checked for PIB, whose
+// releases may be reprinted freely.)
+export function longestSharedRun(source, text) {
+  const a = plainWords(source), b = plainWords(text);
+  let best = 0, row = new Uint16Array(b.length + 1);
+  for (const word of a) {
+    const next = new Uint16Array(b.length + 1);
+    for (let i = 0; i < b.length; i++) if (b[i] === word) { next[i + 1] = row[i] + 1; if (next[i + 1] > best) best = next[i + 1]; }
+    row = next;
+  }
+  return best;
+}
+const NEWS_STYLE = "Use short sentences of at most 15 words and everyday words that a child of 10 knows. Use your own words, in a new sentence order; never copy a phrase of the original. Write calmly and naturally, as a teacher explains the news to a class.";
+const NEWS_FACTS = "Use only facts from the original. Do not add causes, opinions, lessons, questions, greetings or guesses. Keep every name, number, date and currency exactly as given; you may leave out small details. If something is only claimed, planned or possible, say so.";
+// "Copper Prices Rise In London" and "COPPER PRICES RISE" as a normal sentence;
+// words keep the capitals that they have in the original text.
+// The new article shows best how a word is written; the original comes second.
+const ORDINARY_WORDS_IN_NAMES = /^(?:new|year|middle|east|reserve|bank|united|states|union|nations|kingdom|may|march|us|i)$/;
+export function headlineCase(title, sourceBody, newBody = "") {
+  const spelling = new Map(), inArticle = new Map();
+  for (const sentence of splitSentences(newBody)) {
+    for (const word of (sentence.match(/[\p{L}\p{N}]+/gu) || []).slice(1)) if (!inArticle.has(word.toLowerCase())) inArticle.set(word.toLowerCase(), word);
+  }
+  for (const word of String(sourceBody || "").match(/[\p{L}\p{N}]+/gu) || []) {
+    const key = word.toLowerCase();
+    if (!spelling.has(key) || word === key) spelling.set(key, word);
+  }
+  const words = String(sourceBody || "").match(/[\p{L}\p{N}]+/gu) || [];
+  const namePairs = new Set(words.slice(1).map((word, i) => words[i] + " " + word).filter(pair => /^\p{Lu}.* \p{Lu}/u.test(pair)));
+  let first = true, previous = "";
+  return String(title || "").replace(/[\p{L}\p{N}]+/gu, word => {
+    // "Binance Wallet" is a name, although "wallet" is also an ordinary word.
+    const inName = namePairs.has(previous + " " + word);
+    previous = word;
+    const small = /^(?:a|an|the|in|on|of|to|for|and|or|at|by|as|with|from|after)$/i.test(word) ? word.toLowerCase() : "";
+    const known = small || (inName ? word : inArticle.get(word.toLowerCase()) || spelling.get(word.toLowerCase()));
+    const plain = known || (NEWS_NAMES_ALWAYS_ALLOWED.has(word.toLowerCase()) && (word === "US" || !ORDINARY_WORDS_IN_NAMES.test(word.toLowerCase())) ? word : word.toLowerCase());
+    const shown = first ? plain[0].toUpperCase() + plain.slice(1) : plain;
+    first = false;
+    return shown;
+  });
+}
+function parseNewsRewrite(value) {
+  const text = String(value || "").replace(/\*\*|^#+\s*/gm, "").replace(/\r/g, "").trim();
+  // The small model often leaves out the labels: the first line is the headline.
+  const match = text.match(/^(?:(?:TITLE|HEADLINE)\s*:\s*)?(.+?)\s*\n+\s*(?:(?:ARTICLE|BODY)\s*:\s*)?([\s\S]+)$/i);
+  if (!match || match[1].length > 160) return null;
+  const title = match[1].replace(/^["“]|["”]$/g, "").replace(/\.$/, "").trim();
+  const paragraphs = match[2].split(/\n+/).map(line => line.replace(/^\s*[•*-]\s+/, "").trim()).filter(Boolean);
+  // An answer that was cut off ends at its last whole sentence.
+  const last = paragraphs.at(-1) || "";
+  if (!/[.!?]["”’)]*$/.test(last)) {
+    const whole = splitSentences(last).filter(sentence => /[.!?]["”’)]*$/.test(sentence));
+    paragraphs.splice(-1, 1, ...(whole.length ? [whole.join(" ")] : []));
+  }
+  return title && paragraphs.length ? { title, body: paragraphs.join("\n\n") } : null;
+}
+// Returns { title, body }, or { aiFailed: true } when Workers AI gave no answer,
+// or { problem } when its answers could not be used.
+export async function rewriteNews(env, { title, body, domains = [] }) {
+  const sourceTitle = spellOutUnits(removeSourceMentions(title, domains)), sourceBody = spellOutUnits(removeSourceMentions(body, domains));
+  const source = sourceTitle + "\n" + sourceBody;
+  const long = sourceBody.length > 1200;
+  const headlineOnly = normalizeNewsTitle(sourceBody) === normalizeNewsTitle(sourceTitle);
+  const meanings = NEWS_WORD_MEANINGS.filter(([pattern]) => pattern.test(source)).slice(0, 2);
+  const size = long ? "Write 8 to 12 sentences in 3 or 4 short paragraphs. Tell what happened first, then the most important points and how people are affected. Leave out lists of guests and officials."
+    : headlineOnly ? "Only the headline is known, so write 1 or 2 sentences and nothing that it does not say."
+    : "Write " + (sourceBody.length < 220 ? "2 or 3" : "3 to 5") + " sentences in one paragraph.";
+  const messages = [
+    { role: "system", content: "You write the news for children. " + NEWS_STYLE + " " + NEWS_FACTS + " Never name a newspaper, website, news agency or reporter, and do not use direct quotes. Answer in exactly this form:\nTITLE: a short, clear headline\nARTICLE:\nthe article" },
+    { role: "user", content: size + (meanings.length ? "\nExplain in a few words: " + meanings.map(([, word, meaning]) => word + " = " + meaning).join("; ") + "." : "") + "\n\nORIGINAL HEADLINE: " + sourceTitle + "\nORIGINAL TEXT:\n" + sourceBody }
+  ];
+  let problem = "", model = NEWS_REWRITE_MODEL;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let answer;
+    try {
+      const limit = long ? 900 : 400;
+      const result = await env.AI.run(model, { messages, temperature: attempt ? 0.5 : 0.3, ...(model === NEWS_REWRITE_MODEL
+        ? { max_completion_tokens: limit, chat_template_kwargs: { enable_thinking: false } } : { max_tokens: limit }) });
+      answer = typeof result === "string" ? result : result?.choices?.[0]?.message?.content ?? result?.response;
+      if (!String(answer || "").trim()) throw new Error("The news writer gave an empty answer");
+    } catch (error) {
+      lastTranslationError = String(error?.message || error);
+      console.error("News rewriting failed:", lastTranslationError);
+      // 4006: the free daily allowance is used up, so another model cannot answer either.
+      if (attempt || model !== NEWS_REWRITE_MODEL || /4006|daily free allocation/i.test(lastTranslationError)) return { aiFailed: true };
+      model = NEWS_REWRITE_RESERVE_MODEL;
+      continue;
+    }
+    const rewritten = parseNewsRewrite(answer);
+    if (!rewritten) { problem = "the answer was not in the asked form"; continue; }
+    rewritten.title = headlineCase(rewritten.title, sourceBody + "\n" + sourceTitle + "\n" + rewritten.body, rewritten.body);
+    const text = rewritten.title + "\n" + rewritten.body;
+    problem = newsRewriteProblem(source + "\n" + meanings.map(([, word, meaning]) => word + " " + meaning).join(" "), text, domains);
+    if (!problem && !headlineOnly && !domains.includes("pib.gov.in") && longestSharedRun(sourceBody, rewritten.body) > 9) problem = "a sentence is copied from the original";
+    if (!problem) return { title: cleanNewsTitle(rewritten.title).slice(0, 220), body: cleanNewsText(rewritten.body) };
+    messages.splice(2, 2, { role: "assistant", content: String(answer).slice(0, 4000) }, { role: "user", content: "Write it again and correct this: " + problem + ". Use the same form." });
+  }
+  return { problem };
 }
 
 // GLOBAL NEWS: corroborated international news briefs.
@@ -1416,7 +1645,7 @@ async function fetchGlobalRssHeadlines(env) {
 }
 function globalNewsPost(storyKey,title,body,sources) {
   return {
-    slug:"world-"+storyKey.slice(0,20),title,body,key:"world:"+storyKey,
+    slug:"world-"+storyKey.slice(0,20),title,body,key:"world:"+storyKey,domains:sources.map(x=>x.domain),
     registrySql:"INSERT OR IGNORE INTO global_news_registry (post_id,story_key,source_urls_json,source_domains_json) SELECT id,?,?,? FROM posts WHERE slug=?",
     registryArgs:[storyKey,JSON.stringify(sources.map(x=>x.url)),JSON.stringify([...new Set(sources.map(x=>x.domain))])]
   };
@@ -1430,8 +1659,9 @@ export function newsSecondRegions(now) {
 async function publishRssBriefs(env,briefs,checked,now=Date.now()) {
   const outcome={status:"rss_direct",source:"rss",checked,new_candidates:briefs.length,published:0,skipped:0,completed_at:new Date(now).toISOString()};
   if(!briefs.length)return outcome;
-  const recentTitles=await env.DB.prepare("SELECT title FROM posts WHERE category='news' AND status='published' AND created_at>=? ORDER BY created_at DESC LIMIT 300").bind(d1DaysAgo(3)).all();
-  const existingTitles=(recentTitles.results||[]).map(row=>row.title);
+  const recentTitles=await env.DB.prepare("SELECT title,json_extract(news_translations,'$.source_title') AS source_title FROM posts WHERE category='news' AND status='published' AND created_at>=? ORDER BY created_at DESC LIMIT 300").bind(d1DaysAgo(3)).all();
+  // The publishers' own headlines are compared; the rewritten ones share fewer words.
+  const existingTitles=(recentTitles.results||[]).flatMap(row=>[row.title,row.source_title]).filter(Boolean);
   const attempts=await readNewsAttempts(env,briefs.map(item=>item.url));
   // Some feeds (India Today) give only the headline, so the article would repeat
   // its own title. Those wait until no other item of the region has a summary.
@@ -1467,6 +1697,7 @@ async function publishRssBriefs(env,briefs,checked,now=Date.now()) {
 const NEWS_EDITOR_DAILY_CALLS = 8;
 export async function syncGlobalNews(env) {
   await ensureGlobalNewsSchema(env);
+  await ensureTradeStatusSchema(env); // adds posts.news_translations, read below
   const query='(war OR conflict OR ceasefire OR election OR earthquake OR flood OR hurricane OR explosion OR diplomacy OR summit OR sanctions OR tariff OR "trade deal" OR "central bank" OR "interest rate" OR inflation OR "oil prices" OR "stock market" OR "government resignation" OR president OR "prime minister" OR volcano OR tsunami OR outbreak OR "climate change" OR "artificial intelligence" OR "space mission" OR "cyber attack" OR "major accident" OR Nifty OR Sensex OR "Bank Nifty" OR NSE OR BSE OR "Indian stock market" OR "Indian markets" OR "market closing" OR "quarterly results" OR earnings OR "Reserve Bank of India" OR RBI OR "repo rate" OR "Federal Reserve" OR "Dow Jones" OR Nasdaq OR "S&P 500" OR "bond yields" OR "gold prices" OR "gold market" OR bullion OR "precious metals" OR "gold ETF" OR Bitcoin OR cryptocurrency OR crypto OR "digital assets" OR "Bitcoin ETF" OR Ethereum OR "crypto market" OR "cryptocurrency regulation" OR "mining difficulty")';
   const endpoint=new URL("https://api.gdeltproject.org/api/v2/doc/doc");
   endpoint.search=new URLSearchParams({query,mode:"ArtList",format:"json",maxrecords:"50",timespan:"1h",sort:"DateDesc"}).toString();
@@ -1552,11 +1783,11 @@ export async function syncGlobalNews(env) {
   const mixedSources=articles.some(a=>a.source_type==="rss")&&articles.some(a=>a.source_type==="gdelt");
   const input=articles.map((a,i)=>({index:i,title:a.title,summary:(a.summary||"").slice(0,900),source:a.domain,source_type:a.source_type,seen:a.seen_date}));
   const prompt=[
-    "You are the cautious international news desk of NetiBharatam. Input contains article headlines, optional short RSS feed summaries, and publisher domains. Do not assume you have read full articles.",
-    mixedSources ? "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important stories. A story supported by GDELT items MUST cite at least 2 distinct publisher domains; an RSS-only story may use one established publisher. Never combine unrelated items." : sourceMode==="rss" ? "Create up to 2 concise, factual briefs from RSS headlines and supplied feed summaries. A single established publisher is acceptable for an RSS brief. Never combine unrelated items or add facts not present in the supplied headline/summary." : "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important international stories. Each MUST be supported by at least 2 distinct publisher domains.",
+    "You are the cautious international news desk of NetiBharatam, and you choose the news. Input contains article headlines, optional short RSS feed summaries, and publisher domains. Do not assume you have read full articles.",
+    mixedSources ? "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important stories. A story supported by GDELT items MUST cite at least 2 distinct publisher domains; an RSS-only story may use one established publisher. Never combine unrelated items." : sourceMode==="rss" ? "Choose up to 2 stories from the RSS headlines and supplied feed summaries. A single established publisher is acceptable. Never combine unrelated items." : "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important international stories. Each MUST be supported by at least 2 distinct publisher domains.",
     "Select up to 2 distinct high-value stories. Give strong coverage to Indian business, financial markets, companies, banking, RBI, economy and global finance. Actively consider Bitcoin and major cryptocurrency developments, gold and silver prices, bullion, precious metals, commodity markets, US and Asian stock markets, central-bank decisions, inflation, interest rates and major listed-company results. When a credible, newsworthy gold or crypto item is present, prefer including it rather than filling both slots with general political stories. Also include major geopolitics, conflict, disasters, diplomacy, science or technology when genuinely important. Do not force a topic when the supplied headline/summary does not support it. Ignore routine price tickers without meaningful news, promotional, sports, celebrity and low-importance items.",
-    "Do not infer facts absent from the supplied headlines and summaries. If they do not establish what happened, omit the story. Never invent names, numbers, locations, casualties, causes, dates, quotes or outcomes. Use cautious wording. These are short initial briefs, not copied articles.",
-    "Return JSON exactly: {stories:[{headline_en:string,summary_en:string,body_en:string,source_indexes:[number]}]}. source_indexes must refer only to supplied input indexes. For any story using GDELT items, include at least 2 distinct publisher domains; an RSS-only story may use one established publisher. Do not invent indexes. If no reliable story qualifies return {stories:[]}.",
+    "If the supplied headlines and summaries do not establish what happened, omit the story.",
+    "Return JSON exactly: {stories:[{source_indexes:[number]}]}. source_indexes must refer only to supplied input indexes, with the clearest headline first. For any story using GDELT items, include at least 2 distinct publisher domains; an RSS-only story may use one established publisher. Do not invent indexes. If no reliable story qualifies return {stories:[]}.",
     "INPUT HEADLINES:",
     JSON.stringify(input)
   ].join("\n");
@@ -1569,24 +1800,23 @@ export async function syncGlobalNews(env) {
   }
   await env.DB.prepare("UPDATE global_news_ai_usage SET calls = calls + 1 WHERE utc_date = ?").bind(utcDate).run();
   let generated=null;
-  try { generated=await runAutomationAI(env,prompt,1400,STORY_TRANSLATION_MODEL); }
+  try { generated=await runAutomationAI(env,prompt,300,STORY_TRANSLATION_MODEL); }
   catch(error) { console.warn("News editor step gave no answer:",String(error?.message||error)); }
   const stories=Array.isArray(generated?.stories)?generated.stories:[];
-  const recent=await env.DB.prepare("SELECT p.title FROM posts p JOIN global_news_registry g ON g.post_id=p.id WHERE p.category='news' AND p.status='published' AND p.created_at >= ? ORDER BY p.created_at DESC LIMIT 100").bind(d1DaysAgo(3)).all();
+  const recent=await env.DB.prepare("SELECT p.title,json_extract(p.news_translations,'$.source_title') AS source_title FROM posts p JOIN global_news_registry g ON g.post_id=p.id WHERE p.category='news' AND p.status='published' AND p.created_at >= ? ORDER BY p.created_at DESC LIMIT 100").bind(d1DaysAgo(3)).all();
   let published=0,skipped=0;
   for(const story of stories.slice(0,2)){
-    const headline=cleanNewsTitle(story?.headline_en).slice(0,220);
-    const summary=cleanNewsText(story?.summary_en).slice(0,500);
-    const body=cleanNewsText(story?.body_en).slice(0,2400);
     const indexes=Array.isArray(story?.source_indexes)?[...new Set(story.source_indexes.filter(n=>Number.isInteger(n)&&n>=0&&n<articles.length))]:[];
     const selected=indexes.map(i=>articles[i]);
     const domains=[...new Set(selected.map(x=>x.domain))];
     const needsCorroboration=selected.some(x=>x.source_type==="gdelt");
-    if(!headline||!summary||!body||domains.length<(needsCorroboration?2:1)){skipped++;continue;}
-    if((recent.results||[]).some(row=>newsTitleSimilarity(row.title,headline)>=0.58)){skipped++;continue;}
-    // Keep publisher/source metadata only in the private registry for verification and deduplication.
-    // Public news posts contain only the cleaned editorial summary and story body.
-    const fullBody=cleanNewsText([summary,body].filter(Boolean).join("\n\n"));
+    // The editor step only chooses. The article is written from the publishers' own
+    // headlines and summaries, so that its facts can be checked against them.
+    const headline=cleanNewsTitle(selected[0]?.title).slice(0,220);
+    const facts=selected.slice(0,3).map(x=>cleanNewsText(x.summary)||x.title);
+    if(!headline||domains.length<(needsCorroboration?2:1)){skipped++;continue;}
+    if((recent.results||[]).some(row=>[row.title,row.source_title].some(title=>title&&newsTitleSimilarity(title,headline)>=0.58))){skipped++;continue;}
+    const fullBody=[...new Set(facts)].join("\n\n");
     const storyKey=await sha256(normalizeNewsTitle(headline));
     const result=await publishTranslatedNews(env,globalNewsPost(storyKey,headline,fullBody,selected));
     if(result.aiFailed)break;
@@ -1705,15 +1935,18 @@ async function syncUSJobsData(env) {
   const monthLabel = usJobsMonthLabel(latest.period) + latest.year;
   const fmt = (v,d=1) => Number(v).toFixed(d);
   const joltsLatest = jolts[0];
-  const joltsText = "JOLTS job openings (" + usJobsMonthLabel(joltsLatest.period) + joltsLatest.year + "): " + fmt(Number(joltsLatest.value),0) + " thousand.";
-  const payrollText = "Total nonfarm employment: " + fmt(payrollLevel,0) + " thousand" + (payrollChange===null ? "." : "; change from previous month: " + (payrollChange>=0?"+":"") + fmt(payrollChange,0) + " thousand.");
-  const unemploymentText = "Unemployment rate: " + fmt(unemploymentRate) + "%" + (unemploymentChange===null ? "." : "; monthly change: " + (unemploymentChange>0?"+":"") + fmt(unemploymentChange) + " percentage points.");
-  const earningsText = "Average hourly earnings for all private employees: $" + fmt(hourlyEarnings,2) + (wageChange===null ? "." : "; monthly change: " + (wageChange>0?"+":"") + fmt(wageChange,2) + "%.");
-  const title = "US Jobs Report: " + monthLabel + " — " + (payrollChange===null ? "Employment " + fmt(payrollLevel,0) + "K" : "Payrolls " + (payrollChange>=0?"+":"") + fmt(payrollChange,0) + "K") + ", Unemployment " + fmt(unemploymentRate) + "%";
+  // The figures come in thousands; readers get them in full.
+  const people = thousands => Math.abs(thousands) >= 1000 ? (Math.abs(thousands)/1000).toFixed(1) + " million" : Math.round(Math.abs(thousands)*1000).toLocaleString("en-US");
+  const moved = (change, up, down) => change > 0 ? up : down;
+  const joltsText = "Companies had about " + people(Number(joltsLatest.value)) + " open jobs to fill in " + usJobsMonthLabel(joltsLatest.period) + joltsLatest.year + ".";
+  const payrollText = "About " + people(payrollLevel) + " people had a job in the United States, not counting farm workers." + (payrollChange===null || !payrollChange ? "" : " That is " + people(payrollChange) + " " + moved(payrollChange,"more","fewer") + " than the month before.");
+  const unemploymentText = "The unemployment rate was " + fmt(unemploymentRate) + "%. It is the share of people who want to work but have no job." + (unemploymentChange===null ? "" : Math.abs(unemploymentChange)<0.05 ? " It did not change from the month before." : " It went " + moved(unemploymentChange,"up","down") + " by " + fmt(Math.abs(unemploymentChange)) + " percentage points in a month.");
+  const earningsText = "Workers in private companies earned $" + fmt(hourlyEarnings,2) + " an hour on average." + (wageChange===null || Math.abs(wageChange)<0.005 ? "" : " That is " + fmt(Math.abs(wageChange),2) + "% " + moved(wageChange,"more","less") + " than the month before.");
+  const title = "US jobs report for " + monthLabel + ": " + (payrollChange===null ? people(payrollLevel) + " people at work" : people(payrollChange) + " jobs " + moved(payrollChange,"added","lost")) + ", unemployment rate " + fmt(unemploymentRate) + "%";
   const additionalLines = [];
-  if (initialClaims) additionalLines.push("Initial Jobless Claims (DOL, week ending " + initialClaims.weekEnding + "): weekly seasonally adjusted claims " + fmt(initialClaims.weeklyInitialClaims,0) + "; four-week moving average " + fmt(initialClaims.fourWeekAverage,0) + " claims.");
-  if (adpEmployment) additionalLines.push("ADP National Employment Report (" + adpEmployment.month + "): private-sector employment change " + (adpEmployment.jobs>=0?"+":"") + fmt(adpEmployment.jobs,0) + " jobs. This is an independent private-sector measure, not a forecast of BLS payrolls.");
-  const body = "The latest available US labor-market figures show:\n\n" + payrollText + "\n" + unemploymentText + "\n" + earningsText + "\n" + joltsText + (additionalLines.length ? "\n" + additionalLines.join("\n") : "") + "\n\nEmployment and job-opening levels are reported in thousands. Initial claims are a four-week moving average. Figures may be revised in later releases. Actual reported data only; no market forecast is inferred." + (sourceErrors.length ? "\n\nSome independent data feeds were temporarily unavailable; this report will retry on the next scheduled check." : "");
+  if (initialClaims) additionalLines.push("In the week that ended on " + (Number.isNaN(Date.parse(initialClaims.weekEnding)) ? initialClaims.weekEnding : new Date(initialClaims.weekEnding).toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})) + ", " + Math.round(initialClaims.weeklyInitialClaims).toLocaleString("en-US") + " people asked the government for help because they had lost their job.");
+  if (adpEmployment) additionalLines.push("Another count, of private companies only, shows " + Math.abs(Math.round(adpEmployment.jobs)).toLocaleString("en-US") + " jobs " + moved(adpEmployment.jobs,"added","lost") + " in " + adpEmployment.month + ".");
+  const body = payrollText + "\n\n" + unemploymentText + "\n\n" + earningsText + "\n\n" + [joltsText, ...additionalLines].join(" ") + "\n\nThese numbers can change a little when more information comes in.";
   const signature = await sha256([latest.value,unemp.value,wage.value,joltsLatest.value,initialClaims?.weekEnding||"",initialClaims?.fourWeekAverage??"",adpEmployment?.month||"",adpEmployment?.jobs??"",priorPayroll?.value||"",priorUnemp?.value||"",priorWage?.value||""].join("|"));
   const existing = await env.DB.prepare("SELECT post_id,data_signature FROM us_jobs_news_registry WHERE report_month=?").bind(monthKey).first();
   if (existing && existing.data_signature===signature) {
@@ -1734,7 +1967,7 @@ async function syncUSJobsData(env) {
     ]);
   } else {
     const result = await publishTranslatedNews(env, {
-      slug, title, body, key: slug + ":" + signature,
+      slug, title, body, key: slug + ":" + signature, rewrite: false,
       registrySql: "INSERT OR IGNORE INTO us_jobs_news_registry (post_id,report_month,data_signature) SELECT id,?,? FROM posts WHERE slug=?",
       registryArgs: [monthKey, signature]
     });

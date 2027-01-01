@@ -41,7 +41,7 @@ assert.deepEqual(data.post.sources, []);
 // Both news pages render the credit, and no page still calls aggregated items "original reports".
 for (const file of ["news.html", "news-article.html"]) {
   const html = readFileSync(new URL("../" + file, import.meta.url), "utf8");
-  assert.match(html, /nbAppendNewsSource\(meta,/, file + " should show the source credit");
+  assert.match(html, /nbAppendNewsSource\(body,/, file + " should show the source credit");
   assert.doesNotMatch(html, /original news reports/i, file + " should not claim original reporting");
 }
 assert.match(readFileSync(new URL("../config.js", import.meta.url), "utf8"), /window\.nbAppendNewsSource = /);

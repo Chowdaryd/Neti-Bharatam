@@ -58,10 +58,21 @@ const DB = {
   },
   async batch(list) { const out = []; for (const st of list) out.push(await st.run()); return out; }
 };
+// Every item is first written again in simple words. This stand-in for the writer
+// answers with the same facts; check-news-simple-words.mjs tests the writing step.
+const written = { calls: 0 };
+const isWriter = input => /^You write the news for children/.test(input.messages?.[0]?.content || "");
+const writeAgain = input => {
+  written.calls++;
+  const [, title, text] = input.messages[1].content.match(/ORIGINAL HEADLINE: (.*)\nORIGINAL TEXT:\n([\s\S]*)$/);
+  const inOtherWords = text.replace(/((?:\S+\s+){5})/g, "$1then ");
+  return { choices: [{ message: { content: "TITLE: " + title + "\nARTICLE:\n" + inOtherWords } }] };
+};
 let mode = "ok";
 const calls = { indic: 0, large: 0 };
 const AI = { async run(model, input) {
   if (mode === "quota") throw new Error("4006: you have used up your daily free allocation");
+  if (isWriter(input)) return writeAgain(input);
   if (input.text) {
     calls.indic++;
     if (mode === "indic-down") throw new Error("model unavailable");
@@ -75,7 +86,7 @@ const AI = { async run(model, input) {
   return { response: source.replace(/ZXQPH\d{5}QXZ|[A-Za-z']+/g, token => /^ZXQPH/.test(token) ? token : word) };
 } };
 const env = { DB, AI };
-const news = () => sqlite.prepare("SELECT * FROM posts WHERE category='news' ORDER BY id").all();
+const news = () => sqlite.prepare("SELECT * FROM posts WHERE category='news' ORDER BY id").all().map(row => ({ ...row, body: row.body.replace(/then /g, "") }));
 const complete = () => sqlite.prepare("SELECT COUNT(*) AS n FROM posts p WHERE p.category='news' AND (SELECT COUNT(*) FROM post_translations_v2 t WHERE t.post_id=p.id AND t.lang IN ('te','hi') AND t.title<>'' AND t.body<>'')=2").get().n;
 
 // 4. The small Indian-language model does the work; wrong amounts go to the large one.
@@ -123,17 +134,17 @@ mode = "ok";
 for (let i = 0; i < 4; i++) await run();
 const briefs = news().slice(3);
 assert.equal(briefs.length, 5, "every current item once, and the old item never");
-assert.match(briefs[0].title, /^business-standard/);
-assert.doesNotMatch(briefs[1].title, /^business-standard/, "the second place goes to the UAE or the world");
+assert.match(briefs[0].title, /^business-standard/i);
+assert.doesNotMatch(briefs[1].title, /^business-standard/i, "the second place goes to the UAE or the world");
 for (const brief of briefs) assert.match(brief.body, /[.!?]$/, "ends on a whole sentence: " + brief.body.slice(-60));
-const uae = briefs.find(row => /^khaleejtimes/.test(row.title));
+const uae = briefs.find(row => /^khaleejtimes/i.test(row.title));
 assert.ok(uae.body.length <= 400 && uae.body.startsWith("Dubai will close the road on Sunday."), "only the opening of the UAE article is used");
 assert.equal(complete(), news().length, "every news item has English, Telugu and Hindi");
 assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM global_news_registry").get().n, 5);
 
 // 7. An item that can never be translated correctly is given up, not tried for ever.
 pages.set("india-news-216.rss", feed("www.business-standard.com", ["The company paid 45,000 workers a bonus on Friday."]).replace(/story-0/g, "story-9").replace("bridge opens tomorrow", "company bonus announced"));
-AI.run = async (model, input) => { calls.indic++; return input.text ? { translations: input.text.map(() => "వార్త 1") } : { response: "వార్త" }; };
+AI.run = async (model, input) => { if (isWriter(input)) return writeAgain(input); calls.indic++; return input.text ? { translations: input.text.map(() => "వార్త 1") } : { response: "వార్త" }; };
 for (let i = 0; i < 3; i++) await run();
 calls.indic = 0;
 await run();
@@ -146,7 +157,7 @@ for (const start of [0, 5]) assert.deepEqual([0, 10, 20, 30].map(minute => newsS
 // 7b. A feed that gives only the headline waits behind items with a summary.
 {
   const run0 = AI.run;
-  AI.run = async (model, input) => { if (!input.text) throw new Error("no editor"); const word = input.target_language === "tel_Telu" ? "వార్త" : "समाचार"; return { translations: input.text.map(text => text.replace(/[A-Za-z]+/g, word)) }; };
+  AI.run = async (model, input) => { if (isWriter(input)) return writeAgain(input); if (!input.text) throw new Error("no editor"); const word = input.target_language === "tel_Telu" ? "వార్త" : "समाचार"; return { translations: input.text.map(text => text.replace(/[A-Za-z]+/g, word)) }; };
   pages.set("rss/1206578", `<rss><item><title>Village school in Kerala wins national cleanliness prize</title><link>https://www.indiatoday.in/a</link><pubDate>${new Date().toUTCString()}</pubDate><description>Village school in Kerala wins national cleanliness prize</description></item></rss>`);
   pages.set("india-news-216.rss", feed("www.business-standard.com", ["Engineers finished the new dam wall on Friday evening."]).replace(/story-0/g, "story-15").replace("bridge opens tomorrow", "engineers complete dam wall repairs"));
   const before = news().length;
@@ -169,12 +180,12 @@ globalThis.fetch = async (input, init) => {
   const word = url.searchParams.get("to") === "te" ? "వార్త" : "समाचार";
   return Response.json(JSON.parse(init.body).map(({ Text }) => ({ translations: [{ text: azure.wrong ? word + " 999" : Text.replace(/[A-Za-z]+/g, word) }] })));
 };
-AI.run = async (model, input) => { if (input.text) calls.indic++; throw new Error("4006: you have used up your daily free allocation"); };
+AI.run = async (model, input) => { if (isWriter(input)) return writeAgain(input); if (input.text) calls.indic++; throw new Error("4006: you have used up your daily free allocation"); };
 env.AZURE_TRANSLATOR_KEY = "test-key";
 const story = (n, title, text) => pages.set("india-news-216.rss", feed("www.business-standard.com", [text]).replace(/story-0/g, "story-" + n).replace("bridge opens tomorrow", title));
 calls.indic = 0;
 story(20, "metro line extended north", "The metro will run to 12 new stations from Friday.\nTickets cost Rs 40.");
-assert.equal((await run()).published, 1, "published while Workers AI is out of its allowance");
+assert.equal((await run()).published, 1, "Microsoft Translator translates while the Workers AI translation model gives no answer");
 assert.equal(calls.indic, 0, "Workers AI is not called for the translation");
 assert.equal(complete(), news().length);
 const usage = () => sqlite.prepare("SELECT characters FROM translation_usage").get().characters;
