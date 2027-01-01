@@ -48,6 +48,14 @@ The site must stay under the D1 free-plan daily row-read limit. Rules for change
 - Do not add queries that scan whole tables on public or every-minute paths.
 - Cron log: 7 days. Admin change log: 180 days.
 
+## Space & Limits panel (Admin)
+
+`GET /admin/limits` shows the database size (D1 reports it with every query), whether Workers AI is answering or its free limit is used up, and the GitHub repository size. It reads at most two small rows, and it deletes nothing. `POST /admin/limits/space` lists what fills the database; it reads every row once, so it runs only from Admin and at most once an hour.
+
+Today's database reads and writes, AI units and Worker requests need two optional Worker settings. Without them the panel says "Not available".
+- `CLOUDFLARE_ANALYTICS_TOKEN` (secret): an API token with only Account > Account Analytics > Read.
+- `CLOUDFLARE_ACCOUNT_ID` (variable).
+
 ## Public site deployment
 
 The static site (Cloudflare Pages) serves every file in the repository root. Never commit drafts, quiz answers or secrets: anything in the repo is public.

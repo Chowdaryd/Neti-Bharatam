@@ -12,7 +12,7 @@ const ticker = read("ticker.js");
 const homepage = read("script.js");
 
 assert.match(worker, /const TRANSLATION_ENGINE_VERSION = "nb-contextual-ai-v6"/);
-assert.match(worker, /env\.AI\.run\(AI_MODEL/);
+assert.match(worker, /runWorkersAI\(env, AI_MODEL/);
 // News is translated first and published with all three languages; see check-news-three-languages.mjs.
 assert.match(worker, /async function publishTranslatedNews/);
 assert.doesNotMatch(worker, /INSERT OR IGNORE INTO posts \(slug,title,body,category,status,parent_post_id\) VALUES \(\?,\?,\?,'news'/);

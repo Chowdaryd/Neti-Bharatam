@@ -18,6 +18,20 @@
 .image-viewer{max-width:96vw;max-height:94vh;padding:12px;border:0;border-radius:12px;box-sizing:border-box}
 .image-viewer::backdrop{background:rgba(8,24,16,.72)}
 .image-viewer img{display:block;max-width:100%;max-height:calc(94vh - 90px);margin:0 auto 10px}
+/* Space & Limits: one card per free limit, and the warning shown above every tab. */
+.limit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:14px 0}
+.limit-card{border:1px solid var(--line);border-left:5px solid #9aa8a0;border-radius:10px;padding:14px;background:#fff;min-width:0}
+.limit-card h4{margin:0;font-size:16px}.limit-card p{margin:8px 0 0;line-height:1.5;overflow-wrap:anywhere}.limit-card small{display:block;margin-top:8px;color:var(--muted);line-height:1.5}
+.limit-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.limit-badge{flex:none;padding:3px 9px;border-radius:12px;font-size:12px;font-weight:700;background:#e9eeeb;color:#3d4a43}
+.limit-bar{height:10px;margin-top:10px;border-radius:6px;background:#e4ebe6;overflow:hidden}.limit-bar>span{display:block;height:100%;min-width:3px;background:#1b7a43}
+.limit-ok{border-left-color:#1b7a43}.limit-ok .limit-badge{background:#e0f2e6;color:#125a30}
+.limit-low{border-left-color:#c77700}.limit-low .limit-badge{background:#fff0d4;color:#7a4700}.limit-low .limit-bar>span{background:#c77700}
+.limit-full{border-left-color:#b42318}.limit-full .limit-badge{background:#fde7e5;color:#8f1c13}.limit-full .limit-bar>span{background:#b42318}
+.limit-warning{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0;padding:14px 16px;border:1px solid #e9b36a;border-left:5px solid #c77700;border-radius:10px;background:#fff8eb}
+.limit-warning[hidden]{display:none}.limit-warning.limit-full{border-color:#eba9a3;border-left-color:#b42318;background:#fff3f2}
+.limit-warning ul{flex:1 1 260px;margin:0;padding-left:18px;line-height:1.55}
+.limit-table{width:100%;border-collapse:collapse;font-size:14px}.limit-table th,.limit-table td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}.limit-table th:first-child,.limit-table td:first-child{text-align:left}
 .admin-preview img{display:block;max-width:100%;height:auto;margin:8px 0;border-radius:7px}
 /* Fixed, so showing and hiding it never moves the buttons below it. */
 .admin-action-feedback{position:fixed;top:56px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);box-sizing:border-box;pointer-events:none;z-index:10000;padding:12px 16px;border:1px solid #9ab5a2;border-left:5px solid var(--green);border-radius:9px;background:#f1f7f2;color:#183b28;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:pre-wrap}.admin-action-feedback[hidden]{display:none}.trending-bar .language-button{color:var(--navy);border-color:var(--navy)}.admin-item.trade-active{border:1px solid #23834b;border-left:6px solid #23834b;background:#edf8f0}.admin-item.trade-target-hit{border:1px solid #d49a20;border-left:6px solid #d49a20;background:#fff8e7}.admin-item.trade-stop-loss{border:1px solid #c83d3d;border-left:6px solid #c83d3d;background:#fff0f0}.admin-item.trade-early-exit{border:1px solid #d18a32;border-left:6px solid #d18a32;background:#fff5e8}.admin-item.trade-completed{border:1px solid #87919a;border-left:6px solid #87919a;background:#f1f3f5}.admin-item.trade-educational-chart{border:1px solid #477fc4;border-left:6px solid #477fc4;background:#eef5ff}.admin-item.trade-market-view{border:1px solid #8060b5;border-left:6px solid #8060b5;background:#f5f0fc}.trade-status-chip{display:inline-block;margin-top:7px;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.35px}.trade-status-chip.active{background:#d5f0dc;color:#176536}.trade-status-chip.target_hit_closed{background:#ffedbd;color:#815600}.trade-status-chip.stop_loss{background:#fbd5d5;color:#a51f1f}.trade-status-chip.early_exit{background:#ffead4;color:#8a4b0a}.trade-status-chip.completed,.trade-status-chip.trade_closed{background:#e0e4e8;color:#46515b}.trade-status-chip.educational_chart{background:#dceafe;color:#234f91}.trade-status-chip.market_view{background:#e8defa;color:#59368a}.trade-status-chip.educational_chart{background:#dceafe;color:#234f91}.trade-status-chip.market_view{background:#e8defa;color:#59368a}
@@ -63,8 +77,18 @@
  <div><h2 style="margin:0">Admin Dashboard</h2><p style="margin:6px 0 0;color:var(--muted)">Create, edit, publish and manage Neti Bharatam posts.</p></div>
  <button class="admin-btn secondary" id="logoutButton">Logout</button>
 </div>
+<div id="limitWarning" class="limit-warning" role="alert" hidden><ul id="limitWarningList"></ul><button class="admin-btn secondary" id="openLimitsButton" type="button">See details</button></div>
 <div class="admin-card">
-<div class="admin-tabs"><button class="admin-btn secondary" data-tab="postsTab" aria-selected="true">Posts</button><button class="admin-btn secondary" data-tab="announcementTab" aria-selected="false">Announcement</button><button class="admin-btn secondary" data-tab="commentsTab" aria-selected="false">Comments <span id="pendingCommentBadge" style="display:inline-block;min-width:20px;padding:2px 6px;margin-left:5px;border-radius:12px;background:#b42318;color:#fff;font-size:12px;text-align:center">0</span></button><button class="admin-btn secondary" data-tab="storyQueueTab" aria-selected="false">Story Queue</button><button class="admin-btn secondary" data-tab="quizTab" aria-selected="false">Weekly Quiz</button><button class="admin-btn secondary" data-tab="cronTab" aria-selected="false">Cron Health</button><button class="admin-btn secondary" data-tab="liveFeedTab" aria-selected="false">Live Feed</button></div>
+<div class="admin-tabs"><button class="admin-btn secondary" data-tab="postsTab" aria-selected="true">Posts</button><button class="admin-btn secondary" data-tab="announcementTab" aria-selected="false">Announcement</button><button class="admin-btn secondary" data-tab="commentsTab" aria-selected="false">Comments <span id="pendingCommentBadge" style="display:inline-block;min-width:20px;padding:2px 6px;margin-left:5px;border-radius:12px;background:#b42318;color:#fff;font-size:12px;text-align:center">0</span></button><button class="admin-btn secondary" data-tab="storyQueueTab" aria-selected="false">Story Queue</button><button class="admin-btn secondary" data-tab="quizTab" aria-selected="false">Weekly Quiz</button><button class="admin-btn secondary" data-tab="cronTab" aria-selected="false">Cron Health</button><button class="admin-btn secondary" data-tab="liveFeedTab" aria-selected="false">Live Feed</button><button class="admin-btn secondary" data-tab="limitsTab" aria-selected="false">Space &amp; Limits</button></div>
+<div id="limitsTab" class="admin-hidden">
+ <div class="admin-top"><div><h3>Space &amp; Limits</h3><p style="color:var(--muted)">How much of each free limit is used. This page only shows the figures. It never deletes anything.</p></div><button class="admin-btn secondary" id="refreshLimitsButton" type="button">Refresh</button></div>
+ <div id="limitsStatus" class="admin-status" role="status">Checking…</div>
+ <div id="limitCards" class="limit-grid"></div>
+ <div class="admin-top"><div><h3>What is using the database space</h3><p style="color:var(--muted)">This check reads every saved row once, so it can run at most once an hour.</p></div><button class="admin-btn secondary" id="auditSpaceButton" type="button">Check now</button></div>
+ <div id="spaceAuditStatus" class="admin-status" role="status">Not checked yet.</div>
+ <div id="spaceAuditTable"></div>
+ <p style="color:var(--muted);font-size:14px">Already cleaned automatically: news after 3 days, Stories, Science and Maths after 3 months, Cron logs after 7 days and the Admin change log after 180 days.</p>
+</div>
 <div id="liveFeedTab" class="admin-hidden">
  <div class="admin-card">
   <div class="admin-top" style="align-items:flex-start;gap:14px;flex-wrap:wrap">
@@ -300,8 +324,8 @@ let commentPollTimer=null,quizDraftPollTimer=null;
   const total=Math.max(0,Number(count)||0);
   document.title=total>0?ADMIN_BASE_TITLE+" ("+total+")":ADMIN_BASE_TITLE;
  }
-function showDashboard(){ $("loginPanel").classList.add("admin-hidden");$("dashboard").classList.remove("admin-hidden");loadPosts();loadComments();loadStoryQueue();ensureStoriesQueueOnDashboard();loadQuizAdmin();loadPreparedQuizDraft();loadCronStatus();loadAnnouncementAdmin();if(commentPollTimer)clearInterval(commentPollTimer);commentPollTimer=setInterval(()=>{if(sessionToken&&document.visibilityState==="visible")loadComments({background:true});},120000);if(quizDraftPollTimer)clearInterval(quizDraftPollTimer);quizDraftPollTimer=setInterval(()=>{if(sessionToken&&document.visibilityState==="visible")loadPreparedQuizDraft();},900000);}
-function showLogin(){updateAdminTabTitle(0);if(commentPollTimer)clearInterval(commentPollTimer);if(quizDraftPollTimer)clearInterval(quizDraftPollTimer);$("dashboard").classList.add("admin-hidden");$("loginPanel").classList.remove("admin-hidden");}
+function showDashboard(){ $("loginPanel").classList.add("admin-hidden");$("dashboard").classList.remove("admin-hidden");loadPosts();loadComments();loadStoryQueue();ensureStoriesQueueOnDashboard();loadQuizAdmin();loadPreparedQuizDraft();loadCronStatus();loadAnnouncementAdmin();loadLimits();if(limitsPollTimer)clearInterval(limitsPollTimer);limitsPollTimer=setInterval(()=>{if(sessionToken&&document.visibilityState==="visible")loadLimits();},1800000);if(commentPollTimer)clearInterval(commentPollTimer);commentPollTimer=setInterval(()=>{if(sessionToken&&document.visibilityState==="visible")loadComments({background:true});},120000);if(quizDraftPollTimer)clearInterval(quizDraftPollTimer);quizDraftPollTimer=setInterval(()=>{if(sessionToken&&document.visibilityState==="visible")loadPreparedQuizDraft();},900000);}
+function showLogin(){updateAdminTabTitle(0);if(limitsPollTimer)clearInterval(limitsPollTimer);if(commentPollTimer)clearInterval(commentPollTimer);if(quizDraftPollTimer)clearInterval(quizDraftPollTimer);$("dashboard").classList.add("admin-hidden");$("loginPanel").classList.remove("admin-hidden");}
 async function login(){const secret=$("adminSecret").value;if(!secret){message("loginMessage","Please enter the Admin Secret.");return;} $("loginButton").disabled=true;try{const response=await fetch(API+"/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({secret})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Login failed");sessionToken=data.token;sessionStorage.setItem("nb_admin_session",sessionToken);$("adminSecret").value="";showDashboard();}catch(e){message("loginMessage",e.message);}finally{$("loginButton").disabled=false;}}
 async function logout(){try{await api("/admin/logout",{method:"POST"});}catch{}sessionToken="";sessionStorage.removeItem("nb_admin_session");showLogin();}
 function toggleTradeStatusField(){const category=$("postCategory").value;const ok=["nifty","stocks","sensex","bank-nifty","bitcoin","gold","silver","copper","crude-oil"].includes(category);$("tradeStatusField").style.display=ok?"":"none";if(!ok)$("tradeStatus").value="";$("tradeDisplayValueField").style.display=ok?"":"none";if(category==="stocks")$("tradeDisplayValueField").style.display="none";$("stockQuantityField").style.display=category==="stocks"?"":"none";$("stockSymbolField").style.display=category==="stocks"?"":"none";$("stockCurrentPriceField").style.display=category==="stocks"?"":"none";$("tradeDisplayValueLabel").textContent="Total P&L (₹, optional)";$("tradeDisplayValueHelp").textContent="When you upload the trade screenshot, the AI reads the Total P&L once and fills this box. Check it against the screenshot before publishing: the value in this box is what goes on the thumbnail. If the box is left empty, the screenshot is still checked when an Active/Running or Trade closed market post is published. If there is no screenshot or Total P&L cannot be confirmed, enter the amount here manually.";$("tradeDisplayValue").placeholder="e.g. 6945 or -2500";}
@@ -664,6 +688,84 @@ async function removeAnnouncement(){
   button.disabled=true;
  }catch(error){message("announcementAdminMessage","Could not remove announcement: "+error.message);button.disabled=false;}
 }
+// ---------- Space & Limits (GET /admin/limits, POST /admin/limits/space) ----------
+const LIMIT_TEXT={
+ space:["Database space","Posts, translations, comments and logs","The database space"],
+ github:["Pictures and website files","On GitHub. Pictures in posts are kept here","The picture storage on GitHub"],
+ reads:["Database reading today","Rows read in all Cloudflare databases","Today's database reading limit"],
+ writes:["Database saving today","Rows saved in all Cloudflare databases","Today's database saving limit"],
+ neurons:["AI units used today","Translation, news and screenshot reading","Today's free AI limit"],
+ requests:["API visits today","Requests answered by Cloudflare Workers","Today's visits limit"]
+};
+const LIMIT_BADGE={ok:"OK",low:"Getting low",full:"Almost full",unknown:"Not available"};
+const SPACE_TABLES={posts:"Posts",post_translations_v2:"Telugu and Hindi of posts",post_translations:"Older translations of posts",comments:"Comments",cron_execution_log:"Cron logs",admin_audit_log:"Admin change log",story_queue:"Stories, Science and Maths queue",weekly_quizzes:"Weekly quizzes",quiz_attempts:"Quiz answers",site_translation_cache:"Saved website translations",comment_translation_cache:"Saved comment translations",global_news_registry:"News sources",global_news_seen_urls:"News links already used",pib_news_registry:"PIB news sources",education_topic_history:"Education topics already used",education_duplicate_registry:"Education repeat check",site_followers:"Followers",admin_sessions:"Admin logins",rate_limits:"Visit limiter"};
+let limitsPollTimer=null,limitsLoading=false;
+function limitNumber(value,unit){
+ if(unit!=="bytes")return Number(value).toLocaleString("en-IN")+" "+unit;
+ return value>=1e9?(value/1e9).toFixed(2)+" GB":value>=1e6?(value/1e6).toFixed(1)+" MB":Math.max(0,value/1e3).toFixed(value&&value<1e5?1:0)+" KB";
+}
+function limitPercent(item){const percent=item.used/item.limit*100;return percent>0&&percent<1?"less than 1%":Math.floor(percent)+"%";}
+// D1 saves "YYYY-MM-DD HH:MM:SS" in UTC.
+function limitTime(value){if(!value)return"";const date=new Date(/Z$/.test(value)?value:value.replace(" ","T")+"Z");return date.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})+" IST";}
+function limitCard(level,title,lines,note,percent,badge){
+ const card=document.createElement("div"),head=document.createElement("div"),heading=document.createElement("h4"),mark=document.createElement("span");
+ card.className="limit-card limit-"+level;head.className="limit-head";heading.textContent=title;mark.className="limit-badge";mark.textContent=badge||LIMIT_BADGE[level];head.append(heading,mark);card.append(head);
+ if(percent!==null){const bar=document.createElement("div"),fill=document.createElement("span");bar.className="limit-bar";fill.style.width=Math.min(100,percent)+"%";bar.append(fill);card.append(bar);}
+ lines.forEach(text=>{const line=document.createElement("p");line.textContent=text;card.append(line);});
+ if(note){const small=document.createElement("small");small.textContent=note;card.append(small);}
+ return card;
+}
+function figureCard(item){
+ const text=LIMIT_TEXT[item.id];
+ if(item.level==="unknown")return limitCard("unknown",text[0],["Free limit: "+limitNumber(item.limit,item.unit)+(item.id==="github"?" (recommended by GitHub)":item.id==="space"?"":" a day")],item.reason==="key"?"This needs a read-only Cloudflare key. Add it once and the figure appears here.":"The figure could not be read just now. Press Refresh to try again.",null);
+ const daily=!["space","github"].includes(item.id);
+ return limitCard(item.level,text[0],[limitNumber(item.used,item.unit)+" used of "+limitNumber(item.limit,item.unit)+" ("+limitPercent(item)+"). "+limitNumber(item.left,item.unit)+" left."],
+  text[1]+"."+(item.estimate?" Approximate size given by GitHub; the limit is GitHub's recommendation.":"")+(daily?" Given by Cloudflare, a few minutes behind. Starts again at 5:30 AM IST.":""),item.used/item.limit*100,item.used>=item.limit?"Used up":"");
+}
+function aiCard(ai){
+ if(ai.blocked_since)return limitCard("full","Workers AI",["The free AI limit is used up. AI refused since "+limitTime(ai.blocked_since)+"."],"Translations, AI news and screenshot reading wait until it comes back. Cloudflare says 5:30 AM IST, but it can take longer. Last refused: "+limitTime(ai.last_blocked_at)+".",null,"Used up");
+ if(ai.last_ok_at)return limitCard("ok","Workers AI",["AI is answering. Last answer recorded: "+limitTime(ai.last_ok_at)+"."],ai.last_blocked_at?"The free limit was last used up at "+limitTime(ai.last_blocked_at)+".":"The free limit has not been used up since this page was added.",null,"Working");
+ return limitCard("unknown","Workers AI",["No AI use has been recorded yet."],"This fills in after the next translation or news check.",null);
+}
+function renderLimitWarning(data){
+ const items=[data.space,data.github,...data.usage].filter(item=>(item.level==="low"||item.level==="full")&&!(item.id==="neurons"&&data.ai.blocked_since));
+ const lines=items.map(item=>LIMIT_TEXT[item.id][2]+" is "+(item.used>=item.limit?"used up":limitPercent(item)+" used, "+limitNumber(item.left,item.unit)+" left")+".");
+ if(data.ai.blocked_since)lines.unshift("The free Cloudflare AI limit is used up since "+limitTime(data.ai.blocked_since)+". New translations and AI news will wait.");
+ $("limitWarningList").replaceChildren(...lines.map(text=>{const line=document.createElement("li");line.textContent=text;return line;}));
+ $("limitWarning").classList.toggle("limit-full",Boolean(data.ai.blocked_since)||items.some(item=>item.level==="full"));
+ $("limitWarning").hidden=!lines.length;
+}
+function renderSpaceAudit(audit){
+ if(!audit)return;
+ const total=audit.tables.reduce((sum,table)=>sum+table.bytes,0),table=document.createElement("table"),head=table.insertRow();table.className="limit-table";
+ ["What","Rows","Space (estimate)"].forEach(text=>{const cell=document.createElement("th");cell.textContent=text;head.append(cell);});
+ const add=(name,rows,bytes)=>{const row=table.insertRow();[name,rows,bytes].forEach(text=>{row.insertCell().textContent=text;});};
+ const shown=audit.tables.slice(0,10).filter(item=>item.bytes>=1000);
+ shown.forEach(item=>add(SPACE_TABLES[item.name]||item.name,item.rows.toLocaleString("en-IN"),limitNumber(item.bytes,"bytes")));
+ const others=audit.tables.slice(shown.length);if(others.length)add(others.length+" smaller tables",others.reduce((sum,item)=>sum+item.rows,0).toLocaleString("en-IN"),limitNumber(others.reduce((sum,item)=>sum+item.bytes,0),"bytes"));
+ if(audit.database_bytes>total)add("Indexes and free pages","",limitNumber(audit.database_bytes-total,"bytes"));
+ $("spaceAuditTable").replaceChildren(table);
+ $("spaceAuditStatus").textContent="Checked "+limitTime(audit.checked_at)+". The check read "+audit.rows_read.toLocaleString("en-IN")+" rows."+(audit.skipped.length?" Not checked: "+audit.skipped.join(", ")+".":"");
+}
+async function auditSpace(){
+ const button=$("auditSpaceButton");button.disabled=true;$("spaceAuditStatus").textContent="Checking what uses the space…";
+ try{renderSpaceAudit((await api("/admin/limits/space",{method:"POST"})).audit);}
+ catch(error){$("spaceAuditStatus").textContent="Could not check the space: "+error.message;}
+ finally{button.disabled=false;}
+}
+async function loadLimits(){
+ if(limitsLoading)return;limitsLoading=true;
+ try{
+  const data=await api("/admin/limits");
+  $("limitCards").replaceChildren(figureCard(data.space),aiCard(data.ai),figureCard(data.github),...data.usage.map(figureCard));
+  $("limitsStatus").textContent="Checked "+limitTime(data.checked_at)+".";
+  renderLimitWarning(data);renderSpaceAudit(data.audit);
+  // Low on space: show what fills it without being asked, at most once a day.
+  const open=!$("limitsTab").classList.contains("admin-hidden"),old=!data.audit||Date.now()-Date.parse(data.audit.checked_at)>86400000;
+  if(open&&old&&["low","full"].includes(data.space.level))auditSpace();
+ }catch(error){$("limitsStatus").textContent="Could not check the limits: "+error.message;}
+ finally{limitsLoading=false;}
+}
 async function loadCronStatus(){
   const summary=$("cronStatusSummary"),root=$("cronLogList");
   summary.textContent="Refreshing Cron logs…";actionFeedback("Refreshing Cron logs from the server…");
@@ -919,8 +1021,10 @@ $("postBody").addEventListener("keydown",event=>{
  }
 });
 $("previewButton").addEventListener("click",showPostPreview);
-document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));["postsTab","announcementTab","commentsTab","storyQueueTab","quizTab","cronTab","liveFeedTab"].forEach(id=>$(id).classList.toggle("admin-hidden",button.dataset.tab!==id));if(button.dataset.tab==="announcementTab")loadAnnouncementAdmin();if(button.dataset.tab==="storyQueueTab")loadStoryQueue();if(button.dataset.tab==="quizTab"){loadPreparedQuizDraft();loadQuizAdmin();}if(button.dataset.tab==="cronTab")loadCronStatus();if(button.dataset.tab==="liveFeedTab")loadLiveFeedAdmin();}));
-if(sessionToken){api("/admin/session").then(showDashboard).catch(()=>{sessionStorage.removeItem("nb_admin_session");sessionToken="";showLogin();});}
+$("refreshLimitsButton").addEventListener("click",loadLimits);$("auditSpaceButton").addEventListener("click",auditSpace);
+$("openLimitsButton").addEventListener("click",()=>{document.querySelector('[data-tab="limitsTab"]').click();$("limitsTab").scrollIntoView({block:"start"});});
+document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));["postsTab","announcementTab","commentsTab","storyQueueTab","quizTab","cronTab","liveFeedTab","limitsTab"].forEach(id=>$(id).classList.toggle("admin-hidden",button.dataset.tab!==id));if(button.dataset.tab==="announcementTab")loadAnnouncementAdmin();if(button.dataset.tab==="storyQueueTab")loadStoryQueue();if(button.dataset.tab==="quizTab"){loadPreparedQuizDraft();loadQuizAdmin();}if(button.dataset.tab==="cronTab")loadCronStatus();if(button.dataset.tab==="liveFeedTab")loadLiveFeedAdmin();if(button.dataset.tab==="limitsTab")loadLimits();}));
+if(sessionToken){api("/admin/session").then(showDashboard).catch(error=>{if(error.data?.limit_reached){showLogin();message("loginMessage",error.message);return;}sessionStorage.removeItem("nb_admin_session");sessionToken="";showLogin();});}
 </script>
 <script>document.documentElement.classList.remove("nb-lang-pending")</script><script>
 // Admin change log viewer (reads GET /admin/audit-log).

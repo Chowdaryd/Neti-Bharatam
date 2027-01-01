@@ -36,6 +36,7 @@
     "test:translations": "node tests/check-translations.mjs",
     "test:trade-translation": "node --no-warnings tests/check-trade-post-translation.mjs",
     "test:admin-image-delete": "node --no-warnings tests/check-admin-image-delete.mjs",
+    "test:admin-limits": "node --no-warnings tests/check-admin-limits.mjs",
     "test:trade-dates": "node --no-warnings tests/check-trade-dates.mjs",
     "test:trade-performance": "node tests/check-trade-performance.mjs"
   },

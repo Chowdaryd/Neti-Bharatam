@@ -583,6 +583,166 @@ function validCategory(value) {
   return ["nifty","stocks","sensex","bank-nifty","stories","science","maths","career-guidance","bitcoin","gold","silver","copper","crude-oil","news"].includes(value);
 }
 // ============================================================
+// 2B. SPACE AND CLOUDFLARE LIMITS (ADMIN ONLY)
+// Shows the admin how much of each free limit is used. Nothing here deletes
+// data, and no scheduled job is involved. Every figure is measured; a figure
+// that cannot be measured is returned as "unknown" with the reason.
+// Free-plan limits: developers.cloudflare.com/d1/platform/limits, /d1/platform/pricing,
+// /workers-ai/platform/pricing and /workers/platform/limits (checked January 2027).
+// ============================================================
+const FREE_LIMITS = {
+  databaseBytes: 500 * 1000 * 1000, rowsRead: 5000000, rowsWritten: 100000, neurons: 10000, requests: 100000,
+  githubBytes: 10 * 1000 * 1000 * 1000 // GitHub's recommended maximum for one repository.
+};
+const LIMIT_LOW = 0.8, LIMIT_FULL = 0.95, SPACE_AUDIT_MAX_ROWS = 200000;
+const AI_STATUS_SAVE_MINUTES = 10;
+let lastAiStatusSaved = { state: "", at: 0 };
+
+async function ensureLimitStatusSchema(env) {
+  await once("site_limit_status", () => env.DB.prepare("CREATE TABLE IF NOT EXISTS site_limit_status (name TEXT PRIMARY KEY, blocked_since TEXT, last_blocked_at TEXT, last_ok_at TEXT, details TEXT)").run());
+}
+// Remembers whether Workers AI answers or refuses because the free daily units
+// are used up. One small row, saved when that changes and otherwise at most
+// every 10 minutes. A failure here never reaches the caller.
+async function saveAiStatus(env, blocked) {
+  const state = blocked ? "blocked" : "ok";
+  if (lastAiStatusSaved.state === state && Date.now() - lastAiStatusSaved.at < AI_STATUS_SAVE_MINUTES * 60000) return;
+  try {
+    await ensureLimitStatusSchema(env);
+    const recent = "datetime('now','-" + AI_STATUS_SAVE_MINUTES + " minutes')";
+    await env.DB.prepare(blocked
+      ? "INSERT INTO site_limit_status (name,blocked_since,last_blocked_at) VALUES ('ai',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) ON CONFLICT(name) DO UPDATE SET blocked_since=COALESCE(site_limit_status.blocked_since,excluded.blocked_since), last_blocked_at=excluded.last_blocked_at WHERE site_limit_status.blocked_since IS NULL OR site_limit_status.last_blocked_at<" + recent
+      : "INSERT INTO site_limit_status (name,last_ok_at) VALUES ('ai',CURRENT_TIMESTAMP) ON CONFLICT(name) DO UPDATE SET blocked_since=NULL, last_ok_at=excluded.last_ok_at WHERE site_limit_status.blocked_since IS NOT NULL OR site_limit_status.last_ok_at IS NULL OR site_limit_status.last_ok_at<" + recent
+    ).run();
+    lastAiStatusSaved = { state, at: Date.now() };
+  } catch (error) {
+    console.warn("Could not save the Workers AI status:", error?.message || error);
+  }
+}
+// Every Workers AI call goes through here, so the Admin panel knows its state.
+export async function runWorkersAI(env, model, input) {
+  let result;
+  try { result = await env.AI.run(model, input); }
+  catch (error) {
+    if (isWorkersAiDailyQuotaError(error)) await saveAiStatus(env, true);
+    throw error;
+  }
+  await saveAiStatus(env, false);
+  return result;
+}
+// Plain words for the errors D1 gives when one of its free limits is reached.
+export function databaseLimitMessage(error) {
+  const message = String(error?.message || error || "");
+  if (/exceeded D1's free tier daily row read limit/i.test(message)) return "The Cloudflare database has used up today's free reading limit. Posts and Admin come back after 5:30 AM India time.";
+  if (/exceeded D1's free tier daily row write limit/i.test(message)) return "The Cloudflare database has used up today's free saving limit. Nothing can be saved until 5:30 AM India time. Please keep a copy of your text.";
+  if (/exceeded maximum DB size|exceeded D1's maximum account storage limit/i.test(message)) return "The Cloudflare database is full, so nothing new can be saved. Old data must be removed first.";
+  return "";
+}
+function limitLevel(used, limit) {
+  return used >= limit * LIMIT_FULL ? "full" : used >= limit * LIMIT_LOW ? "low" : "ok";
+}
+function measuredLimit(id, unit, used, limit, extra = {}) {
+  return { id, unit, used, limit, left: Math.max(0, limit - used), level: limitLevel(used, limit), ...extra };
+}
+function unknownLimit(id, unit, limit, reason) { return { id, unit, limit, level: "unknown", reason }; }
+
+// Today's use of the whole Cloudflare account (the limits are per account). Each
+// figure is asked for separately, so one failing never hides the others.
+async function cloudflareUsageToday(env) {
+  const day = new Date().toISOString().slice(0, 10);
+  const wanted = [
+    ["reads", "rows", FREE_LIMITS.rowsRead, "d1AnalyticsAdaptiveGroups(limit:10000,filter:{date_geq:$day,date_leq:$day}){sum{rowsRead}}"],
+    ["writes", "rows", FREE_LIMITS.rowsWritten, "d1AnalyticsAdaptiveGroups(limit:10000,filter:{date_geq:$day,date_leq:$day}){sum{rowsWritten}}"],
+    ["neurons", "units", FREE_LIMITS.neurons, "aiInferenceAdaptiveGroups(limit:10000,filter:{date_geq:$day,date_leq:$day}){sum{totalNeurons}}"],
+    ["requests", "requests", FREE_LIMITS.requests, "workersInvocationsAdaptive(limit:10000,filter:{date_geq:$day,date_leq:$day}){sum{requests}}"]
+  ];
+  const token = env.CLOUDFLARE_ANALYTICS_TOKEN, account = env.CLOUDFLARE_ACCOUNT_ID;
+  return await Promise.all(wanted.map(async ([id, unit, limit, field]) => {
+    if (!token || !account) return unknownLimit(id, unit, limit, "key");
+    try {
+      const response = await fetch("https://api.cloudflare.com/client/v4/graphql", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ query: "query($account:string!,$day:Date!){viewer{accounts(filter:{accountTag:$account}){usage:" + field + "}}}", variables: { account, day } }),
+        signal: AbortSignal.timeout(8000)
+      });
+      const data = await response.json();
+      const rows = data?.data?.viewer?.accounts?.[0]?.usage;
+      if (!response.ok || data?.errors?.length || !Array.isArray(rows)) throw new Error(data?.errors?.[0]?.message || "HTTP " + response.status);
+      const used = rows.reduce((total, row) => total + Number(Object.values(row?.sum || {})[0]), 0);
+      if (!Number.isFinite(used)) throw new Error("No usable figure in the answer");
+      return measuredLimit(id, unit, used, limit);
+    } catch (error) {
+      console.warn("Cloudflare usage read failed (" + id + "):", error?.message || error);
+      return unknownLimit(id, unit, limit, "failed");
+    }
+  }));
+}
+async function githubSpace(env) {
+  try {
+    const headers = { Accept: "application/vnd.github+json", "User-Agent": "NetiBharatam-CMS" };
+    if (env.GITHUB_TOKEN) headers.Authorization = "Bearer " + env.GITHUB_TOKEN;
+    const response = await fetch("https://api.github.com/repos/mad7289/Neti-Bharatam", { headers, signal: AbortSignal.timeout(8000) });
+    const size = response.ok ? Number((await response.json())?.size) : NaN;
+    if (!(size > 0)) throw new Error("HTTP " + response.status);
+    return measuredLimit("github", "bytes", size * 1000, FREE_LIMITS.githubBytes, { estimate: true });
+  } catch (error) {
+    console.warn("GitHub size read failed:", error?.message || error);
+    return unknownLimit("github", "bytes", FREE_LIMITS.githubBytes, "failed");
+  }
+}
+// GET /admin/limits. Reads at most two small rows; D1 reports its own size with every answer.
+async function readSiteLimits(env) {
+  await ensureLimitStatusSchema(env);
+  const [status, usage, github] = await Promise.all([
+    env.DB.prepare("SELECT name,blocked_since,last_blocked_at,last_ok_at,details FROM site_limit_status WHERE name IN ('ai','space')").all(),
+    cloudflareUsageToday(env), githubSpace(env)
+  ]);
+  const rows = new Map((status.results || []).map(row => [row.name, row]));
+  const size = Number(status.meta?.size_after);
+  const ai = rows.get("ai");
+  let audit = null;
+  try { audit = JSON.parse(rows.get("space")?.details || "null"); } catch {}
+  return {
+    checked_at: new Date().toISOString(),
+    space: size > 0 ? measuredLimit("space", "bytes", size, FREE_LIMITS.databaseBytes) : unknownLimit("space", "bytes", FREE_LIMITS.databaseBytes, "failed"),
+    ai: { level: !ai ? "unknown" : ai.blocked_since ? "full" : "ok", blocked_since: ai?.blocked_since || null, last_blocked_at: ai?.last_blocked_at || null, last_ok_at: ai?.last_ok_at || null },
+    usage, github, audit
+  };
+}
+// POST /admin/limits/space: which tables hold the data. It has to read each row
+// once, so it runs only when the admin opens it, and at most once an hour.
+export async function auditDatabaseSpace(env) {
+  await ensureLimitStatusSchema(env);
+  const saved = await env.DB.prepare("SELECT details FROM site_limit_status WHERE name='space'").first();
+  try {
+    const last = JSON.parse(saved?.details || "null");
+    if (last && Date.now() - Date.parse(last.checked_at) < 3600000) return last;
+  } catch {}
+  const names = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' ORDER BY name").all();
+  const quote = name => '"' + String(name).replace(/"/g, '""') + '"';
+  const tables = [], skipped = [];
+  let rowsRead = 0, size = Number(names.meta?.size_after) || 0;
+  for (const { name } of names.results || []) {
+    if (rowsRead >= SPACE_AUDIT_MAX_ROWS) { skipped.push(name); continue; }
+    try {
+      const columns = await env.DB.prepare("PRAGMA table_info(" + quote(name) + ")").all();
+      const bytes = (columns.results || []).map(column => "COALESCE(LENGTH(CAST(" + quote(column.name) + " AS BLOB)),0)").join("+");
+      const result = await env.DB.prepare("SELECT COUNT(*) AS total,COALESCE(SUM(" + bytes + "),0) AS bytes FROM " + quote(name)).all();
+      const row = result.results?.[0] || {};
+      rowsRead += Number(result.meta?.rows_read ?? row.total) || 0;
+      tables.push({ name, rows: Number(row.total) || 0, bytes: Number(row.bytes) || 0 });
+    } catch (error) {
+      console.warn("Space check skipped " + name + ":", error?.message || error);
+      skipped.push(name);
+    }
+  }
+  tables.sort((a, b) => b.bytes - a.bytes);
+  const audit = { checked_at: new Date().toISOString(), database_bytes: size, rows_read: rowsRead, tables, skipped };
+  await env.DB.prepare("INSERT INTO site_limit_status (name,details) VALUES ('space',?) ON CONFLICT(name) DO UPDATE SET details=excluded.details").bind(JSON.stringify(audit)).run();
+  return audit;
+}
+// ============================================================
 // 3. IMAGE CLEANUP HELPERS
 // Removes GitHub-hosted images only when no remaining post uses them.
 // ============================================================
@@ -966,7 +1126,7 @@ async function translateWithIndicModel(input, lang, env, keepSymbols) {
     for (let size = 0; start < sources.length && batch.length < 16 && (!batch.length || size + sources[start].length <= 2500); start++) {
       batch.push(sources[start]); size += sources[start].length;
     }
-    const result = await env.AI.run(INDIC_TRANSLATION_MODEL, { text: batch, target_language: INDIC_LANGUAGE_CODES[lang] });
+    const result = await runWorkersAI(env, INDIC_TRANSLATION_MODEL, { text: batch, target_language: INDIC_LANGUAGE_CODES[lang] });
     const output = result?.translations;
     if (!Array.isArray(output) || output.length !== batch.length) throw new Error("Unexpected answer from the Indian-language model");
     batch.forEach((source, index) => {
@@ -1046,7 +1206,7 @@ async function translateWithLanguageModel(value, targetLang, sourceLang = "en", 
   const translated = [];
   for (const chunk of chunks) {
     try {
-      const result = await env.AI.run(AI_MODEL, {
+      const result = await runWorkersAI(env, AI_MODEL, {
         messages: [
           { role: "system", content: "You are a professional native-language editor and translator for a trusted Indian news and knowledge publication. Translate meaning and context, not individual words. Produce fluent, natural, idiomatic " + languageName + " suitable for educated native readers. Never summarize, shorten, omit, reorder, simplify away, or add facts. Translate the complete supplied text faithfully. Preserve every paragraph, heading, bullet, numbered item, Markdown table, link, line break, date, number, currency amount, ticker, technical term and placeholder. Translate all ordinary English prose; retain proper names and standard technical symbols where appropriate. For Telugu, write polished, idiomatic newspaper Telugu with natural Telugu sentence order and grammar; do not produce literal word-for-word English syntax, and do not leave ordinary English phrases untranslated. Keep the original tone and factual nuance. Return only the complete translation, with no commentary or quotation marks." },
           { role: "user", content: "Translate the following complete content from " + sourceName + " into natural " + languageName + ". Preserve its full meaning and all details. Preserve every ZXQPH#####QXZ marker exactly as written so it can be restored after translation. Never output explanatory placeholder text.\n\nSOURCE TEXT:\n" + chunk }
@@ -2006,7 +2166,7 @@ async function extractTotalPnlPass(env, dataUrl, passNumber) {
   const instruction = passNumber === 1
     ? "Read the screenshot independently. Do not infer, calculate, or use any other P&L field."
     : "Perform a fresh independent verification of the screenshot. Do not copy assumptions from a prior reading. If the exact Total P&L row and value are not unmistakable, reject it.";
-  const result = await env.AI.run(TOTAL_PNL_VISION_MODEL, {
+  const result = await runWorkersAI(env, TOTAL_PNL_VISION_MODEL, {
     messages: [
       { role: "system", content: "Transcribe screenshot evidence conservatively. Accept ONLY the exact visible label Total P&L and the numeric value visually belonging to that same metric block/card. The label and value may be arranged vertically (label above or below the number) or horizontally; they do NOT need to share one text row. Identify the value by its visual grouping with the exact Total P&L label, not by proximity to other metric blocks. Ignore Realized/Realised P&L, Booked P&L, Unbooked P&L, Unrealized/Unrealised P&L, Day P&L, net P&L, individual legs/orders, and every other number. Never calculate, combine, or infer. Return JSON only." },
       { role: "user", content: instruction + " Return exactly four keys: label_text (exact label or null), evidence_text (the exact visible label and the number associated with it in the same visual metric block; normalize its transcription as \"Total P&L: [value]\" even when the screenshot places the label and number on separate vertical lines; or null), confidence (0 to 1), and rejected (boolean). Reject if the visual grouping is unclear, cropped, or ambiguous, or if the number could belong to a neighbouring metric. In that case set rejected=true and both text fields to null. Do not treat a different P&L label as equivalent." }
@@ -2317,7 +2477,7 @@ async function extractStockCurrentPricePass(env, dataUrl, passNumber) {
   const instruction = passNumber === 1
     ? "Read the highlighted live traded-price marker and independently read the SELL quote for validation."
     : "Make a fresh independent reading of the highlighted live traded-price marker and SELL quote for validation.";
-  const result = await env.AI.run(STOCK_PRICE_VISION_MODEL, {
+  const result = await runWorkersAI(env, STOCK_PRICE_VISION_MODEL, {
     messages: [
       { role: "system", content: "You are reading a stock chart screenshot. Identify ONLY the live traded-price marker at the far RIGHT EDGE of the chart price scale, aligned with the current-price horizontal line. It is the highlighted green marker when price is rising or red when falling, often with a countdown timer directly below it. Read the number inside that highlighted marker, not a nearby label. Explicitly reject the black/grey crosshair label aligned with the mouse cursor dashed line, blue drawing/alert labels, support/resistance labels, moving averages, indicators, volume, and every candle OHLC value. Separately read the SELL quote box only as an independent validation value; it is NOT a replacement for the marker. Never use the title-row C/Close value as current price. If the marker is unclear, return null. Return JSON only." },
       { role: "user", content: instruction + " Return exactly these keys: label_text (exactly 'Current traded price' or null), evidence_text (normalize as 'Current traded price: [number]' or null), confidence (0 to 1, for the highlighted right-edge marker), sell_price (number from the SELL quote box or null), quote_confidence (0 to 1 for that SELL quote), and rejected (boolean). Never infer, substitute, or guess any number." }
@@ -2407,7 +2567,7 @@ export function isStockMarkerImage(dataUrl) {
 export async function readStockPriceFromMarkerImage(env, dataUrl) {
   if (!isStockMarkerImage(dataUrl) || !env.AI || typeof env.AI.run !== "function") return null;
   const readOnce = async () => {
-    const result = await env.AI.run(STOCK_PRICE_VISION_MODEL, {
+    const result = await runWorkersAI(env, STOCK_PRICE_VISION_MODEL, {
       messages: [
         { role: "system", content: "The image is a small coloured price label cropped from a stock chart. It shows a price on the top line (for example 871.20) and usually a countdown timer on the second line (for example 01:46:42). Read ONLY the price on the top line, exactly as printed. Never read the timer. Return JSON only." },
         { role: "user", content: "Return exactly these keys: price (the top-line number as printed, or null if unreadable), confidence (0 to 1), rejected (boolean)." }
@@ -2596,7 +2756,7 @@ async function processStockTradePost(env, { postId, parentId = null, body, isFol
 // Common Workers AI caller used by story generation, quiz generation, and AI test.
 async function runAutomationAI(env, prompt, maxTokens=3500, model=AI_MODEL) {
   if(!env.AI || typeof env.AI.run!=="function") throw new Error("Workers AI binding AI is missing. Add the Workers AI binding named AI.");
-  const result=await env.AI.run(model,{
+  const result=await runWorkersAI(env, model,{
     messages:[
       {role:"system",content:"Follow the user's requested output schema exactly. Return one complete, valid JSON object only. Do not add markdown fences, explanations, or commentary. Generate only the fields requested in the user message; do not add extra fields."},
       {role:"user",content:prompt}
@@ -2948,7 +3108,7 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
     "Write readable paragraphs separated by blank lines; do not split the lesson into artificially short lines. Do not include marker names inside the lesson."
   ].join("\n");
   if(!env.AI||typeof env.AI.run!=="function") throw new Error("Workers AI binding AI is missing.");
-  const ai=await env.AI.run(AI_MODEL,{
+  const ai=await runWorkersAI(env, AI_MODEL,{
     messages:[
       {role:"system",content:"Follow the exact plain-text marker format requested. Do not return JSON or commentary. Complete every section and every end marker."},
       {role:"user",content:prompt}
@@ -4453,6 +4613,8 @@ const ROUTES = [
   ["GET", "/admin/audit-log"],
   ["POST", "/admin/logout"],
   ["GET", "/admin/session"],
+  ["GET", "/admin/limits"],
+  ["POST", "/admin/limits/space"],
   ["GET", "/admin/announcement"],
   ["POST", "/admin/announcement"],
   ["DELETE", "/admin/announcement"],
@@ -4813,6 +4975,9 @@ export default {
           return json({ success: true }, 200, allowedOrigin);
         }
         if (path === "/admin/session" && method === "GET") return json({ authenticated: true }, 200, allowedOrigin);
+        // ADMIN SPACE AND LIMITS: shows use of the free limits; never deletes anything.
+        if (path === "/admin/limits" && method === "GET") return json(await readSiteLimits(env), 200, allowedOrigin);
+        if (path === "/admin/limits/space" && method === "POST") return json({ audit: await auditDatabaseSpace(env) }, 200, allowedOrigin);
         if (path === "/admin/announcement" && method === "GET") {
           await ensureAnnouncementSchema(env);
           const announcement = await env.DB.prepare("SELECT message AS content, active, updated_at FROM site_announcements WHERE id=1").first();
@@ -5687,6 +5852,8 @@ export default {
       return json({ error: "Route not found" }, 404, allowedOrigin);
     } catch (error) {
       console.error("Worker error:", error);
+      const limitMessage = path.startsWith("/admin/") ? databaseLimitMessage(error) : "";
+      if (limitMessage) return json({ error: limitMessage, limit_reached: true }, 503, allowedOrigin);
       return json({ error: errorMessage(error) }, 500, allowedOrigin);
     }
   }
