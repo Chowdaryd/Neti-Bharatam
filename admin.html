@@ -513,7 +513,7 @@ async function savePost(forceDraft=false){
   let saved;
   if(editingId)saved=await api("/admin/posts/"+editingId,{method:"PUT",body:JSON.stringify(payload)});
   else saved=await api("/admin/posts",{method:"POST",body:JSON.stringify(payload)});
-  const translationNote=saved.translation?.success?" Telugu and Hindi translations are ready.":saved.translation?.error?" Original English post was saved, but translations need attention: "+saved.translation.error:"";
+  const translationNote=saved.translation?.success?" Telugu and Hindi translations are ready.":saved.translation?.error?" The English post is live. "+saved.translation.error:"";
   const pnlNote=saved.pnl_extraction==="admin_confirmed"&&Number.isFinite(Number(saved.trade_display_value))?" Checked Total P&L ₹"+Number(saved.trade_display_value).toLocaleString("en-IN")+" was saved to the thread thumbnail.":saved.pnl_extraction==="captured"&&Number.isFinite(Number(saved.trade_display_value))?" Verified Total P&L ₹"+Number(saved.trade_display_value).toLocaleString("en-IN")+" was extracted from the latest screenshot and saved to the thumbnail.":rawDisplayValue!==""&&Number.isFinite(parsedDisplayValue)?" Manual Total P&L ₹"+parsedDisplayValue.toLocaleString("en-IN")+" was saved to the thread thumbnail.":saved.pnl_extraction==="not_confirmed"?" No clear Total P&L was confirmed; the existing/manual thumbnail value was retained.":"";
   message("postMessage",(editingId?"Post updated successfully.":"Post published successfully.")+pnlNote+stockResultNote(saved)+translationNote);
   freshUploads.clear();resetEditor();await loadPosts();

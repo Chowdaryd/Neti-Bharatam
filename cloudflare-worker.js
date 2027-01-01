@@ -4062,6 +4062,62 @@ async function attachPostTranslations(env,input) {
 }
 function translationUrls(value){return String(value||"").match(/https?:\/\/[^\s)]+/g)||[];}
 function translationSymbols(value){return String(value||"").match(new RegExp(MARKET_SYMBOL_PATTERN,"g"))||[];}
+// The fixed lines of trade posts, so that a short update needs no AI at all and
+// is ready in Telugu and Hindi even when the free AI limit of the day is used up.
+const TRADE_PRICE = "(@?\\s*\\$?\\s*\\d[\\d.,]*(?:\\s*[/–-]\\s*\\d[\\d.,]*)?\\s*\\$?)";
+const TRADE_LABELS = [
+  ["entry(?:\\s*price)?", "ఎంట్రీ ధర", "एंट्री भाव"],
+  ["entry(?:\\s*price)?\\s*/\\s*current\\s*(?:trading\\s*)?price", "ఎంట్రీ ధర/ప్రస్తుత ధర", "एंट्री भाव/मौजूदा भाव"],
+  ["current\\s*(?:trading\\s*)?price", "ప్రస్తుత ధర", "मौजूदा भाव"],
+  ["target(?:\\s*price)?", "టార్గెట్", "लक्ष्य"],
+  ["stop\\s*-?\\s*loss", "స్టాప్ లాస్", "स्टॉप लॉस"],
+  ["trailing\\s*stop\\s*-?\\s*loss", "ట్రెయిలింగ్ స్టాప్ లాస్", "ट्रेलिंग स्टॉप लॉस"],
+  ["trailing\\s*stop\\s*-?\\s*loss\\s*alert", "ట్రెయిలింగ్ స్టాప్ లాస్ అలర్ట్", "ट्रेलिंग स्टॉप लॉस अलर्ट"],
+  ["exit\\s*price", "ఎగ్జిట్ ధర", "एग्ज़िट भाव"],
+  ["support", "సపోర్ట్", "सपोर्ट"],
+  ["resistance", "రెసిస్టెన్స్", "रेज़िस्टेंस"]
+].map(([label, te, hi]) => ({ pattern: new RegExp("^" + label + "(\\s*[:=]?\\s*)" + TRADE_PRICE + "$", "i"), te, hi }));
+const TRADE_LINES = [
+  [/^update\s*#\s*(\d+)\s*[:.-]?$/i, "అప్‌డేట్ #$1", "अपडेट #$1"],
+  [/^disclaimer:\s*for educational purposes only\.\s*not investment advice\.?$/i, "గమనిక: ఇది విద్యా ప్రయోజనాల కోసం మాత్రమే. పెట్టుబడి సలహా కాదు.", "अस्वीकरण: केवल शैक्षिक उद्देश्यों के लिए। यह निवेश सलाह नहीं है।"],
+  [/^trade\s*update$/i, "ట్రేడ్ అప్‌డేట్", "ट्रेड अपडेट"],
+  [/^trade\s*closed\.?$/i, "ట్రేడ్ ముగిసింది", "ट्रेड बंद हुआ"],
+  [/^bitcoin\s*\/\s*tether$/i, "బిట్‌కాయిన్/టెథర్", "बिटकॉइन/टेथर"],
+  [/^us\s*oil$/i, "యూఎస్ ఆయిల్", "यूएस ऑयल"],
+  [/^gold\s*chart$/i, "గోల్డ్ చార్ట్", "गोल्ड चार्ट"]
+];
+const TRADE_TIME_UNITS = { min: ["నిమిషం", "నిమిషాలు", "मिनट", "मिनट"], hour: ["గంట", "గంటలు", "घंटा", "घंटे"], day: ["రోజు", "రోజులు", "दिन", "दिन"] };
+// Returns "" for a line that is not one of the fixed lines.
+export function translateTradeLine(line, lang) {
+  const text = String(line || "").trim(), te = lang === "te";
+  // Nothing to translate: a picture, a number, or a trade name such as BTC-01.
+  if (!/\p{L}/u.test(text) || /^!\[[^\]]*\]\([^)\s]+\)$/.test(text) || /^[A-Z]+(?:-[A-Z]+)*-\d+$/.test(text)) return line;
+  for (const [pattern, telugu, hindi] of TRADE_LINES) if (pattern.test(text)) return text.replace(pattern, te ? telugu : hindi);
+  for (const label of TRADE_LABELS) if (label.pattern.test(text)) return text.replace(label.pattern, (match, separator, price) => label[lang] + separator + price);
+  const time = text.match(/^time\s*frame\s*:?\s*(\d+)\s*(min|hour|hr|day)(?:ute)?s?$/i);
+  if (!time) return "";
+  const unit = TRADE_TIME_UNITS[time[2].toLowerCase().replace("hr", "hour")];
+  return (te ? "టైమ్ ఫ్రేమ్: " : "टाइम फ्रेम: ") + time[1] + " " + unit[(te ? 0 : 2) + (Number(time[1]) === 1 ? 0 : 1)];
+}
+// Only the lines that are not fixed go to the translation service. Without the
+// picture links they can use the small Indian-language model.
+async function translatePostText(text,lang,source,post,env) {
+  if(source.sourceLang!=="en"||lang==="en"||!MARKET_TRADE_CATEGORIES.has(post.category)||/^\s*\|/m.test(text))return translateTextToLanguage(text,lang,source.sourceLang,env,{azure:true});
+  const lines=text.split("\n"),output=lines.map(line=>line.trim()?translateTradeLine(line,lang):line);
+  const open=lines.map((line,index)=>line.trim()&&!output[index]?index:-1).filter(index=>index>=0);
+  if(!open.length)return output.join("\n");
+  const answer=await translateTextToLanguage(open.map(index=>lines[index].trim()).join("\n"),lang,"en",env,{azure:true});
+  const translated=String(answer||"").split("\n").filter(line=>line.trim());
+  if(!answer)return "";
+  if(translated.length!==open.length)return translateTextToLanguage(text,lang,"en",env,{azure:true});
+  open.forEach((index,at)=>{output[index]=translated[at];});
+  return output.join("\n");
+}
+// An update mostly has the title of the post before it, which is translated already.
+async function titleFromParentPost(env,post,lang) {
+  const row=await env.DB.prepare("SELECT p.title,p.body,t.title AS translated,t.source_hash FROM posts c JOIN posts p ON p.id=c.parent_post_id JOIN post_translations_v2 t ON t.post_id=p.id AND t.lang=? WHERE c.id=?").bind(lang,post.id).first();
+  return row&&row.title===post.title&&row.source_hash===await sha256(postTranslationHashInput(splitPostTranslationSource(row)))?row.translated:"";
+}
 async function translateAndSavePost(env,post,requestedLanguages=["te","hi"]) {
   try{
     if(!post?.id||!post.title||!post.body)return {success:false,error:"Post content is incomplete"};
@@ -4076,15 +4132,18 @@ async function translateAndSavePost(env,post,requestedLanguages=["te","hi"]) {
     const existing=await env.DB.prepare("SELECT lang FROM post_translations_v2 WHERE post_id=? AND source_hash=?").bind(post.id,sourceHash).all();
     const existingLanguages=new Set((existing.results||[]).map(row=>row.lang)),missingLanguages=targetLanguages.filter(lang=>!existingLanguages.has(lang));
     if(!missingLanguages.length)return {success:true,skipped:true};
-    const sourceLinks=translationUrls(source.body).sort(),sourceSymbols=translationSymbols(source.title+"\n"+source.body).sort(),translations={};
+    const sourceLinks=translationUrls(source.body).sort(),sourceSymbols=translationSymbols(source.title+"\n"+source.body).sort(),problems=[];
+    // Each language is saved by itself: a problem with Telugu must not stop Hindi.
     for(const lang of missingLanguages){
-      const title=await translateTextToLanguage(source.title,lang,source.sourceLang,env,{azure:true}),body=await translateTextToLanguage(source.body,lang,source.sourceLang,env,{azure:true});
-      if(!title||!body)throw new Error("The translation services did not return a complete contextual "+lang+" translation");
+      const name={en:"English",te:"Telugu",hi:"Hindi"}[lang];
+      lastTranslationError="";
+      const title=await titleFromParentPost(env,post,lang)||await translatePostText(source.title,lang,source,post,env),body=title&&await translatePostText(source.body,lang,source,post,env);
+      if(!title||!body){problems.push(name+" is not ready yet, because "+(isWorkersAiDailyQuotaError(lastTranslationError)?"the free AI limit for today is used up":"the translation service gave no complete answer"));continue;}
       const links=translationUrls(body).sort(),symbols=translationSymbols(title+"\n"+body).sort();
-      if(!numbersMatch(source.title+"\n"+source.body,title+"\n"+body)||sourceLinks.join("|")!==links.join("|")||sourceSymbols.join("|")!==symbols.join("|"))throw new Error("Numeric, URL or market-symbol validation failed for "+lang+" translation");
-      translations[lang]={title,body};
+      if(!numbersMatch(source.title+"\n"+source.body,title+"\n"+body)||sourceLinks.join("|")!==links.join("|")||sourceSymbols.join("|")!==symbols.join("|")){problems.push(name+" is not ready yet, because a number, link or symbol in the translation was wrong");continue;}
+      await env.DB.prepare("INSERT INTO post_translations_v2 (post_id,lang,title,body,source_hash,updated_at) VALUES (?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(post_id,lang) DO UPDATE SET title=excluded.title,body=excluded.body,source_hash=excluded.source_hash,updated_at=CURRENT_TIMESTAMP").bind(post.id,lang,title,body,sourceHash).run();
     }
-    for(const lang of missingLanguages){const t=translations[lang];await env.DB.prepare("INSERT INTO post_translations_v2 (post_id,lang,title,body,source_hash,updated_at) VALUES (?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(post_id,lang) DO UPDATE SET title=excluded.title,body=excluded.body,source_hash=excluded.source_hash,updated_at=CURRENT_TIMESTAMP").bind(post.id,lang,t.title,t.body,sourceHash).run();}
+    if(problems.length){console.warn("Post translation was not completed:",problems.join(". "));return {success:false,error:problems.join(". ")+". The site will try again by itself."};}
     return {success:true,translated_languages:missingLanguages,source_language:source.sourceLang};
   }catch(error){console.warn("Post translation was not completed:",String(error?.message||error));return {success:false,error:String(error?.message||"Translation service unavailable").slice(0,240)};}
 }
@@ -4097,6 +4156,25 @@ async function translateOneMissingEducationPost(env) {
   const result=await translateAndSavePost(env,post,["hi"]);
   return {translated:result.success?1:0,failed:result.success?0:1,education_post_id:Number(post.id),processed:1,...(result.error?{error:result.error}:{})};
 }
+// A trade post that missed its translation is tried again within the hour, not
+// when the slow walk through all old posts reaches it. Reads only the trade
+// posts of the last three days (about 20) through the (category, created_at) index.
+async function translateOneRecentTradePost(env,now) {
+  const categories=[...MARKET_TRADE_CATEGORIES];
+  const rows=(await env.DB.prepare("SELECT id,title,body,category FROM posts WHERE category IN ("+categories.map(()=>"?").join(",")+") AND created_at>=? AND status='published' ORDER BY created_at DESC LIMIT 60").bind(...categories,new Date(now-3*86400000).toISOString().slice(0,19).replace("T"," ")).all()).results||[];
+  if(!rows.length)return null;
+  const saved=(await env.DB.prepare("SELECT post_id,source_hash FROM post_translations_v2 WHERE lang IN ('te','hi') AND post_id IN ("+rows.map(()=>"?").join(",")+")").bind(...rows.map(row=>row.id)).all()).results||[];
+  const gaps=[];
+  for(const post of rows){
+    const source=splitPostTranslationSource(post),hash=await sha256(postTranslationHashInput(source));
+    const needed=source.sourceLang==="en"&&!source.providedTe?2:1;
+    if(saved.filter(row=>Number(row.post_id)===Number(post.id)&&row.source_hash===hash).length<needed)gaps.push(post);
+  }
+  if(!gaps.length)return null;
+  // A random gap, so a post that keeps failing cannot hold back the others.
+  const post=gaps[Math.floor(Math.random()*gaps.length)],result=await translateAndSavePost(env,post);
+  return {translated:result.success?1:0,failed:result.success?0:1,recent_post_id:Number(post.id),processed:1,...(result.error?{error:result.error}:{})};
+}
 export async function backfillPostTranslations(env, limit = 3, now = Date.now()) {
   await ensurePostTranslationsSchema(env);
   // Education posts are published at 9 PM, when the day's free Workers AI
@@ -4105,6 +4183,9 @@ export async function backfillPostTranslations(env, limit = 3, now = Date.now())
   if(Math.floor(now/900000)%2===0) {
     const education=await translateOneMissingEducationPost(env);
     if(education) return education;
+  } else {
+    const recent=await translateOneRecentTradePost(env,now);
+    if(recent) return recent;
   }
   await once("translation_backfill_state", async () => {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS translation_backfill_state (id INTEGER PRIMARY KEY CHECK(id=1), last_post_id INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
