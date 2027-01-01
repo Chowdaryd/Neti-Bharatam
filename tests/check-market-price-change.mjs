@@ -87,6 +87,13 @@ assert.equal(await gold(3636.99, "2026-12-26T10:00:00Z", flicker, "2026-12-25T22
 assert.equal(await gold(3638.1, "2026-12-24T23:00:00Z", flicker, "2026-12-24T22:40:00Z"), 0.03, "first hour of a session: a small move is real");
 assert.equal(await gold(3638.1, "2026-12-25T13:06:00Z", [...history.slice(0, 5), { d: "2026-12-25", c: 3638.1, h: 3650, l: 3620 }], "2026-12-25T10:01:04Z"), 0.03, "open market that came back near the last close");
 assert.equal(await gold(3650, "2026-12-25T13:06:00Z", flicker, "2026-12-25T10:01:04Z"), 0.36, "price moved after the history was saved");
+// 1 Jan 2027 as it really was: shut, with no entry for the day and the price 55 cents off the close.
+const newYear = [{ d: "2026-12-29", c: 3542.26, h: 3622.83, l: 3537.92 }, { d: "2026-12-30", c: 3525.61, h: 3571.98, l: 3515.5 }, { d: "2026-12-31", c: 3578.18, h: 3591.64, l: 3509.74 }];
+assert.equal(await gold(3577.629883, "2027-01-01T07:30:01Z", newYear, "2027-01-01T04:01:55Z"), 1.48, "holiday with no entry");
+assert.equal(await gold(3577.629883, "2027-01-02T07:30:00Z", newYear, "2027-01-02T04:01:00Z"), 1.48, "weekend after it");
+assert.equal(await gold(3600, "2027-01-01T07:30:01Z", newYear, "2027-01-01T04:01:55Z"), 0.61, "no entry but the price really moved");
+assert.equal(await gold(3580, "2027-01-03T23:30:00Z", newYear, "2027-01-03T22:01:00Z"), 0.05, "Monday session: against the last close");
+assert.equal(await gold(3564.96, "2026-12-31T07:16:00Z", [...newYear.slice(0, 2), { d: "2026-12-31", c: 3567.91, h: 3574.72, l: 3509.74 }], "2026-12-31T04:01:01Z"), 1.12, "normal day, as on the live site");
 assert.equal(await gold(3636.99, "not a date"), null);
 assert.equal(await gold(3636.99, "2026-12-25T07:30:00Z", []), null);
 
