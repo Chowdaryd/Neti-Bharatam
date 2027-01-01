@@ -812,7 +812,7 @@ async function deleteUnusedGithubImages(env, postBodies, deletedPostIds) {
 function errorMessage(error) {
   const message = String(error && error.message || "");
   if (message.includes("UNIQUE constraint failed")) return "That URL slug is already in use. Change the slug and try again.";
-  return "Internal server error";
+  return databaseLimitMessage(error) || "Internal server error";
 }
 
 
@@ -5852,8 +5852,6 @@ export default {
       return json({ error: "Route not found" }, 404, allowedOrigin);
     } catch (error) {
       console.error("Worker error:", error);
-      const limitMessage = path.startsWith("/admin/") ? databaseLimitMessage(error) : "";
-      if (limitMessage) return json({ error: limitMessage, limit_reached: true }, 503, allowedOrigin);
       return json({ error: errorMessage(error) }, 500, allowedOrigin);
     }
   }

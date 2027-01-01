@@ -115,7 +115,7 @@ assert.ok(!statements.some(sql => /FROM "posts"/.test(sql)), "the second check w
 databaseError = "Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue.";
 for (const [method, path] of [["GET", "/admin/session"], ["POST", "/admin/login"]]) {
   const result = await call(method, path);
-  assert.equal(result.status, 503); assert.equal(result.data.limit_reached, true);
+  assert.equal(result.status, 500);
   assert.match(result.data.error, /free reading limit.*5:30 AM/);
 }
 assert.match(databaseLimitMessage(new Error("Your account has exceeded D1's free tier daily row write limit.")), /saving limit/);
