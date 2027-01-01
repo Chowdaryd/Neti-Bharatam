@@ -97,14 +97,14 @@ document.addEventListener("pointerout", (event) => {
   if (host && !host.contains(event.relatedTarget)) nbTickerSetSpeed(host, 1);
 });
 
-// News source credit: appends "Source: Bloomberg ↗" (one link per publisher)
-// to an article's meta line. Links open the original report in a new tab.
+// News source credit: one small line at the very end of an article, such as
+// "Source: Bloomberg ↗". The article itself does not name its source.
 window.nbAppendNewsSource = (target, post, lang) => {
   const sources = Array.isArray(post && post.sources) ? post.sources : [];
   if (!target || !sources.length) return;
-  const line = document.createElement("span");
+  const line = document.createElement("p");
   line.className = "news-source-credit";
-  line.append(document.createTextNode(" · " + (lang === "te" ? "మూలం: " : lang === "hi" ? "स्रोत: " : "Source: ")));
+  line.append(document.createTextNode(lang === "te" ? "మూలం: " : lang === "hi" ? "स्रोत: " : "Source: "));
   sources.forEach((source, index) => {
     let href = "";
     try { const link = new URL(String(source.url || "")); if (link.protocol === "https:" || link.protocol === "http:") href = link.toString(); } catch (error) { href = ""; }
@@ -115,22 +115,6 @@ window.nbAppendNewsSource = (target, post, lang) => {
     a.textContent = String(source.name || "") + " ↗";
     line.append(a);
   });
-  target.append(line);
-};
-// Newspapers let us show a summary only, so the article ends with a clear link to
-// the publisher's full story. Government releases (PIB, US Labor) are complete.
-window.nbAppendFullStoryLink = (target, post, lang) => {
-  const source = (Array.isArray(post && post.sources) ? post.sources : [])[0];
-  let link; try { link = new URL(String(source && source.url || "")); } catch (error) { return; }
-  if (!target || !/^https?:$/.test(link.protocol) || /(^|\.)(gov\.in|gov)$/i.test(link.hostname) || /(^|\.)doleta\.gov$/i.test(link.hostname)) return;
-  const line = document.createElement("p");
-  line.className = "news-full-story";
-  const a = document.createElement("a");
-  a.href = link.toString(); a.target = "_blank"; a.rel = "noopener noreferrer nofollow";
-  a.style.cssText = "display:inline-block;padding:11px 16px;border:1px solid var(--green);border-radius:9px;color:var(--green);font-weight:700;text-decoration:none";
-  const name = String(source.name || link.hostname);
-  a.textContent = (lang === "te" ? "పూర్తి కథనం " + name + "లో చదవండి" : lang === "hi" ? "पूरी खबर " + name + " पर पढ़ें" : "Read the full story on " + name) + " ↗";
-  line.append(a);
   target.append(line);
 };
 

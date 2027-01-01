@@ -21,6 +21,8 @@ jobs:
         run: node --no-warnings tests/check-routes.mjs
       - name: Verify news articles credit their original publishers
         run: npm run test:news-sources
+      - name: Verify news is written again in simple words with its facts unchanged
+        run: npm run test:news-simple-words
       - name: Verify news is complete and published in all three languages
         run: npm run test:news-languages
       - name: Verify strict Total P&L screenshot evidence parsing
