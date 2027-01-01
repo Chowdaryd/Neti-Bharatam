@@ -166,3 +166,53 @@ window.NBTradeDates = function (post, thread) {
     : { en: "Trade closed on", te: "ట్రేడ్ ముగిసిన తేదీ", hi: "ट्रेड बंद होने की तारीख" });
   return box.children.length ? box : null;
 };
+
+// The Lower bound and Upper bound that Admin gave for a day or a week, shown inside an
+// Educational chart post, with the result once the market has closed: inside the range
+// (both bounds included) is a success, anything above or below it is a fail.
+window.NBMarketLevels = function (post) {
+  const status = String(post.trade_status || "").toLowerCase();
+  if (!post.market_levels || !["educational_chart", "market_view"].includes(status)) return null;
+  let levels; try { levels = JSON.parse(post.market_levels); } catch (error) { return null; }
+  if (!levels || !(levels.lower > 0) || !(levels.upper > 0)) return null;
+  const locale = ["bitcoin", "gold", "silver", "copper"].includes(post.category) ? "en-US" : "en-IN";
+  const price = value => Number(value).toLocaleString(locale, { maximumFractionDigits: 4 });
+  const date = (value, lang, options) => new Date(value).toLocaleString(lang + "-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC", ...options });
+  const add = (parent, tag, css, text) => {
+    const element = document.createElement(tag); element.style.cssText = css;
+    if (text) { for (const lang of ["en", "te", "hi"]) element.dataset[lang] = typeof text === "string" ? text : text[lang]; element.textContent = element.dataset[document.documentElement.lang] || element.dataset.en; }
+    if (parent) parent.append(element);
+    return element;
+  };
+  const each = make => ({ en: make("en"), te: make("te"), hi: make("hi") });
+  const period = each(lang => levels.period === "week" ? date(levels.from, lang, { year: undefined }) + " – " + date(levels.until, lang) : date(levels.until, lang));
+  const box = add(null, "section", "margin:4px 0 16px;padding:14px;border:1px solid #b9cfee;border-radius:12px;background:#fff;color:#1d2b3a");
+  box.className = "nb-market-levels"; box.setAttribute("aria-label", "Market levels");
+  add(box, "strong", "display:block;font-size:1.02rem;color:#234f91", levels.period === "week" ? { en: "Market levels for the week", te: "వారపు మార్కెట్ స్థాయిలు", hi: "साप्ताहिक बाज़ार स्तर" } : { en: "Market levels for the day", te: "రోజువారీ మార్కెట్ స్థాయిలు", hi: "दैनिक बाज़ार स्तर" });
+  add(box, "div", "margin:2px 0 10px;font-size:.88rem;color:#52635a", period);
+  const bounds = add(box, "div", "display:grid;grid-template-columns:1fr 1fr;gap:10px");
+  for (const [key, label] of [["lower", { en: "Lower bound", te: "దిగువ పరిమితి (Lower bound)", hi: "निचली सीमा (Lower bound)" }], ["upper", { en: "Upper bound", te: "ఎగువ పరిమితి (Upper bound)", hi: "ऊपरी सीमा (Upper bound)" }]]) {
+    const tile = add(bounds, "div", "padding:10px 12px;border-radius:9px;background:#eef5ff;min-width:0");
+    add(tile, "div", "font-size:.84rem;color:#40566f", label);
+    add(tile, "strong", "display:block;font-size:1.3rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere", price(levels[key]));
+  }
+  const result = { pending: ["#f3f5f7", "#46564c"], success: ["#e3f5e9", "#12633a"], fail: ["#fdeaea", "#a12e2e"] };
+  const strip = (kind, title, text) => {
+    box.dataset.levelResult = kind;
+    const row = add(box, "div", "margin-top:10px;padding:11px 12px;border-radius:9px;background:" + result[kind][0] + ";color:" + result[kind][1]);
+    if (title) add(row, "strong", "display:block;font-size:1.05rem", title);
+    add(row, "div", "font-size:.95rem", text);
+  };
+  if (levels.close > 0) {
+    const inside = levels.close >= levels.lower && levels.close <= levels.upper, above = levels.close > levels.upper;
+    const close = price(levels.close), gap = price(Math.round((above ? levels.close - levels.upper : levels.lower - levels.close) * 10000) / 10000);
+    const day = each(lang => date(levels.closed_on, lang, { year: undefined }));
+    if (inside) strip("success", { en: "✓ Success", te: "✓ విజయం", hi: "✓ सफल" }, { en: "Closed at " + close + " on " + day.en + ", inside the range.", te: day.te + " నాడు " + close + " వద్ద ముగిసింది, పరిధి లోపలే ఉంది.", hi: day.hi + " को " + close + " पर बंद हुआ, सीमा के अंदर।" });
+    else strip("fail", { en: "✗ Failed", te: "✗ విఫలం", hi: "✗ असफल" }, above
+      ? { en: "Closed at " + close + " on " + day.en + ", " + gap + " above the Upper bound.", te: day.te + " నాడు " + close + " వద్ద ముగిసింది, ఎగువ పరిమితి కంటే " + gap + " ఎక్కువ.", hi: day.hi + " को " + close + " पर बंद हुआ, ऊपरी सीमा से " + gap + " ऊपर।" }
+      : { en: "Closed at " + close + " on " + day.en + ", " + gap + " below the Lower bound.", te: day.te + " నాడు " + close + " వద్ద ముగిసింది, దిగువ పరిమితి కంటే " + gap + " తక్కువ.", hi: day.hi + " को " + close + " पर बंद हुआ, निचली सीमा से " + gap + " नीचे।" });
+  } else if (levels.no_session) strip("pending", null, { en: "The market was closed on this day, so there is no result.", te: "ఈ రోజు మార్కెట్ సెలవు, కాబట్టి ఫలితం లేదు.", hi: "इस दिन बाज़ार बंद था, इसलिए कोई परिणाम नहीं है।" });
+  else strip("pending", null, each(lang => { const day = date(levels.until, lang, { year: undefined }); return lang === "te" ? day + " నాడు మార్కెట్ ముగిసిన తర్వాత ఫలితం ఇక్కడ కనిపిస్తుంది." : lang === "hi" ? day + " को बाज़ार बंद होने के बाद परिणाम यहाँ दिखेगा।" : "The result will appear here after the market closes on " + day + "."; }));
+  if (levels.set_at) add(box, "div", "margin-top:9px;font-size:.82rem;color:#68776f", each(lang => ({ en: "Levels given on ", te: "స్థాయిలు ఇచ్చిన సమయం: ", hi: "स्तर देने का समय: " })[lang] + date(levels.set_at, lang, { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }) + " IST"));
+  return box;
+};
