@@ -121,7 +121,7 @@ const resolveTradeDisplayValue = runInNewContext(pnlResolverSource + "\nresolveT
 assert.equal(resolveTradeDisplayValue("", 17000), 17000, "A blank field during a normal edit must retain the existing booked P&L.");
 assert.equal(resolveTradeDisplayValue("18000", 17000), 18000, "An explicitly entered P&L must replace the previous value.");
 assert.equal(resolveTradeDisplayValue("", null), null, "A new trade with no P&L must remain unset.");
-assert.match(admin, /const nextDisplayValue=resolveTradeDisplayValue\(manualValue,selectedParent\.trade_display_value\)/, "Status-only updates must preserve the selected thread's existing P&L.");
-assert.match(admin, /const parsedDisplayValue=resolveTradeDisplayValue\(rawDisplayValue,existing\?\.trade_display_value\)/, "Normal edits must preserve the existing P&L when the field is blank.");
+assert.match(admin, /const nextDisplayValue=automaticPnl\(selectedParent\.category\)\?null:resolveTradeDisplayValue\(manualValue,selectedParent\.trade_display_value\)/, "Status-only updates must preserve the selected thread's existing P&L.");
+assert.match(admin, /const parsedDisplayValue=automaticPnl\(\$\("postCategory"\)\.value\)\?null:resolveTradeDisplayValue\(rawDisplayValue,existing\?\.trade_display_value\)/, "Normal edits must preserve the existing P&L when the field is blank.");
 assert.match(admin, /manualValue!==""&&!Number\.isFinite\(nextDisplayValue\)/, "Status-only updates must reject invalid manual P&L instead of silently clearing it.");
 console.log("Blank P&L fields preserve existing booked values for normal edits, draft edits and status-only thread updates.");

@@ -108,7 +108,8 @@ function labelFor(article,category){
  // The thread renderer orders entries newest-first. Use the newest status, not a status-priority guess.
  const tradeStatus=String(entries.find(entry=>entry.dataset.tradeStatus)?.dataset.tradeStatus||article.dataset.tradeStatus||"").toLowerCase();
  const allowedStatuses=["active","trade_closed","completed","target_hit_closed"];
- const latestValueEntry=entries.find(entry=>entry.dataset.tradeDisplayValue!==undefined&&entry.dataset.tradeDisplayValue!=="");
+ // Saved Total P&L is in rupees: only for the index trades. global-pnl.js calculates the Global Markets trades.
+ const latestValueEntry=["nifty","sensex","bank-nifty"].includes(category)?entries.find(entry=>entry.dataset.tradeDisplayValue!==undefined&&entry.dataset.tradeDisplayValue!==""):null;
  const rawValue=latestValueEntry?Number(latestValueEntry.dataset.tradeDisplayValue):NaN;const rootEntry=article.querySelector(".nb-original-entry");const stockValue=(key)=>rootEntry?.dataset[key]!==undefined&&rootEntry.dataset[key]!==""?Number(rootEntry.dataset[key]):NaN;const stockPoints=stockValue("stockPoints"),stockPnlAmount=stockValue("stockPnlAmount"),stockChangePercent=stockValue("stockChangePercent"),stockEntryPrice=stockValue("stockEntryPrice"),stockCurrentPrice=stockValue("stockCurrentPrice"),stockQuantity=stockValue("stockQuantity");const showStockPerformance=category==="stocks"&&["active","trade_closed","completed","target_hit_closed","stop_loss","early_exit"].includes(tradeStatus)&&Number.isFinite(stockPoints)&&Number.isFinite(stockPnlAmount)&&Number.isFinite(stockChangePercent);
  const showPerformance=category==="stocks"?showStockPerformance:(allowedStatuses.includes(tradeStatus)&&Number.isFinite(rawValue)&&["nifty","sensex","bank-nifty","bitcoin","gold","silver","copper","crude-oil"].includes(category));
  const tradeDates=Array.from(article.querySelectorAll(".trade-date-details [data-trade-date-type]")).map(el=>(el.textContent||"").trim());

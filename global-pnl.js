@@ -52,8 +52,7 @@
     const newest = [...thread].sort((a, b) => time(b.created_at) - time(a.created_at) || Number(b.id) - Number(a.id));
     const root = thread.find(post => !post.parent_post_id) || newest[newest.length - 1];
     if (!root) return null;
-    // A Total P&L typed in Admin is already shown and stays the only figure.
-    if (thread.some(post => post.trade_display_value != null && post.trade_display_value !== "")) return null;
+    // A Total P&L saved with a post is in rupees and for another quantity, so it is not used here.
     const status = String(newest.find(post => post.trade_status)?.trade_status || "").toLowerCase();
     if (status !== "active" && !CLOSED.includes(status)) return null;
     const text = post => post.body_en || post.body;

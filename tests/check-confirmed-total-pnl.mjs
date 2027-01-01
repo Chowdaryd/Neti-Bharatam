@@ -2,7 +2,7 @@
 // used as-is, so a failed or wrong AI read can never reach the site silently.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { confirmedTotalPnl, matchRoute } from "../cloudflare-worker.js";
+import { confirmedTotalPnl, extractPublishedActiveTradeTotalPnl, matchRoute } from "../cloudflare-worker.js";
 
 assert.deepEqual(matchRoute("POST", "/admin/trade-pnl/read"), { ok: true });
 assert.equal(matchRoute("GET", "/admin/trade-pnl/read").ok, false);
@@ -25,6 +25,14 @@ assert.doesNotMatch(readRoute, /env\.DB/, "the pre-read route makes no D1 querie
 assert.match(readRoute, /fetchTradeScreenshotDataUrl/, "only the site's own uploaded screenshots can be read");
 assert.match(admin, /trade_pnl_confirmed:totalPnlTouched&&rawDisplayValue!==""/, "Admin marks a value confirmed only when it was read or typed in this edit");
 assert.match(admin, /Total P&L is empty\. Click \\"Read from screenshot\\" or type it/, "publishing with an empty box asks once first");
-assert.match(admin, /if\(inserted\.length&&\(needsTotalPnl\(\)[^\n]*readTotalPnlFromScreenshot\(\);\n\}/, "uploading a screenshot starts the read");
+assert.match(admin, /if\(inserted\.length&&needsTotalPnl\(\)\)readTotalPnlFromScreenshot\(\);\n\}/, "uploading a screenshot starts the read");
+
+let aiCalls = 0;
+for (const category of ["bitcoin", "gold", "crude-oil"]) {
+  const result = await extractPublishedActiveTradeTotalPnl({ AI: { run: async () => { aiCalls += 1; } } }, { status: "published", category, tradeStatus: "active", body: "![c](https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2027/01/c.jpg)" });
+  assert.deepEqual(result, { value: null, status: "not_eligible" }, category + " charts are not read while publishing");
+}
+assert.equal(aiCalls, 0);
+assert.match(admin, /function automaticPnl\(category\)\{return TOTAL_PNL_CATEGORIES\.includes\(category\)&&!\["nifty","sensex","bank-nifty"\]/, "Global Markets trades are never asked for a Total P&L");
 
 console.log("Confirmed Total P&L tests passed.");

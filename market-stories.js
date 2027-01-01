@@ -247,6 +247,8 @@
       const response = await fetch(window.NB_API + "/market-highlights");
       if (!response.ok) throw new Error("Market highlights unavailable");
       data = await response.json(); failed = false;
+      // Trades with posts are calculated from them (global-pnl.js), never from a saved rupee figure.
+      for (const market of Object.values(data.markets || {})) for (const trade of market.trades || []) if (trade.posts) trade.pnl = null;
     } catch (error) { failed = true; }   // an earlier answer stays on the page
     draw();
   }

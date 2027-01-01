@@ -45,7 +45,9 @@ assert.equal(readTrade([gold]), null, "levels without a target or stop loss");
 assert.equal(readTrade([post("Fall", "educational_chart")]), null);
 assert.equal(readTrade([post("Entry price: 100\nTarget : 110 / 120", "active")]), null, "two targets on one line");
 assert.equal(readTrade([post("Entry price: 100\nTarget : 110\nStoploss : 105", "active")]), null, "target and stop loss on the same side");
-assert.equal(readTrade([{ ...btc, trade_display_value: 500 }]), null, "a Total P&L typed in Admin stays the only figure");
+// BTC-01 on 1 Jan 2027: 1937 was saved as Total P&L on the first post and an update.
+const btcUpdate = post("Update #03\nTime Frame: 4 hours \nTrailing stoploss alert @49850", "active", { parent_post_id: btc.id, trade_display_value: 1937, created_at: "2026-12-30 15:53:50" });
+assert.equal(shown([{ ...btc, trade_display_value: 1937 }, btcUpdate], quote(49101)), "+$1,845.00 · +3.62%", "a saved Total P&L does not replace the automatic P&L");
 assert.equal(shown([btc], null), null, "no live price");
 assert.equal(shown([btc], quote(50755, "2026-12-30T09:00:00Z")), null, "price older than the trade");
 assert.equal(shown([{ ...btc, created_at: "2026-12-01 10:00:00" }], quote(50755, "2026-12-20T09:00:00Z")), null, "dead feed");
