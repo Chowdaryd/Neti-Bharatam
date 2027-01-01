@@ -4216,7 +4216,7 @@ async function ensureTradeStatusSchema(env){
     tradeStatusSchemaPromise=(async()=>{
       const info=await env.DB.prepare("PRAGMA table_info(posts)").all();
       const names=new Set((info.results||[]).map(c=>String(c.name).toLowerCase()));
-      for(const [name,type] of [["trade_status","TEXT"],["trade_started_on","TEXT"],["trade_closed_on","TEXT"],["trade_display_value","REAL"],["stock_entry_price","REAL"],["stock_current_price","REAL"],["stock_points","REAL"],["stock_pnl_amount","REAL"],["stock_change_percent","REAL"],["stock_quantity","INTEGER"],["stock_symbol","TEXT"],["news_translations","TEXT"],["trade_closed_at","TEXT"],["trade_exit_price","REAL"],["trade_exit_reason","TEXT"],["trade_watch","TEXT"]]){
+      for(const [name,type] of [["trade_status","TEXT"],["trade_started_on","TEXT"],["trade_closed_on","TEXT"],["trade_display_value","REAL"],["stock_entry_price","REAL"],["stock_current_price","REAL"],["stock_points","REAL"],["stock_pnl_amount","REAL"],["stock_change_percent","REAL"],["stock_quantity","INTEGER"],["stock_symbol","TEXT"],["news_translations","TEXT"]]){
         if(!names.has(name)){
           try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN "+name+" "+type).run();}
           catch(error){
@@ -4224,6 +4224,12 @@ async function ensureTradeStatusSchema(env){
             if(!(again.results||[]).some(c=>String(c.name).toLowerCase()===name))throw error;
           }
         }
+      }
+      // Closing time and price of Global Markets trades, and what the automatic close has seen so far.
+      for(const [name,type] of [["trade_closed_at","TEXT"],["trade_exit_price","REAL"],["trade_exit_reason","TEXT"],["trade_watch","TEXT"]]){
+        if(names.has(name))continue;
+        try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN "+name+" "+type).run();}
+        catch(error){if(!/duplicate column/i.test(String(error?.message||error)))throw error;}
       }
     })().catch(error=>{tradeStatusSchemaPromise=null;throw error;});
   }
@@ -4383,6 +4389,7 @@ const GLOBAL_TRADE_LABELS = {
   stop: "stop\\s*-?\\s*loss(?:\\s*price)?|sl",
   trailing: "(?:trail(?:ing|ed)?\\s*(?:stop\\s*-?\\s*loss|stop|sl)|tsl)(?:\\s*\\(\\s*(?:sl|tsl)\\s*\\))?(?:\\s*(?:price|alert|level|update[d]?|moved|revised|changed|now|is|hit|to)\\b)*(?:\\s*from\\s*\\$?\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*\\$?\\s*to\\b)?"
 };
+const GLOBAL_TRADE_PRICE_SOURCES = { bitcoin: "xaus", gold: "xaus", silver: "xaus", "crude-oil": "CL=F", copper: "HG=F" };
 const GLOBAL_TRADE_MAX_ENTRY = { silver: 1000, copper: 50 };
 // undefined: no such line. null: the line is there but does not give one clear number.
 function globalTradeLevel(body, label) {
@@ -4444,7 +4451,7 @@ async function fetchGlobalTradeQuotes(categories) {
   const quotes = {};
   const quote = (category, price, asOf) => { const time = Date.parse(asOf || ""); if (Number(price) > 0 && time > 0) quotes[category] = { price: Number(price), asOf: time }; };
   const tasks = [];
-  if (["bitcoin", "gold", "silver"].some(category => categories.has(category))) tasks.push((async () => {
+  if ([...categories].some(category => GLOBAL_TRADE_PRICE_SOURCES[category] === "xaus")) tasks.push((async () => {
     const response = await fetch("https://xaus.com/api/v1/spot?currency=AED&unit=gram", {
       headers: { "Accept": "application/json", "User-Agent": "NetiBharatam-Live-Market-Feed/1.0" },
       signal: AbortSignal.timeout(8000), cf: { cacheTtl: 60, cacheEverything: true }
@@ -4454,7 +4461,7 @@ async function fetchGlobalTradeQuotes(categories) {
     if (data?.stale || data?.data_state?.status === "stale") return;
     quote("bitcoin", data?.btc_usd, asOf); quote("gold", data?.spot_usd_oz, asOf); quote("silver", data?.silver_usd_oz, asOf);
   })());
-  for (const [category, symbol] of [["crude-oil", "CL=F"], ["copper", "HG=F"]]) if (categories.has(category)) tasks.push((async () => {
+  for (const [category, symbol] of Object.entries(GLOBAL_TRADE_PRICE_SOURCES)) if (symbol !== "xaus" && categories.has(category)) tasks.push((async () => {
     const response = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(symbol) + "?range=1d&interval=1d", {
       headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; NetiBharatamMarketFeed/3.0)" },
       signal: AbortSignal.timeout(8000), cf: { cacheTtl: 30, cacheEverything: true }
@@ -5623,10 +5630,11 @@ export default {
           : category === "stocks"
             ? "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC, id DESC"
             : category
-              ? "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_closed_at, trade_exit_price, trade_exit_reason, trade_display_value, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC, id DESC"
-              : "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_closed_at, trade_exit_price, trade_exit_reason, trade_display_value, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC, id DESC";
+              ? "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC, id DESC"
+              : "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC, id DESC";
         const result = category && category !== "news"
-          ? await env.DB.prepare(query).bind(category).all()
+          // Global Markets trades also need their closing time and price (global-pnl.js).
+          ? await env.DB.prepare(Object.hasOwn(GLOBAL_TRADE_PRICE_SOURCES, category) ? query.replace("trade_closed_on,", "trade_closed_on, trade_closed_at, trade_exit_price, trade_exit_reason,") : query).bind(category).all()
           : await env.DB.prepare(query).all();
         let posts = result.results || [];
         if (category === "news") {
