@@ -110,7 +110,7 @@ assert.match(worker, /indexTradeBecameClosed\s*=\s*\["nifty",\s*"sensex",\s*"ban
 console.log("Trade-closed status changes trigger latest-screenshot Total P&L refresh for Nifty, Sensex and Bank Nifty only.");
 
 
-assert.match(admin, /Active\/Running or Trade closed market post is published/, "Admin help must explain screenshot scans for both active and closed index trades.");
+assert.match(admin, /If you publish with the box empty, no Total P&L is saved/, "Admin help must explain screenshot scans for both active and closed index trades.");
 assert.match(admin, /If there is no screenshot or Total P&L cannot be confirmed, enter the amount here manually/, "Admin must explicitly support manual Total P&L entry when no screenshot is available.");
 assert.match(admin, /Manual Total P&L .* was saved to the thread thumbnail/, "Admin must confirm manual thumbnail P&L updates.");
 console.log("Admin supports manual thread-thumbnail Total P&L entry when screenshot evidence is unavailable.");

@@ -16,6 +16,7 @@
     "test:news-sources": "node --no-warnings tests/check-news-sources.mjs",
     "test:routes": "node --no-warnings tests/check-routes.mjs",
     "test:pnl": "node tests/check-total-pnl.mjs",
+    "test:admin-publish": "node --no-warnings tests/check-admin-publish-errors.mjs",
     "test:opstra-pnl": "node --no-warnings tests/check-opstra-live-pnl.mjs",
     "test:live-pnl-note": "node tests/check-live-pnl-note.mjs",
     "test:global-pnl": "node --no-warnings tests/check-global-pnl.mjs",

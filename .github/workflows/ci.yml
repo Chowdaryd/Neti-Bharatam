@@ -29,6 +29,8 @@ jobs:
         run: npm run test:afternoon-refill
       - name: Verify Admin-confirmed Total P&L
         run: npm run test:confirmed-pnl
+      - name: Verify publishing from Admin when something goes wrong
+        run: npm run test:admin-publish
       - name: Verify Opstra live Total P&L sync
         run: npm run test:opstra-pnl
       - name: Verify live P&L note on Nifty trades
