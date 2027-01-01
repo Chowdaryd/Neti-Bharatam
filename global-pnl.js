@@ -1,15 +1,19 @@
-// P&L on the Global Markets trades (Bitcoin, Gold, Crude Oil).
+// P&L on the Global Markets trades (Bitcoin, Gold, Silver, Copper, Crude Oil).
 // Entry, target and stop loss are read from the text of the trade's own posts.
 // The current price comes from /live-feed, the same edge-cached feed as the
 // homepage prices box. The posts carry no quantity, so P&L is for one unit:
-// 1 Bitcoin, 1 ounce of gold or 1 barrel of oil. When the text or the price does
+// 1 Bitcoin, 1 ounce of gold or silver, 1 pound of copper or 1 barrel of oil. When the text or the price does
 // not give a clear answer, no P&L is shown: nothing is ever guessed.
 (function () {
   "use strict";
   const MARKETS = {
     bitcoin: { price: "bitcoin_usd", page: "bitcoin.html", en: ["Bitcoin", "For 1 Bitcoin"], te: ["బిట్‌కాయిన్", "1 బిట్‌కాయిన్‌కు"], hi: ["बिटकॉइन", "1 बिटकॉइन के लिए"] },
     gold: { price: "gold_usd_oz", page: "gold.html", en: ["Gold", "For 1 ounce of gold"], te: ["బంగారం", "1 ఔన్స్ బంగారానికి"], hi: ["सोना", "1 औंस सोने के लिए"] },
-    "crude-oil": { price: "crude_oil_usd_bbl", page: "crude-oil.html", en: ["Crude Oil", "For 1 barrel of oil"], te: ["ముడి చమురు", "1 బ్యారెల్ చమురుకు"], hi: ["कच्चा तेल", "1 बैरल तेल के लिए"] }
+    // An entry above maxEntry is a price per kilo or tonne, or in rupees or cents, so "1 ounce"
+    // or "1 pound" would be wrong: no P&L is shown. Copper needs a third decimal (digits).
+    silver: { price: "silver_usd_oz", asOf: "silver_as_on", maxEntry: 1000, page: "silver.html", en: ["Silver", "For 1 ounce of silver"], te: ["వెండి", "1 ఔన్స్ వెండికి"], hi: ["चांदी", "1 औंस चांदी के लिए"] },
+    copper: { price: "copper_usd_lb", asOf: "copper_as_on", page: "copper.html", digits: 3, maxEntry: 50, en: ["Copper", "For 1 pound of copper"], te: ["రాగి", "1 పౌండ్ రాగికి"], hi: ["तांबा", "1 पाउंड तांबे के लिए"] },
+    "crude-oil": { price: "crude_oil_usd_bbl", asOf: "crude_oil_as_on", page: "crude-oil.html", en: ["Crude Oil", "For 1 barrel of oil"], te: ["ముడి చమురు", "1 బ్యారెల్ చమురుకు"], hi: ["कच्चा तेल", "1 बैरल तेल के लिए"] }
   };
   const TEXT = {
     en: { pnl: "P&L", entry: "Entry", now: "Price now", exit: "Exit", target: "Target", stop: "Stop loss", buy: "Buy trade", sell: "Sell trade", asOf: "Price as of", atTarget: "Counted at the target price", atStop: "Counted at the stop loss price", atExit: "Counted at the exit price", waiting: "Waiting for the live price", active: "ACTIVE", target_hit_closed: "TARGET HIT", stop_loss: "STOP LOSS", closed: "CLOSED", early_exit: "EXITED EARLY" },
@@ -44,7 +48,7 @@
 
   // thread: every post of one trade, in any order. Returns null when the posts do
   // not describe a trade clearly enough to calculate a P&L.
-  function readTrade(thread) {
+  function readTrade(thread, category) {
     const newest = [...thread].sort((a, b) => time(b.created_at) - time(a.created_at) || Number(b.id) - Number(a.id));
     const root = thread.find(post => !post.parent_post_id) || newest[newest.length - 1];
     if (!root) return null;
@@ -55,12 +59,12 @@
     const text = post => post.body_en || post.body;
     const latest = label => newest.map(post => level(text(post), label)).find(value => value !== null) ?? null;
     const entry = level(text(root), LABELS.entry) ?? level(text(root), LABELS.current);
-    if (!entry) return null;
+    if (!entry || entry > (MARKETS[category]?.maxEntry || Infinity)) return null;
     // Buy or sell comes from the first post: a stop loss moved later can pass the entry.
     const firstTarget = level(text(root), LABELS.target), firstStop = level(text(root), LABELS.stop);
     const sides = [firstTarget && Math.sign(firstTarget - entry), firstStop && Math.sign(entry - firstStop)].filter(Boolean);
     if (!sides.length || sides.some(side => side !== sides[0])) return null;
-    const trade = { slug: root.slug, title: root.title, title_te: root.title_te, title_hi: root.title_hi, status, side: sides[0], entry, target: latest(LABELS.target), stop: latest(LABELS.stop), opened: time(root.created_at), updated: time(newest[0].created_at), exit: null, exitKind: "" };
+    const trade = { digits: MARKETS[category]?.digits || 2, slug: root.slug, title: root.title, title_te: root.title_te, title_hi: root.title_hi, status, side: sides[0], entry, target: latest(LABELS.target), stop: latest(LABELS.stop), opened: time(root.created_at), updated: time(newest[0].created_at), exit: null, exitKind: "" };
     if (status !== "active") {
       const written = latest(LABELS.exit);
       if (written) { trade.exit = written; trade.exitKind = "atExit"; }
@@ -81,19 +85,20 @@
       price = quote.price;
     }
     if (price > trade.entry * 2 || price < trade.entry / 2) return null;
-    const amount = Math.round((price - trade.entry) * trade.side * 100) / 100 || 0;
-    return { price, amount, percent: Math.round((price - trade.entry) / trade.entry * trade.side * 10000) / 100 || 0 };
+    const scale = 10 ** (trade.digits || 2);
+    const amount = Math.round((price - trade.entry) * trade.side * scale) / scale || 0;
+    return { price, amount, digits: trade.digits || 2, percent: Math.round((price - trade.entry) / trade.entry * trade.side * 10000) / 100 || 0 };
   }
   function quoteFor(category, feed) {
     const price = Number(feed?.prices?.[MARKETS[category].price]);
-    const asOf = category === "crude-oil" ? feed?.prices?.crude_oil_as_on : feed?.price_as_of;
+    const asOf = MARKETS[category].asOf ? feed?.prices?.[MARKETS[category].asOf] : feed?.price_as_of;
     return feed?.enabled && price > 0 ? { price, asOf: time(asOf), dayOnly: String(asOf || "").length === 10 } : null;
   }
 
   const lang = () => TEXT[document.documentElement.lang] ? document.documentElement.lang : "en";
   const sign = value => value > 0 ? "+" : value < 0 ? "−" : "";
   const priceText = value => "$" + value.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 3 });
-  const pnlText = (result, separator = " · ") => sign(result.amount) + "$" + Math.abs(result.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + separator + sign(result.percent) + Math.abs(result.percent).toFixed(2) + "%";
+  const pnlText = (result, separator = " · ") => sign(result.amount) + "$" + Math.abs(result.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: result.digits || 2 }) + separator + sign(result.percent) + Math.abs(result.percent).toFixed(2) + "%";
   const quoteTime = quote => new Date(quote.asOf).toLocaleString(lang() + "-IN", quote.dayOnly ? { day: "numeric", month: "short", timeZone: "UTC" } : { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const make = (tag, className, text) => { const el = document.createElement(tag); if (className) el.className = className; if (text !== undefined) el.textContent = text; return el; };
   const tone = result => !result || !result.amount ? "" : result.amount < 0 ? " is-negative" : " is-positive";
@@ -157,12 +162,12 @@
     draw();
   }
 
-  // Bitcoin, Gold and Crude Oil pages: a P&L box on top of each trade. The posts
+  // Bitcoin, Gold, Silver, Copper and Crude Oil pages: a P&L box on top of each trade. The posts
   // list reads the same figure from data-global-pnl.
   function drawThreads() {
     let open = false;
     root.querySelectorAll("article.nb-post-thread").forEach(article => {
-      const trade = article.nbThread && (article.nbTrade === undefined ? article.nbTrade = readTrade(article.nbThread) : article.nbTrade);
+      const trade = article.nbThread && (article.nbTrade === undefined ? article.nbTrade = readTrade(article.nbThread, category) : article.nbTrade);
       if (!trade) return;
       open = open || trade.status === "active";
       const quote = quoteFor(category, feed), result = calculate(trade, quote);
@@ -210,7 +215,7 @@
           if (top.parent_post_id) continue;
           threads.set(top.id, [...(threads.get(top.id) || []), post]);
         }
-        return [...threads.values()].map(readTrade).filter(Boolean).map(trade => ({ category: market, trade }));
+        return [...threads.values()].map(thread => readTrade(thread, market)).filter(Boolean).map(trade => ({ category: market, trade }));
       } catch (error) { return []; }
     }));
     const all = lists.flat().sort((a, b) => b.trade.updated - a.trade.updated);

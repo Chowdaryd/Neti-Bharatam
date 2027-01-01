@@ -68,7 +68,7 @@
       const response = await fetch(LIVE_FEED_API);
       if (!response.ok) throw new Error('Live market feed unavailable');
       const data = await response.json();
-      // market-stories.js uses the same answer for the running Bitcoin, Gold and Crude Oil trades.
+      // market-stories.js uses the same answer for the running Bitcoin, Gold, Silver, Copper and Crude Oil trades.
       window.NBLiveFeed = data;
       document.dispatchEvent(new CustomEvent('nb:livefeed'));
       if (!data.enabled || !data.prices) { liveMarketPanel.hidden = true; return; }
@@ -90,6 +90,16 @@
         crudeOil.textContent = crudeOilAvailable ? formatMarketPrice(p.crude_oil_usd_bbl, 'USD', 'en-US') : 'Unavailable';
         crudeOil.title = (data.additional_sources?.crude_oil || 'WTI market data providers') + (p.crude_oil_as_on ? ' · As of ' + p.crude_oil_as_on : '') + (crudeOilAvailable ? '' : ' · Provider quote unavailable; see feed diagnostics');
         crudeOil.setAttribute('aria-label', crudeOil.title);
+      }
+      // Silver and Copper: until the Worker sends them, the row stays hidden.
+      for (const [id, price, asOn, change, source, digits] of [['liveSilver', p.silver_usd_oz, p.silver_as_on, p.silver_change_pct, data.additional_sources?.silver, 2], ['liveCopper', p.copper_usd_lb, p.copper_as_on, p.copper_change_pct, data.additional_sources?.copper, 3]]) {
+        const box = document.getElementById(id);
+        if (!box) continue;
+        const available = Number(price) > 0;
+        box.closest('.live-market-global-row').hidden = price === undefined;
+        box.textContent = available ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(price) : 'Unavailable';
+        box.title = (source || '') + (asOn ? ' · As of ' + asOn : '');
+        showMarketChange(id + 'Change', available ? change : null);
       }
       showMarketChange('liveBitcoinChange', p.bitcoin_change_24h_pct, true);
       showMarketChange('liveGoldSpotChange', p.gold_change_pct);

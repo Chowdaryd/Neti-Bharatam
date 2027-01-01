@@ -1,4 +1,4 @@
-// P&L on Bitcoin, Gold and Crude Oil trades (global-pnl.js), with the texts of
+// P&L on Bitcoin, Gold, Silver, Copper and Crude Oil trades (global-pnl.js), with the texts of
 // real posts. Run: node --no-warnings tests/check-global-pnl.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -56,6 +56,16 @@ assert.equal(quoteFor("bitcoin", feed).price, 50755);
 assert.equal(quoteFor("crude-oil", feed).asOf, Date.parse("2026-12-31T01:04:56Z"), "oil has its own price time");
 assert.equal(quoteFor("gold", { enabled: false }), null, "live feed switched off in Admin");
 
-for (const page of ["bitcoin", "gold", "crude-oil", "global-markets", "index"]) assert.match(read(page + ".html"), /<script src="global-pnl\.js" defer><\/script>/, page);
+// Silver per ounce, copper per pound with a third decimal; other units show nothing.
+const metal = (category, body, price) => { const trade = readTrade([post(body, "active")], category), result = trade && calculate(trade, quote(price), now); return result ? pnlText(result) : null; };
+assert.equal(metal("silver", "Entry price: 41.5\nTarget : 44\nStoploss : 40", 42.26), "+$0.76 · +1.83%");
+assert.equal(metal("copper", "Entry price: 6.026\nTarget : 6.4\nStoploss : 5.9", 6.0305), "+$0.005 · +0.07%");
+assert.equal(metal("copper", "Entry price: 13200\nTarget : 14000\nStoploss : 12900", 13300), null, "dollars per tonne");
+assert.equal(metal("silver", "Entry price: 240000\nTarget : 250000\nStoploss : 235000", 241000), null, "rupees per kilo");
+const metalFeed = { enabled: true, price_as_of: "2026-12-31T02:10:26.000Z", prices: { silver_usd_oz: 42.26, silver_as_on: "2026-12-31T02:10:26.000Z", copper_usd_lb: 6.026, copper_as_on: "2026-12-31T01:04:56.000Z" } };
+assert.deepEqual([quoteFor("silver", metalFeed).price, quoteFor("copper", metalFeed).price, quoteFor("copper", metalFeed).asOf], [42.26, 6.026, Date.parse("2026-12-31T01:04:56Z")]);
+assert.equal(quoteFor("copper", feed), null, "a feed without copper");
+
+for (const page of ["bitcoin", "gold", "silver", "copper", "crude-oil", "global-markets", "index"]) assert.match(read(page + ".html"), /<script src="global-pnl\.js" defer><\/script>/, page);
 for (const page of ["nifty", "stocks", "sensex", "bank-nifty"]) assert.doesNotMatch(read(page + ".html"), /global-pnl/, page + " is not changed");
 console.log("Global Markets P&L checks passed.");

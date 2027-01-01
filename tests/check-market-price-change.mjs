@@ -140,6 +140,27 @@ prices = await feed({ "%5ETNX": null, "CL%3DF": null,
 assert.deepEqual([prices.us_10y_yield_pct, prices.us_10y_yield_as_of, prices.us_10y_yield_change_pct], [5.03, "2026-12-24", 0.6]);
 assert.deepEqual([prices.crude_oil_usd_bbl, prices.crude_oil_as_on, prices.crude_oil_change_pct], [82, "2026-12-22", 2.5]);
 
+// Silver and Copper, real Yahoo bars of 28-31 Dec 2026. The general symbol mixes the
+// March price with bars of the nearly finished month; the March contract's own bars count.
+const metal = (name, price, closes) => {
+  const answer = yahoo(price, -18000, closes.map((close, i) => ["2026-12-" + (28 + i) + "T05:00:00Z", close]), "2026-12-31T21:59:59Z");
+  answer.chart.result[0].meta.shortName = name;
+  return answer;
+};
+const metals = {
+  "/api/v1/spot": { ...spot(), silver_usd_oz: 42.261501 },
+  "SI%3DF": metal("Silver Mar 27", 42.54, [41.553, 41.133, 40.274, 42.442]), "SIH27.CMX": metal("Silver Mar 27", 42.54, [41.894, 41.472, 40.569, 42.736]),
+  "HG%3DF": metal("Copper Mar 27", 6.026, [5.395, 5.378, 5.4325, 5.9815]), "HGH27.CMX": metal("Copper Mar 27", 6.026, [5.4535, 5.4355, 5.4795, 6.031])
+};
+prices = await feed(metals);
+assert.deepEqual([prices.silver_usd_oz, prices.silver_as_on, prices.silver_change_pct], [42.261501, "2026-12-25T07:30:00.000Z", 4.86], "spot price, March contract's move");
+assert.deepEqual([prices.copper_usd_lb, prices.copper_as_on, prices.copper_change_pct], [6.026, "2026-12-31T21:59:59.000Z", 9.97]);
+prices = await feed({ ...metals, "/api/v1/spot": spot(), "HGH27.CMX": null });
+assert.deepEqual([prices.silver_usd_oz, prices.silver_as_on], [42.54, "2026-12-31T21:59:59.000Z"], "no spot silver: futures price with its own time");
+assert.deepEqual([prices.copper_usd_lb, prices.copper_change_pct], [6.026, null], "contract missing: price stays, no wrong change");
+prices = await feed({ ...metals, "HG%3DF": "timeout", "SI%3DF": "not json" });
+assert.deepEqual([prices.copper_usd_lb, prices.copper_change_pct, prices.silver_usd_oz, prices.silver_change_pct, prices.gold_usd_oz], [null, null, 42.261501, null, 3636.99], "one source down never hides the rest");
+
 // D1: still one settings read per cache refresh, none on a cached response.
 reads = 0;
 await feed();

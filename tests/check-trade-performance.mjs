@@ -8,7 +8,7 @@ const script = readFileSync(new URL("../script.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const admin = readFileSync(new URL("../admin.html", import.meta.url), "utf8");
 
-for (const category of ["nifty", "bank-nifty", "sensex", "stocks", "bitcoin", "gold", "crude-oil"]) {
+for (const category of ["nifty", "bank-nifty", "sensex", "stocks", "bitcoin", "gold", "silver", "copper", "crude-oil"]) {
   assert.ok(worker.includes(category + ":") || worker.includes("\"" + category + "\":"), "API category missing: " + category);
 }
 assert.match(worker, /category: key, \.\.\.categoryNames\[key\]/);
@@ -75,7 +75,7 @@ assert.match(page.text, /4 trades posted so far\.3 running0 hit the target1 clos
 assert.match(page.text, /−₹4,000/);
 assert.match(page.text, /−5\.00%/);
 assert.match(page.text, /1 trade running: 0 up, 1 down/);
-assert.match(page.text, /Nothing is posted yet on Bank Nifty, Sensex, Gold, Crude Oil\./);
+assert.match(page.text, /Nothing is posted yet on Bank Nifty, Sensex, Gold, Silver, Copper, Crude Oil\./);
 assert.ok(page.text.includes("<img src=x>") && page.tags.filter(tag => tag === "img").length === 1, "Titles must be shown as text, never as HTML.");
 for (const href of ["nifty.html", "nifty.html#post-2", "nifty.html#post-4", "stocks.html", "stocks.html#post-5", "bitcoin.html#post-6", "bank-nifty.html"]) assert.ok(page.links.includes(href), "Link missing: " + href);
 for (const language of ["te", "hi"]) {
