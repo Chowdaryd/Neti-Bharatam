@@ -45,7 +45,7 @@ const lesson = (slug, category, en) => post(slug, category, "[[EN]]" + en + "[[T
 for (let i = 0; i < 5; i++) post("world-" + i, "news", "Headline " + i, "Body " + i);
 const ids = [lesson("story-1", "stories", "A Tale"), lesson("science-1", "science", "Sound"), lesson("maths-1", "maths", "Stubborn Fractions")];
 const saved = () => sqlite.prepare("SELECT post_id FROM post_translations_v2 WHERE lang='hi' AND post_id IN (" + ids.join() + ") ORDER BY post_id").all().map(row => row.post_id);
-const educationRun = 0, normalRun = 900000;
+const educationRun = 0, normalRun = 900000 * (2 * Math.floor(Date.now() / 1800000) + 1);
 broken = "Stubborn";
 for (let i = 0; i < 60; i++) await backfillPostTranslations(env, 1, educationRun);
 assert.deepEqual(saved(), ids.slice(0, 2), "a post that keeps failing must not block the others");
@@ -60,6 +60,8 @@ sent.length = 0;
 sqlite.exec("CREATE TABLE IF NOT EXISTS translation_backfill_state (id INTEGER PRIMARY KEY CHECK(id=1), last_post_id INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP); INSERT OR IGNORE INTO translation_backfill_state (id,last_post_id) VALUES (1,0)");
 // News is translated before it is published, so the backfill passes over it.
 const market = [post("nifty-1", "nifty", "Nifty plan", "Wait for the opening range."), post("gold-1", "gold", "Gold plan", "Wait for the dip.")];
+// These two are old: trade posts of the last three days are done before this walk.
+sqlite.exec("UPDATE posts SET created_at='2026-01-01 00:00:00' WHERE category IN ('nifty','gold')");
 sqlite.exec("UPDATE translation_backfill_state SET last_post_id=" + ids.at(-1));
 assert.equal((await backfillPostTranslations(env, 1, normalRun)).last_post_id, market[0]);
 assert.equal((await backfillPostTranslations(env, 1, educationRun)).last_post_id, market[1]);

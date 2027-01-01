@@ -34,6 +34,7 @@
     "test:cache-keys": "node --no-warnings tests/check-public-cache-keys.mjs",
     "test:education-hindi": "node --no-warnings tests/check-education-hindi.mjs",
     "test:translations": "node tests/check-translations.mjs",
+    "test:trade-translation": "node --no-warnings tests/check-trade-post-translation.mjs",
     "test:admin-image-delete": "node --no-warnings tests/check-admin-image-delete.mjs",
     "test:trade-dates": "node --no-warnings tests/check-trade-dates.mjs",
     "test:trade-performance": "node tests/check-trade-performance.mjs"
