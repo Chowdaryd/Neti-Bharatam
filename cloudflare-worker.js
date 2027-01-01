@@ -2010,7 +2010,10 @@ export function confirmedTotalPnl(data, category) {
   const value = Number(raw);
   return Number.isFinite(value) ? value : null;
 }
-async function extractPublishedActiveTradeTotalPnl(env, post) {
+export async function extractPublishedActiveTradeTotalPnl(env, post) {
+  // A Global Markets chart shows no Total P&L. The AI took the price change at the
+  // top of a Bitcoin chart (-375.81) for it. global-pnl.js calculates these trades.
+  if (!["nifty", "sensex", "bank-nifty"].includes(String(post.category || ""))) return { value: null, status: "not_eligible" };
   if (!shouldExtractTotalPnlOnPublish(post)) return { value: null, status: "not_eligible" };
   if (Number.isFinite(post.confirmedValue)) return { value: post.confirmedValue, status: "admin_confirmed" };
   try {
