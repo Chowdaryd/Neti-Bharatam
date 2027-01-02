@@ -170,8 +170,9 @@ function goldPreviousClose(points, spot, asOf, historyUpdatedAt) {
   // of this session only a price that has not moved at all counts as shut.
   const covered = Date.parse(historyUpdatedAt || "") - (Date.parse(sessionDate) - 2 * 60 * 60 * 1000);
   const drift = Math.abs(Number(spot) - Number(last.c));
-  const unmoved = today && covered >= 3 * 60 * 60 * 1000
-    ? shutDay(today) && drift < Number(last.c) * GOLD_SHUT_RANGE
+  // By then a shut day has either a nearly flat entry or no entry at all.
+  const unmoved = covered >= 3 * 60 * 60 * 1000
+    ? (!today || shutDay(today)) && drift < Number(last.c) * GOLD_SHUT_RANGE
     : (!today || today.h === today.l) && drift < 0.005;
   if (!weekend && !unmoved) return Number(last.c);
   // Step back past any earlier shut days to the last real session.
