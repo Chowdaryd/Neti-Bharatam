@@ -37,12 +37,16 @@ jobs:
         run: npm run test:live-pnl-note
       - name: Verify P&L on Global Markets trades
         run: npm run test:global-pnl
+      - name: Verify trailing stop loss and automatic close of Global Markets trades
+        run: npm run test:global-auto-close
       - name: Verify the Sunday quiz is prepared and published on schedule
         run: npm run test:quiz-from-stories
       - name: Verify Stocks-only 50-share points and P&L extraction
         run: npm run test:stocks
       - name: Verify Yahoo Finance NSE stock refresh schedule and quote validation
         run: npm run test:stock-yahoo
+      - name: Verify automatic close of Stocks trades
+        run: npm run test:stock-auto-close
       - name: Verify latest follow-up thread thumbnail Total P&L
         run: npm run test:thread-pnl
       - name: Verify cron queries use indexes and skip repeat reads

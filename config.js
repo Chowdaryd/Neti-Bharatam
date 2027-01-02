@@ -148,5 +148,26 @@ window.NBTradeDates = function (post, thread) {
   addLine("closed", closed, status === "target_hit_closed"
     ? { en: "Target Hit and Trade closed on", te: "టార్గెట్ చేరి ట్రేడ్ ముగిసిన తేదీ", hi: "लक्ष्य प्राप्त होने और ट्रेड बंद होने की तारीख" }
     : { en: "Trade closed on", te: "ట్రేడ్ ముగిసిన తేదీ", hi: "ट्रेड बंद होने की तारीख" });
+  // The time is saved for trades that close from January 2027. Older ones keep only their date.
+  const closedAt = new Date(String(saved("trade_closed_at") || "").replace(" ", "T") + "Z"), last = box.lastElementChild;
+  if (last?.dataset.tradeDateType === "closed" && !Number.isNaN(closedAt.getTime()) && indianDate(saved("trade_closed_at")) === closed) {
+    for (const lang of ["en", "te", "hi"]) last.dataset[lang] += ", " + closedAt.toLocaleTimeString(lang + "-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) + " IST";
+    last.textContent = last.dataset[document.documentElement.lang] || last.dataset.en;
+  }
+  // Stocks closed by the site itself: the exit price and why. Global Markets trades have it in their P&L box.
+  const reasons = {
+    target: { en: "target hit", te: "టార్గెట్ చేరింది", hi: "लक्ष्य प्राप्त" },
+    stop_loss: { en: "stop loss hit", te: "స్టాప్ లాస్ తగిలింది", hi: "स्टॉप लॉस लगा" },
+    trailing_stop: { en: "trailing stop loss hit", te: "ట్రైలింగ్ స్టాప్ లాస్ తగిలింది", hi: "ट्रेलिंग स्टॉप लॉस लगा" }
+  }[saved("trade_exit_reason")], exit = Number(saved("trade_exit_price"));
+  if (reasons && exit > 0 && main.category === "stocks") {
+    const line = document.createElement("div"), price = "₹" + exit.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    line.dataset.tradeDateType = "exit";
+    line.dataset.en = "Exit price: " + price + " (" + reasons.en + ")";
+    line.dataset.te = "ఎగ్జిట్ ధర: " + price + " (" + reasons.te + ")";
+    line.dataset.hi = "एग्ज़िट भाव: " + price + " (" + reasons.hi + ")";
+    line.textContent = line.dataset[document.documentElement.lang] || line.dataset.en;
+    box.append(line);
+  }
   return box.children.length ? box : null;
 };
